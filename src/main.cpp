@@ -1,30 +1,22 @@
 /**
- * Enduro — rider cluster
- *
- * USB (no bike harness) → DEMO. Bike gear/N present → production signals.
- * Serial: HELP / DEMO / LIVE / SET / UI / AUTO.
+ * Enduro — rider cluster (Pro Micro RP2040 + GC9B72 360×360)
+ * Display: LovyanGFX fillArc on SPI1 (SCK=GP14, MOSI=GP15).
  */
 
-#include <Adafruit_GC9A01A.h>
-#include <Adafruit_GFX.h>
 #include <Arduino.h>
-#include <SPI.h>
 
+#include "lgfx_enduro.h"
+#include "pins.h"
 #include "remote.h"
 #include "serial_cmd.h"
 #include "ui.h"
 #include "ui_config.h"
 
-static constexpr int PIN_TFT_CS = 10;
-static constexpr int PIN_TFT_DC = A0;
-static constexpr int PIN_TFT_RST = A1;
-static constexpr int PIN_TFT_BLK = A2;
-
-Adafruit_GC9A01A tft(PIN_TFT_CS, PIN_TFT_DC, PIN_TFT_RST);
-
+static Tft tft;
 static uint32_t lastUiMs = 0;
 static uint32_t lastLogMs = 0;
 static bool uiArcBusy = false;
+static bool tftReady = false;
 
 static void logStatus(int speed, int rpm, int gear, bool hb) {
   Serial.print(speed);
@@ -40,23 +32,46 @@ static void logStatus(int speed, int rpm, int gear, bool hb) {
   Serial.println(g_remote.usb ? 1 : 0);
 }
 
+static void blink(uint8_t n) {
+  for (uint8_t i = 0; i < n; i++) {
+    digitalWrite(PIN_STATUS_LED, HIGH);
+    delay(60);
+    digitalWrite(PIN_STATUS_LED, LOW);
+    delay(60);
+  }
+}
+
 void setup() {
+  pinMode(PIN_STATUS_LED, OUTPUT);
+  digitalWrite(PIN_STATUS_LED, HIGH);
+
   Serial.begin(115200);
+  delay(1000);
+  Serial.println(F(ENDURO_FW_VERSION));
+  Serial.println(F("usb ok"));
+  blink(2);
+
+  remoteBegin();
+  uiCfgLoad();
+  g_ui.bootAnim = false;
+  Serial.println(F("sensors ok"));
 
   pinMode(PIN_TFT_BLK, OUTPUT);
   digitalWrite(PIN_TFT_BLK, LOW);
 
-  SPI.begin();
-  tft.begin();
-  tft.setSPISpeed(40000000);
+  if (!tft.init()) {
+    Serial.println(F("tft init fail"));
+  }
   tft.setRotation(0);
+  tft.setColorDepth(16);
+  Serial.println(F("tft lgfx"));
 
-  remoteBegin();
-  uiCfgLoad();
-  Serial.println(F(ENDURO_FW_VERSION));
+  digitalWrite(PIN_TFT_BLK, HIGH);
+  tft.fillScreen(0x0000);
 
   uiBegin(tft);
   uiBootAnim(tft, PIN_TFT_BLK);
+  tftReady = true;
 
   int speed = 0;
   int rpm = 0;
@@ -64,11 +79,17 @@ void setup() {
   bool hb = false;
   remoteRead(speed, rpm, gear, hb);
   uiUpdate(speed, rpm, gear, hb, true);
+  digitalWrite(PIN_STATUS_LED, HIGH);
+  Serial.println(F("ready"));
 }
 
 void loop() {
   serialCmdPoll();
   remoteTick();
+
+  if (!tftReady) {
+    return;
+  }
 
   const uint32_t now = millis();
   int speed = 0;
@@ -83,8 +104,7 @@ void loop() {
     uiArcBusy = uiUpdate(speed, rpm, gear, hb, true);
     lastUiMs = now;
   } else {
-    /* Cutoff needs tight polling or the strobe freezes as a solid fill. */
-    const uint16_t uiMs = uiArcBusy ? 20 : 80;
+    const uint16_t uiMs = uiArcBusy ? 16 : 50;
     if (now - lastUiMs >= uiMs) {
       lastUiMs = now;
       uiArcBusy = uiUpdate(speed, rpm, gear, hb, false);

@@ -8,9 +8,11 @@
 
 #include <Arduino.h>
 
-/* ---- canvas (fixed) ---- */
-static constexpr int UI_CX = 120;
-static constexpr int UI_CY = 120;
+/* ---- canvas (fixed) — GC9B72 360×360 ---- */
+static constexpr int UI_CX = 180;
+static constexpr int UI_CY = 180;
+static constexpr int UI_SIZE = 360;
+static constexpr int UI_RING_R = 177;
 
 /* ---- font family (flash-time only; all sets won't fit) ----
  * Must be #define — ui_font.h selects includes via #if.

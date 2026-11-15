@@ -1,21 +1,14 @@
 /**
- * High beam via PC817 — NOT through MCP23017 / CHMCU-2317.
- * M178 pin 4 is ~12–14 V; MCP GPIO is 5 V only.
- *
- *   M178 pin 4 → PC817 INx
- *   M178 pin 1 (GND) → PC817 GND_in
- *   PC817 OUTx → HIGH_BEAM_PIN (INPUT_PULLUP)
- *   PC817 GND_out → Arduino GND
- *
- * ON → opto pulls pin LOW.
- * D9 sits right after gear block D2..D8.
+ * High beam via PC817 — M178 pin 4 is ~12–14 V.
+ * PC817 OUT → PIN_HIGH_BEAM (INPUT_PULLUP). ON → opto pulls LOW.
  */
 #pragma once
 
 #include <Arduino.h>
 
-/** After gears D2..D8; TFT control is on A0..A2. */
-#define HIGH_BEAM_PIN 9
+#include "pins.h"
+
+#define HIGH_BEAM_PIN PIN_HIGH_BEAM
 
 static constexpr uint16_t HB_DEBOUNCE_MS = 40;
 

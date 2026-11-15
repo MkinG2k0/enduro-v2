@@ -1,159 +1,84 @@
 # Enduro-v2
 
-Кастомная **цифровая приборка** для эндуро-мотоцикла: вместо (или рядом со) штатной панелью **Janxin M178A-005-1P** показывает обороты, скорость, передачу и дальний свет на круглом дисплее.
+Кастомная **цифровая приборка** для эндуро: сигналы штатной **Janxin M178A-005-1P** → круглый TFT **GC9B72 360×360** на **Pro Micro RP2040**.
 
 ```text
   датчики байка (жгут M178)
            │
      PC817 (оптроны) + GPIO
            │
-    Arduino Pro Micro
+   Pro Micro RP2040 (16 MB)
            │
-      GC9A01 240×240
+      GC9B72 360×360
      (дуга RPM, км/ч, N/1–6, HB)
 ```
 
-## Зачем этот проект
-
-Штатная приборка M178 отдаёт сигналы передач, тахометра, дальнего и т.п. по разъёму. Enduro-v2 читает эти сигналы и рисует свой **rider UI** на круглом TFT — с демо-режимом за столом и live-настройкой экрана с ПК.
-
-**Сейчас умеет (прошивка 2.3.0):**
+## Сейчас умеет (прошивка 3.0.0)
 
 - дуга оборотов (RPM) с зонами warn/red;
-- скорость;
-- передача **N / 1…6**;
-- индикатор дальнего света (HB);
-- авторежим: без жгута → DEMO, на байке → сигналы с датчиков;
-- управление и тюнинг UI по USB Serial / Web Serial.
+- скорость, передача **N / 1…6**, дальний (HB);
+- авто: без жгута → DEMO, на байке → датчики;
+- live UI по USB Serial / Web Serial.
 
 ## Из чего состоит
 
 | Часть | Роль |
 |-------|------|
-| **Arduino Pro Micro** 5V / 16 MHz (ATmega32U4) | мозг |
-| **GC9A01** 240×240 круглый TFT | экран |
-| **PC817** (модуль оптронов) | развязка RPM / SPEED / HB от борта 12 V |
-| **Жгут M178** | передачи N/1–6 напрямую на GPIO (D2…D8) |
-| **`tools/ui-constructor.html`** | конструктор экрана в браузере (Chrome + Web Serial) |
+| **Pro Micro RP2040** USB-C, **16 MB** flash | мозг (логика 3.3 V) |
+| **GC9B72** 2.1" **360×360** | круглый TFT |
+| **PC817** | развязка RPM / SPEED / HB от +12 V |
+| **Жгут M178** | передачи N/1–6 на GP2…GP8 |
+| **`tools/ui-constructor.html`** | конструктор экрана (Chrome + Web Serial) |
 
-Питание платы пока от **USB**. Питание от борта (+12 V → 5 V) ещё не разведено.
-
-Подробная распиновка, оптроны, калибровка RPM: **[docs/HARDWARE.md](docs/HARDWARE.md)**.  
-Фото разъёма M178: **[docs/M178-CONNECTOR.md](docs/M178-CONNECTOR.md)**.  
-Схемы (draw.io → [app.diagrams.net](https://app.diagrams.net)):
-
-- [docs/wiring-blocks-dark.drawio](docs/wiring-blocks-dark.drawio) — блоки со стрелками;
-- [docs/wiring-enduro-v3.drawio](docs/wiring-enduro-v3.drawio) — подробная схема.
-
-## Как это работает
-
-1. **Передачи** — линии жгута замыкаются на массу байка; Pro Micro читает их как `INPUT_PULLUP` (активный LOW).
-2. **RPM / SPEED / HB** — через оптрон PC817 (бортовые уровни на Arduino напрямую не пускаем).
-3. **Источник данных** выбирается сам:
-   - USB, жгут передач не виден → **DEMO** (анимация для отладки UI);
-   - на байке (любая линия N/1…6 = LOW) → **прод**, значения с датчиков;
-   - Serial `LIVE` / `SET` — ручной override; `AUTO` — снова авто.
-
-Код: `src/main.cpp` (цикл), `src/remote.*` (источник), `src/ui*.*` (отрисовка), `src/rpm.*` / `src/speed.*` / `src/gear_inputs.*`.
+Питание пока от **USB**. Распиновка: **[docs/HARDWARE.md](docs/HARDWARE.md)**.  
+Фото железа: [`docs/photos/hw-migration/`](docs/photos/hw-migration/).
 
 ## Быстрый старт
 
-Нужны [PlatformIO](https://platformio.org/) и Pro Micro 5V/16 MHz.
+[PlatformIO](https://platformio.org/) + плата в BOOT (UF2) или уже с CDC.
 
 ```bash
-pio run -e promicro -t upload
+pio run -e promicro_rp2040 -t upload
 pio device monitor -b 115200
 ```
 
-Плата 3.3 V / 8 MHz:
-
-```bash
-pio run -e promicro8 -t upload
-```
-
-После прошивки в мониторе увидите версию (`2.3.0`) и поток `speed rpm gear hb bike usb`.
-
-## Краткая распиновка Pro Micro
+## Краткая распиновка (шёлк = GPIO)
 
 | Устройство | Сигнал | Pin |
 |------------|--------|-----|
-| PC817 | RPM | **D0** |
-| PC817 | SPEED | **D1** |
-| Gear 1…6 | switch → GND | **D2…D7** |
-| Neutral | switch → GND | **D8** |
-| PC817 | High Beam | **D9** |
-| GC9A01 | DC / RES / BLK / CS | **A0 / A1 / A2** / **D10** |
-| GC9A01 | SCK / MOSI | **D15 / D16** |
+| PC817 | RPM / SPEED | **GP0 / GP1** |
+| Gear 1…6 / N | → GND | **GP2…GP7 / GP8** |
+| PC817 | High Beam | **GP9** |
+| GC9B72 | CS DC RST BL | **GP12…15** |
+| GC9B72 | SCK / MOSI | **GP16 / GP18** |
+| GC9B72 | VCC | **3V3** |
 
-**Важно:** +12 V с байка на Arduino не подавать. RPM/SPEED/HB — только через PC817. Для прямого чтения передач нужна **общая GND** борт ↔ Arduino.
++12 V на GPIO не подавать. RPM/SPEED/HB — только через PC817. Для передач нужна **общая GND**.
 
-Полная карта пинов и жгутов — в [docs/HARDWARE.md](docs/HARDWARE.md).
+## USB Serial
 
-## USB Serial — команды
+Монитор **115200** или конструктор: https://enduro-ui-constructor.vercel.app  
 
-Монитор **115200** или браузерный конструктор (Chrome + Web Serial).
+Локально: `npx --yes serve ./tools -p 5173` → `ui-constructor.html`.
 
-| Команда | Действие |
-|---------|----------|
-| `HELP` | список команд |
-| `AUTO` | авто: USB→DEMO / байк→сигналы |
-| `DEMO 1` / `DEMO 0` | принудительное демо / назад в AUTO |
-| `LIVE 1` / `LIVE 0` | ручные значения вместо датчиков |
-| `SPEED 80` `RPM 6500` `GEAR N` `HB 1` | удержание значений |
-| `SET S=72 R=6500 G=0 HB=0` | пакет значений |
-| `UI rpmMax=12000 rOut=110 ...` | live UI-конфиг → сразу на экран |
-| `UI GET` / `UI RESET` | прочитать / сбросить конфиг |
+Команды: `HELP`, `AUTO`, `DEMO`, `LIVE`, `SET`, `UI …`.
 
-### Конструктор UI в браузере
-
-Онлайн (деплой с GitHub → Vercel, root `tools/`):  
-**https://enduro-ui-constructor.vercel.app**
-
-Локально:
-
-```bash
-npx --yes serve ./tools -p 5173
-```
-
-Открыть http://localhost:5173/ui-constructor.html → **Connect** → крутить слайдеры.  
-`fontId` меняется только перепрошивкой (`UI_FONT_ID` в `src/ui_config.h`).
-
-Пуш в `main` на GitHub автоматически пересобирает сайт на Vercel.
-
-## Калибровка RPM
-
-Константа `RPM_PULSES_PER_REV` в `src/rpm.h` (сейчас заглушка `1.0` — нужно откалибровать на своём двигателе).
-
-1. Завести мотор, сравнить штатный тахо M178 и Hz/RPM в Serial или на экране.
-2. Точки: ~2000, 3000, 4000, 5000 RPM.
-3. `RPM_PULSES_PER_REV ≈ (Hz × 60) / RPM_штатный` → прописать в `src/rpm.h`.
-
-## Структура репозитория
+## Структура
 
 ```text
 enduro-v2/
-├── platformio.ini      # сборка PlatformIO
-├── src/                # прошивка
-│   ├── main.cpp
-│   ├── remote.*        # DEMO / LIVE / bike
-│   ├── ui*.*           # экран
-│   ├── rpm.* speed.*   # импульсы с оптронов
-│   └── gear_inputs.*   # N/1…6
-├── tools/              # UI-конструктор, превью, генераторы схем
-└── docs/               # железо, фото разъёма, draw.io / SVG
+├── platformio.ini
+├── src/                 # прошивка 3.0.0
+├── tools/               # UI-конструктор
+└── docs/                # железо, фото, схемы
 ```
 
-## Статус и ограничения
+## Статус
 
 | Тема | Состояние |
 |------|-----------|
-| Rider UI (дуга + скорость + передача + HB) | работает |
-| Авто DEMO / прод | работает |
-| Live UI по Serial | работает |
-| Калибровка RPM | нужна на байке (`rpm.h`) |
-| Питание от борта | ещё нет (USB) |
-| Неизвестные пины M178 (8, 9, 17) | не трогать до идентификации |
-
-## Лицензия
-
-Пока без явной лицензии — репозиторий публичный для просмотра и форка; перед коммерческим использованием уточните у автора.
+| Rider UI 360×360 | порт на GC9B72 |
+| DEMO / LIVE / Serial UI | да |
+| Калибровка RPM | нужна на байке |
+| Питание от борта | ещё нет |
+| Flash платы | **16 MB** (проверено по шелку) |

@@ -81,34 +81,32 @@ void arcPolar(int r, float deg, int16_t &x, int16_t &y) {
   y = (int16_t)(UI_CY - (int16_t)lroundf(sinf(rad) * (float)r));
 }
 
-void arcFillSpanAt(Adafruit_GC9A01A &tft, int rOut, int rIn, float degStart,
-                   float degEnd, uint16_t color) {
-  if (degEnd >= degStart) {
-    return;
+/** Math deg (0=east CCW) → LovyanGFX deg (0=east CW, Y-down). */
+static float toLgfxDeg(float mathDeg) {
+  float a = -mathDeg;
+  while (a < 0.0f) {
+    a += 360.0f;
   }
-  const float step = arcStepDeg();
-  for (float a = degStart; a > degEnd;) {
-    float b = a - step;
-    if (b < degEnd) {
-      b = degEnd;
-    }
-    int16_t axo, ayo, axi, ayi, bxo, byo, bxi, byi;
-    arcPolar(rOut, a, axo, ayo);
-    arcPolar(rIn, a, axi, ayi);
-    arcPolar(rOut, b, bxo, byo);
-    arcPolar(rIn, b, bxi, byi);
-    tft.fillTriangle(axo, ayo, bxo, byo, axi, ayi, color);
-    tft.fillTriangle(axi, ayi, bxo, byo, bxi, byi, color);
-    a = b;
+  while (a >= 360.0f) {
+    a -= 360.0f;
   }
+  return a;
 }
 
-void arcFillSpan(Adafruit_GC9A01A &tft, float degStart, float degEnd,
-                 uint16_t color) {
+void arcFillSpanAt(Tft &tft, int rOut, int rIn, float degStart, float degEnd,
+                   uint16_t color) {
+  if (degEnd >= degStart || rOut < rIn) {
+    return;
+  }
+  /* LovyanGFX fillArc — solid annulus sector, HW-optimized. */
+  tft.fillArc(UI_CX, UI_CY, rOut, rIn, toLgfxDeg(degStart), toLgfxDeg(degEnd),
+              color);
+}
+
+void arcFillSpan(Tft &tft, float degStart, float degEnd, uint16_t color) {
   arcFillSpanAt(tft, ARC_R_OUT, ARC_R_IN, degStart, degEnd, color);
 }
 
-/** Wedge angular width — sectionSweep / steps so kc sections fill sweep exactly. */
 static float wedgeWidthDeg() {
   return arcSectionSweep() / (float)arcSectionSteps();
 }
@@ -128,12 +126,20 @@ static uint16_t colorForWedge(uint16_t w) {
   return arcColorForRpm(rpmMark);
 }
 
-static void paintWedge(Adafruit_GC9A01A &tft, uint16_t w, uint16_t color) {
-  const float a0 = wedgeDeg0(w);
-  arcFillSpanAt(tft, ARC_R_OUT, ARC_R_IN, a0, a0 - wedgeWidthDeg(), color);
+static void paintWedgeRange(Tft &tft, uint16_t w0, uint16_t w1, uint16_t color) {
+  if (w1 <= w0) {
+    return;
+  }
+  const float a0 = wedgeDeg0(w0);
+  const float a1 = wedgeDeg0((uint16_t)(w1 - 1)) - wedgeWidthDeg();
+  arcFillSpanAt(tft, ARC_R_OUT, ARC_R_IN, a0, a1, color);
 }
 
-void arcDrawSectionTicks(Adafruit_GC9A01A &tft) {
+static void paintWedge(Tft &tft, uint16_t w, uint16_t color) {
+  paintWedgeRange(tft, w, (uint16_t)(w + 1), color);
+}
+
+void arcDrawSectionTicks(Tft &tft) {
   if (!ARC_SHOW_TICKS) {
     return;
   }
@@ -149,7 +155,7 @@ void arcDrawSectionTicks(Adafruit_GC9A01A &tft) {
   }
 }
 
-void arcClearGaps(Adafruit_GC9A01A &tft) {
+void arcClearGaps(Tft &tft) {
   const float sec = arcSectionSweep();
   const float gap = arcGapSweep();
   if (gap <= 0.0f) {
@@ -162,47 +168,86 @@ void arcClearGaps(Adafruit_GC9A01A &tft) {
   }
 }
 
-void arcDrawGauge(Adafruit_GC9A01A &tft, int rpm) {
-  const uint16_t n = arcWedgeCount();
+void arcDrawGauge(Tft &tft, int rpm) {
   const uint16_t filled = arcWedgesForRpm(rpm);
-  for (uint16_t w = 0; w < n; w++) {
-    paintWedge(tft, w, (w < filled) ? colorForWedge(w) : COL_TRACK);
+  const uint16_t sec = arcSectionSteps();
+  const uint8_t kc = arcKCount();
+  const float secSweep = arcSectionSweep();
+  const float gap = arcGapSweep();
+  for (uint8_t k = 0; k < kc; k++) {
+    const uint16_t w0 = (uint16_t)(k * sec);
+    const uint16_t w1 = (uint16_t)(w0 + sec);
+    const float deg0 = ARC_START_DEG - (float)k * (secSweep + gap);
+    const uint16_t col = colorForWedge(w0);
+    if (filled <= w0) {
+      arcFillSpanAt(tft, ARC_R_OUT, ARC_R_IN, deg0, deg0 - secSweep, COL_TRACK);
+    } else if (filled >= w1) {
+      arcFillSpanAt(tft, ARC_R_OUT, ARC_R_IN, deg0, deg0 - secSweep, col);
+    } else {
+      const float mid =
+          deg0 - ((float)(filled - w0) / (float)sec) * secSweep;
+      arcFillSpanAt(tft, ARC_R_OUT, ARC_R_IN, deg0, mid, col);
+      arcFillSpanAt(tft, ARC_R_OUT, ARC_R_IN, mid, deg0 - secSweep, COL_TRACK);
+    }
   }
   arcClearGaps(tft);
   arcDrawSectionTicks(tft);
 }
 
-void arcDrawCutoff(Adafruit_GC9A01A &tft, int rpm, bool bright) {
+void arcDrawCutoff(Tft &tft, int rpm, bool bright) {
   const uint16_t filled = arcWedgesForRpm(rpm);
   const uint16_t lit = bright ? COL_TEXT : COL_ERR;
-  for (uint16_t w = 0; w < filled; w++) {
-    paintWedge(tft, w, lit);
+  const uint16_t sec = arcSectionSteps();
+  uint16_t w = 0;
+  while (w < filled) {
+    uint16_t e = w + 1;
+    while (e < filled && (e / sec) == (w / sec)) {
+      e++;
+    }
+    paintWedgeRange(tft, w, e, lit);
+    w = e;
   }
 }
 
-uint16_t arcUpdateWedges(Adafruit_GC9A01A &tft, uint16_t fromW, uint16_t toW,
+uint16_t arcUpdateWedges(Tft &tft, uint16_t fromW, uint16_t toW,
                          uint16_t maxWedges) {
   if (fromW == toW || maxWedges == 0) {
     return fromW;
   }
+  const uint16_t sec = arcSectionSteps();
   if (toW > fromW) {
     const uint16_t room = (uint16_t)(toW - fromW);
     const uint16_t step = (room > maxWedges) ? maxWedges : room;
     const uint16_t end = (uint16_t)(fromW + step);
-    for (uint16_t w = fromW; w < end; w++) {
-      paintWedge(tft, w, colorForWedge(w));
+    uint16_t w = fromW;
+    while (w < end) {
+      const uint16_t col = colorForWedge(w);
+      uint16_t e = (uint16_t)(w + 1);
+      while (e < end && colorForWedge(e) == col && (e / sec) == (w / sec)) {
+        e++;
+      }
+      paintWedgeRange(tft, w, e, col);
+      w = e;
     }
     return end;
   }
   const uint16_t room = (uint16_t)(fromW - toW);
   const uint16_t step = (room > maxWedges) ? maxWedges : room;
   const uint16_t end = (uint16_t)(fromW - step);
-  for (uint16_t w = end; w < fromW; w++) {
-    paintWedge(tft, w, COL_TRACK);
+  uint16_t w = end;
+  while (w < fromW) {
+    uint16_t e = (uint16_t)(w + 1);
+    while (e < fromW && (e / sec) == (w / sec)) {
+      e++;
+    }
+    paintWedgeRange(tft, w, e, COL_TRACK);
+    w = e;
   }
-  /* Shared radial edge with previous wedge was overwritten — restore. */
   if (end > 0) {
     paintWedge(tft, (uint16_t)(end - 1), colorForWedge((uint16_t)(end - 1)));
+  }
+  if (end < fromW) {
+    paintWedge(tft, end, COL_TRACK);
   }
   return end;
 }

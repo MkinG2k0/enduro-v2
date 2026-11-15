@@ -1,6 +1,6 @@
 #include "demo.h"
 
-#include <avr/pgmspace.h>
+#include <Arduino.h>
 #include <string.h>
 
 #include "ui_config.h"

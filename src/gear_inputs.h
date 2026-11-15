@@ -1,25 +1,23 @@
 /**
- * Gear / Neutral on Pro Micro GPIO (no MCP23017).
- * Active LOW: switch → bike GND (common with Arduino GND).
+ * Gear / Neutral on RP2040 GPIO (no MCP23017).
+ * Active LOW: switch → bike GND (common with board GND).
  *
- * One ribbon on digital row D2..D8:
- *   D2=1, D3=2, D4=3, D5=4, D6=5, D7=6, D8=N
- *   (M178 pin10→D2 … pin15→D7, Neutral pin2→D8)
- *
- * TFT DC/RES/BLK on A0/A1/A2. High beam on D9.
+ * GP2=1 … GP7=6, GP8=N (M178 pin10→GP2 … pin15→GP7, Neutral pin2→GP8).
  * Do NOT put +12 V on these pins.
  */
 #pragma once
 
 #include <Arduino.h>
 
-static constexpr uint8_t GEAR_PIN_1 = 2;
-static constexpr uint8_t GEAR_PIN_2 = 3;
-static constexpr uint8_t GEAR_PIN_3 = 4;
-static constexpr uint8_t GEAR_PIN_4 = 5;
-static constexpr uint8_t GEAR_PIN_5 = 6;
-static constexpr uint8_t GEAR_PIN_6 = 7;
-static constexpr uint8_t GEAR_PIN_N = 8;
+#include "pins.h"
+
+static constexpr uint8_t GEAR_PIN_1 = PIN_GEAR_1;
+static constexpr uint8_t GEAR_PIN_2 = PIN_GEAR_2;
+static constexpr uint8_t GEAR_PIN_3 = PIN_GEAR_3;
+static constexpr uint8_t GEAR_PIN_4 = PIN_GEAR_4;
+static constexpr uint8_t GEAR_PIN_5 = PIN_GEAR_5;
+static constexpr uint8_t GEAR_PIN_6 = PIN_GEAR_6;
+static constexpr uint8_t GEAR_PIN_N = PIN_GEAR_N;
 
 static constexpr uint8_t GEAR_PINS[7] = {
     GEAR_PIN_N, GEAR_PIN_1, GEAR_PIN_2, GEAR_PIN_3,

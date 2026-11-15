@@ -8,7 +8,7 @@ static TextSlot g_spdSlot = {};
 static TextSlot g_rpmSlot = {};
 static TextSlot g_gearSlot = {};
 
-static void trimSides(Adafruit_GC9A01A &tft, const TextSlot &old, int16_t x,
+static void trimSides(Tft &tft, const TextSlot &old, int16_t x,
                       int16_t y, uint16_t w, uint16_t h) {
   (void)y;
   (void)h;
@@ -25,7 +25,7 @@ static void trimSides(Adafruit_GC9A01A &tft, const TextSlot &old, int16_t x,
   }
 }
 
-static void paintCentered(Adafruit_GC9A01A &tft, TextSlot &slot,
+static void paintCentered(Tft &tft, TextSlot &slot,
                           const char *text, int anchorY, uint8_t size,
                           uint16_t color, bool vCenter) {
   int16_t x = 0;
@@ -55,7 +55,7 @@ void uiLabelsReset() {
   g_gearSlot.valid = false;
 }
 
-void uiPaintSpeed(Adafruit_GC9A01A &tft, int speedKmh) {
+void uiPaintSpeed(Tft &tft, int speedKmh) {
   if (!UI_SHOW_SPEED) {
     return;
   }
@@ -67,7 +67,7 @@ void uiPaintSpeed(Adafruit_GC9A01A &tft, int speedKmh) {
   paintCentered(tft, g_spdSlot, buf, UI_CY, UI_FONT_SIZE_SPEED, COL_TEXT, true);
 }
 
-void uiPaintRpmNum(Adafruit_GC9A01A &tft, int rpm) {
+void uiPaintRpmNum(Tft &tft, int rpm) {
   if (!UI_SHOW_RPM) {
     return;
   }
@@ -76,7 +76,7 @@ void uiPaintRpmNum(Adafruit_GC9A01A &tft, int rpm) {
   paintCentered(tft, g_rpmSlot, buf, UI_RPM_Y, UI_FONT_SIZE_RPM, COL_DIM, false);
 }
 
-void uiPaintGear(Adafruit_GC9A01A &tft, int gear) {
+void uiPaintGear(Tft &tft, int gear) {
   if (!UI_SHOW_GEAR) {
     return;
   }
@@ -98,7 +98,7 @@ void uiPaintGear(Adafruit_GC9A01A &tft, int gear) {
                 false);
 }
 
-void uiPaintHb(Adafruit_GC9A01A &tft, bool hb) {
+void uiPaintHb(Tft &tft, bool hb) {
   if (!UI_SHOW_HB) {
     return;
   }
@@ -107,7 +107,7 @@ void uiPaintHb(Adafruit_GC9A01A &tft, bool hb) {
                 UI_HB_CENTER_DEG - half, hb ? COL_HB : COL_TRACK);
 }
 
-void uiPaintLabels(Adafruit_GC9A01A &tft, int speedKmh, int rpmShown, int gear,
+void uiPaintLabels(Tft &tft, int speedKmh, int rpmShown, int gear,
                    bool hb) {
   uiPaintRpmNum(tft, rpmShown);
   uiPaintSpeed(tft, speedKmh);

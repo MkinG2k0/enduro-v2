@@ -2,12 +2,12 @@
 
 #include <EEPROM.h>
 
+/* Defaults scaled ×1.5 from 240 UI → 360 canvas */
 static const UiCfg kUiDefaults = {
-    12000, 5000, 8000, 1000, 110, 10, 220.0f, 260.0f, 3.5f, 2.0f,
-    /* Classic GFX 5x7 + opaque draw (no erase flicker) */
-    false, false, true, true, true, true, true, 6, 2, 4, 2, 42, 168,
-    -90.0f, 40.0f, 110, 7,
-    true, true, 800, 12,
+    12000, 5000, 8000, 1000, 165, 15, 220.0f, 260.0f, 3.5f, 2.0f,
+    false, false, true, true, true, true, true, 9, 3, 6, 3, 63, 252,
+    -90.0f, 40.0f, 165, 10,
+    false, true, 400, 12,
     false, 8000, 120,
 };
 
@@ -15,7 +15,8 @@ UiCfg g_ui = kUiDefaults;
 
 static constexpr int kEepromBase = 0;
 static constexpr uint16_t kEepromMagic = 0xE201;
-static constexpr uint8_t kEepromVer = 5;
+static constexpr uint8_t kEepromVer = 6;
+static constexpr size_t kEepromBytes = 512;
 
 struct EepromUiHdr {
   uint16_t magic;
@@ -34,9 +35,20 @@ static uint16_t crc16(const uint8_t *data, size_t len) {
   return crc;
 }
 
+static void eepromReady() {
+#if defined(ARDUINO_ARCH_RP2040)
+  static bool started = false;
+  if (!started) {
+    EEPROM.begin(kEepromBytes);
+    started = true;
+  }
+#endif
+}
+
 void uiCfgReset() { g_ui = kUiDefaults; }
 
 bool uiCfgLoad() {
+  eepromReady();
   EepromUiHdr hdr;
   EEPROM.get(kEepromBase, hdr);
   if (hdr.magic != kEepromMagic || hdr.ver != kEepromVer) {
@@ -57,6 +69,7 @@ bool uiCfgLoad() {
 }
 
 bool uiCfgSave() {
+  eepromReady();
   EepromUiHdr hdr = {kEepromMagic, kEepromVer, 0};
   EEPROM.put(kEepromBase, hdr);
   const int cfgAddr = kEepromBase + (int)sizeof(hdr);
@@ -64,10 +77,17 @@ bool uiCfgSave() {
   const uint16_t sum =
       crc16(reinterpret_cast<const uint8_t *>(&g_ui), sizeof(g_ui));
   EEPROM.put(cfgAddr + (int)sizeof(g_ui), sum);
+#if defined(ARDUINO_ARCH_RP2040)
+  EEPROM.commit();
+#endif
   return true;
 }
 
 void uiCfgErase() {
+  eepromReady();
   EepromUiHdr hdr = {0, 0, 0};
   EEPROM.put(kEepromBase, hdr);
+#if defined(ARDUINO_ARCH_RP2040)
+  EEPROM.commit();
+#endif
 }

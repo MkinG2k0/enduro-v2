@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Enduro UI preview — GC9A01</title>
+  <title>Enduro UI preview — GC9B72</title>
   <style>
     :root {
       --bg: #12141a;
@@ -96,12 +96,12 @@
 <body>
   <div class="wrap">
     <div class="bezel">
-      <canvas id="screen" width="240" height="240" aria-label="GC9A01 preview"></canvas>
+      <canvas id="screen" width="360" height="360" aria-label="GC9B72 preview"></canvas>
     </div>
     <div class="panel">
       <div>
         <h1>Enduro cluster preview</h1>
-        <p>240×240 как GC9A01. Геометрия и цвета из прошивки.</p>
+        <p>360×360 как GC9B72. Геометрия и цвета из прошивки.</p>
       </div>
       <label>RPM <span id="rpmVal">6500</span>
         <input id="rpm" type="range" min="0" max="12000" step="50" value="6500" />
@@ -130,15 +130,15 @@
     </div>
   </div>
   <script>
-    const CX = 120, CY = 120;
+    const CX = 180, CY = 180;
     const UI_RPM_MAX = 12000;
     const UI_RPM_WARN = 5000;
     const UI_RPM_RED = 8000;
     const ARC_K_COUNT = UI_RPM_MAX / 1000;
     const ARC_SEGS_PER_K = 4;
     const ARC_WEDGES = ARC_K_COUNT * ARC_SEGS_PER_K;
-    const ARC_R_OUT = 110;
-    const ARC_THICKNESS = 10;
+    const ARC_R_OUT = 165;
+    const ARC_THICKNESS = 15;
     const ARC_R_IN = ARC_R_OUT - ARC_THICKNESS;
     const ARC_START_DEG = 220, ARC_SWEEP_DEG = 260, ARC_GAP_DEG = 3.5;
 
@@ -231,7 +231,7 @@
       const { rpm, speed, gear, hb } = state;
       ctx.fillStyle = COL.BG;
       ctx.beginPath();
-      ctx.arc(CX, CY, 120, 0, Math.PI * 2);
+      ctx.arc(CX, CY, 180, 0, Math.PI * 2);
       ctx.fill();
 
       for (let i = 0; i < ARC_WEDGES; i++) drawSeg(i, COL.TRACK);
@@ -249,10 +249,10 @@
 
       if (hb) {
         ctx.fillStyle = COL.HB;
-        ctx.beginPath(); ctx.arc(168, 188, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(252, 282, 12, 0, Math.PI * 2); ctx.fill();
       } else {
         ctx.strokeStyle = COL.TRACK;
-        ctx.beginPath(); ctx.arc(168, 188, 8, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(252, 282, 12, 0, Math.PI * 2); ctx.stroke();
       }
     }
 

@@ -95,10 +95,10 @@
         <label>Порог отсечки <span id="v_rpmCutOff"></span><input id="rpmCutOff" type="range" min="1000" max="16000" step="100" value="8000" /></label>
         <label>Мигание мс <span id="v_cutOffMs"></span><input id="cutOffMs" type="range" min="80" max="400" step="10" value="120" /></label>
         <p class="hint">При ≥ порога дуга мигает белый ↔ красный.</p>
-        <label>Размер цифры <span id="v_szRpm"></span><input id="szRpm" type="range" min="1" max="8" value="2" /></label>
-        <label>Позиция Y <span id="v_rpmY"></span><input id="rpmY" type="range" min="20" max="80" value="42" /></label>
-        <label>Внешний радиус <span id="v_rOut"></span><input id="rOut" type="range" min="80" max="118" value="110" /></label>
-        <label>Толщина дуги <span id="v_thick"></span><input id="thick" type="range" min="4" max="24" value="10" /></label>
+        <label>Размер цифры <span id="v_szRpm"></span><input id="szRpm" type="range" min="1" max="8" value="3" /></label>
+        <label>Позиция Y <span id="v_rpmY"></span><input id="rpmY" type="range" min="30" max="120" value="63" /></label>
+        <label>Внешний радиус <span id="v_rOut"></span><input id="rOut" type="range" min="100" max="177" value="165" /></label>
+        <label>Толщина дуги <span id="v_thick"></span><input id="thick" type="range" min="6" max="36" value="15" /></label>
         <label>Зазор ° <span id="v_gap"></span><input id="gap" type="range" min="0" max="10" step="0.5" value="3.5" /></label>
         <label>Старт ° <span id="v_start"></span><input id="start" type="range" min="0" max="360" step="0.5" value="220" /></label>
         <label>Дуга ° <span id="v_sweep"></span><input id="sweep" type="range" min="1" max="360" step="0.5" value="260" /></label>
@@ -109,7 +109,7 @@
         <summary>Скорость</summary>
         <label class="chk"><input id="showSpeed" type="checkbox" checked /> Показывать скорость</label>
         <label>Превью <span id="v_prevSpd"></span><input id="prevSpd" type="range" min="0" max="199" value="72" /></label>
-        <label>Размер цифры <span id="v_szSpeed"></span><input id="szSpeed" type="range" min="1" max="12" value="6" /></label>
+        <label>Размер цифры <span id="v_szSpeed"></span><input id="szSpeed" type="range" min="1" max="14" value="9" /></label>
       </details>
 
       <details class="sec" data-sec="gear" open>
@@ -123,8 +123,8 @@
             <option value="4">4</option><option value="5">5</option><option value="6">6</option>
           </select>
         </label>
-        <label>Размер цифры <span id="v_szGear"></span><input id="szGear" type="range" min="1" max="10" value="4" /></label>
-        <label>Позиция Y <span id="v_gearY"></span><input id="gearY" type="range" min="140" max="200" value="168" /></label>
+        <label>Размер цифры <span id="v_szGear"></span><input id="szGear" type="range" min="1" max="12" value="6" /></label>
+        <label>Позиция Y <span id="v_gearY"></span><input id="gearY" type="range" min="200" max="300" value="252" /></label>
       </details>
 
       <details class="sec" data-sec="hb" open>
@@ -133,8 +133,8 @@
         <label class="chk"><input id="prevHb" type="checkbox" /> Превью включён</label>
         <label>Центр ° <span id="v_hbCenter"></span><input id="hbCenter" type="range" min="-180" max="180" step="0.5" value="-90" /></label>
         <label>Дуга ° <span id="v_hbSweep"></span><input id="hbSweep" type="range" min="1" max="360" step="0.5" value="40" /></label>
-        <label>Высота (радиус) <span id="v_hbROut"></span><input id="hbROut" type="range" min="40" max="118" value="110" /></label>
-        <label>Толщина <span id="v_hbThick"></span><input id="hbThick" type="range" min="1" max="40" value="7" /></label>
+        <label>Высота (радиус) <span id="v_hbROut"></span><input id="hbROut" type="range" min="60" max="177" value="165" /></label>
+        <label>Толщина <span id="v_hbThick"></span><input id="hbThick" type="range" min="1" max="40" value="10" /></label>
         <p class="hint">Высота — внешний радиус; дуга остаётся круглой вокруг центра.</p>
       </details>
 
@@ -193,8 +193,8 @@
       </details>
     </aside>
     <main class="main">
-      <div class="bezel"><canvas id="screen" width="240" height="240"></canvas></div>
-      <p>Превью 240×240 и живой экран GC9A01 после подключения.</p>
+      <div class="bezel"><canvas id="screen" width="360" height="360"></canvas></div>
+      <p>Превью 360×360 и живой экран GC9B72 после подключения.</p>
     </main>
   </div>
   <script>
@@ -208,7 +208,7 @@
       }
       return +$(id).value;
     }
-    const CX = 120, CY = 120;
+    const CX = 180, CY = 180;
     const SEC_KEY = "enduro-ui-ctor-secs-v2";
     const PROF_KEY = "enduro-ui-ctor-profiles";
 
@@ -232,13 +232,13 @@
     /* Mirror src/ui_config.cpp kUiDefaults + UI_FONT_ID from ui_config.h */
     const DEFAULTS = {
       rpmMax: 12000, rpmWarn: 5000, rpmRed: 8000, rpmDiv: 1000,
-      rOut: 110, thick: 10, gap: 3.5, start: 220, sweep: 260, step: 2,
+      rOut: 165, thick: 15, gap: 3.5, start: 220, sweep: 260, step: 2,
       outerRing: false, ticks: false,
       showArc: true, showRpm: true, showSpeed: true, showGear: true, showHb: true,
-      fontId: 0, szSpeed: 6, szRpm: 2, szGear: 4, szBoot: 2,
+      fontId: 0, szSpeed: 9, szRpm: 3, szGear: 6, szBoot: 3,
       bootAnim: true, bootShowVer: true, bootHoldMs: 800, bootStepMs: 12,
       cutOffEn: false, rpmCutOff: 8000, cutOffMs: 120,
-      rpmY: 42, gearY: 168, hbCenter: -90, hbSweep: 40, hbROut: 110, hbThick: 7,
+      rpmY: 63, gearY: 252, hbCenter: -90, hbSweep: 40, hbROut: 165, hbThick: 10,
       prevRpm: 6500, prevSpd: 72, prevGear: 0, prevHb: false,
     };
 
@@ -528,7 +528,7 @@
       const divRpm = Math.max(1, c.rpmDiv || 1000);
       const kCount = Math.max(1, Math.floor(c.rpmMax / divRpm));
       ctx.fillStyle = COL.BG;
-      ctx.beginPath(); ctx.arc(CX, CY, 120, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(CX, CY, 180, 0, Math.PI*2); ctx.fill();
       if (c.outerRing) {
         ctx.strokeStyle = COL.RING; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.arc(CX,CY,118,0,Math.PI*2); ctx.stroke();

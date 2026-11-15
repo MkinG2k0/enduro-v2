@@ -1,14 +1,12 @@
 #include "ui.h"
 
-#include <Adafruit_GFX.h>
-
 #include "ui_arc.h"
 #include "ui_colors.h"
 #include "ui_labels.h"
 
-static constexpr uint16_t kArcWedgesPerFrame = 12;
+static constexpr uint16_t kArcWedgesPerFrame = 48;
 
-static Adafruit_GC9A01A *g_tft = nullptr;
+static Tft *g_tft = nullptr;
 static int g_lastArcW = -1;
 static int g_lastSpeed = -1;
 static int g_lastRpmNum = -1;
@@ -30,7 +28,7 @@ static void resetState() {
   g_cutHoldUntil = 0;
 }
 
-void uiBegin(Adafruit_GC9A01A &tft) {
+void uiBegin(Tft &tft) {
   g_tft = &tft;
   resetState();
 }
@@ -46,8 +44,8 @@ void uiReload() {
 void uiDrawChrome() {
   g_tft->fillScreen(COL_BG);
   if (ARC_SHOW_OUTER_RING) {
-    g_tft->drawCircle(UI_CX, UI_CY, 118, COL_RING);
-    g_tft->drawCircle(UI_CX, UI_CY, 117, COL_RING);
+    g_tft->drawCircle(UI_CX, UI_CY, UI_RING_R, COL_RING);
+    g_tft->drawCircle(UI_CX, UI_CY, UI_RING_R - 1, COL_RING);
   }
   if (UI_SHOW_ARC) {
     arcDrawGauge(*g_tft, 0);
@@ -129,7 +127,6 @@ bool uiUpdate(int speedKmh, int rpm, int gear, bool hb, bool force) {
       }
       arcDrawCutoff(*g_tft, arcQ, g_cutPhase);
       g_lastArcW = (int)arcTarget;
-      /* Only phase changes arm hold — RPM ticks must not freeze blink. */
       if (phaseDirty) {
         g_cutHoldUntil = millis() + period;
       }

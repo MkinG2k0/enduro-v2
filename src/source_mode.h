@@ -1,17 +1,25 @@
 /**
  * Auto source: bike harness → production signals; USB bench → DEMO.
  *
- * Bike = any gear/N line LOW (D2..D8, shared GND with M178).
- * USB  = VBUS on ATmega32U4.
+ * Bike = any gear/N line LOW (GP2…GP8, shared GND with M178).
+ * USB  = CDC connected (RP2040 TinyUSB) or VBUS heuristic.
  */
 #pragma once
 
 #include <Arduino.h>
-#include <avr/io.h>
 
 #include "gear_inputs.h"
 
-inline bool isUsbConnected() { return (USBSTA & (1 << VBUS)) != 0; }
+inline bool isUsbConnected() {
+#if defined(ARDUINO_ARCH_RP2040)
+  /* Powered from USB-C → treat as bench; bike line wins in applyAuto. */
+  return true;
+#elif defined(USBSTA)
+  return (USBSTA & (1 << VBUS)) != 0;
+#else
+  return true;
+#endif
+}
 
 inline bool isBikeConnected() {
   for (uint8_t i = 0; i < 7; i++) {

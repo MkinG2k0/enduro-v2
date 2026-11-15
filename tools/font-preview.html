@@ -47,11 +47,11 @@
 <body>
   <div class="wrap">
     <div class="bezel">
-      <canvas id="screen" width="240" height="240" aria-label="Font preview"></canvas>
+      <canvas id="screen" width="360" height="360" aria-label="Font preview"></canvas>
     </div>
     <div class="panel">
       <div>
-        <h1>Шрифты для GC9A01</h1>
+        <h1>Шрифты для GC9B72</h1>
         <p><b style="color:#fff">На плате сейчас: FreeSansBold9.</b> Клик по варианту — только превью в браузере.</p>
       </div>
       <div id="opts"></div>
@@ -59,7 +59,7 @@
     </div>
   </div>
   <script>
-    const CX = 120, CY = 120;
+    const CX = 180, CY = 180;
     const FONTS = [
       {
         id: "default",
@@ -172,7 +172,7 @@
 
     function render() {
       ctx.fillStyle = COL.BG;
-      ctx.beginPath(); ctx.arc(CX, CY, 120, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(CX, CY, 180, 0, Math.PI * 2); ctx.fill();
       drawArc();
       if (active.pixel) {
         const s = active.scale;
