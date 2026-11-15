@@ -51,6 +51,9 @@ void uiBootAnim(Tft &tft, uint8_t blkPin) {
   if (UI_SHOW_ARC) {
     arcDrawGauge(tft, 0);
   }
+  if (UI_SHOW_SPD_ARC) {
+    arcDrawGaugeOf(tft, arcSpecSpeed(), 0);
+  }
 
   if (UI_SHOW_ARC && UI_BOOT_ANIM) {
     bootSweep(tft);

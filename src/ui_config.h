@@ -44,6 +44,8 @@ struct UiCfg {
   float sweepDeg;
   float gapDeg;
   float drawStepDeg;
+  bool rev; /* fill from far end of RPM arc */
+  bool sym; /* fill from center outward (both ways) */
   bool showOuterRing;
   bool showTicks;
   bool showArc;   /* RPM gauge wedges */
@@ -69,6 +71,23 @@ struct UiCfg {
   bool cutOffEn;     /* shift-light flash at rpmCutOff */
   int rpmCutOff;     /* RPM threshold, e.g. 8000 */
   uint8_t cutOffMs;  /* half-period of red↔white blink */
+  /* ---- speed arc (independent of RPM arc) ---- */
+  bool showSpdArc;
+  int spdMax;        /* km/h scale max */
+  int spdWarn;
+  int spdRed;
+  int spdDiv;        /* km/h per section */
+  int spdROut;
+  int spdThick;
+  float spdStartDeg;
+  float spdSweepDeg;
+  float spdGapDeg;
+  float spdStepDeg;
+  bool spdRev; /* fill from far end of speed arc */
+  bool spdSym; /* fill from center outward (both ways) */
+  bool spdTicks;
+  bool spdMono;      /* one fill color (ignore warn/red zones) */
+  uint16_t spdColor; /* RGB565 when spdMono */
 };
 
 extern UiCfg g_ui;
@@ -93,6 +112,8 @@ void uiCfgErase();
 #define ARC_SWEEP_DEG (g_ui.sweepDeg)
 #define ARC_GAP_DEG (g_ui.gapDeg)
 #define ARC_DRAW_STEP_DEG (g_ui.drawStepDeg)
+#define ARC_REV (g_ui.rev)
+#define ARC_SYM (g_ui.sym)
 #define ARC_SHOW_OUTER_RING (g_ui.showOuterRing)
 #define ARC_SHOW_TICKS (g_ui.showTicks)
 #define UI_SHOW_ARC (g_ui.showArc)
@@ -119,3 +140,20 @@ void uiCfgErase();
 #define UI_CUTOFF_EN (g_ui.cutOffEn)
 #define UI_RPM_CUTOFF (g_ui.rpmCutOff)
 #define UI_CUTOFF_MS (g_ui.cutOffMs)
+#define UI_SHOW_SPD_ARC (g_ui.showSpdArc)
+#define SPD_ARC_MAX (g_ui.spdMax)
+#define SPD_ARC_WARN (g_ui.spdWarn)
+#define SPD_ARC_RED (g_ui.spdRed)
+#define SPD_ARC_DIV (g_ui.spdDiv)
+#define SPD_ARC_R_OUT (g_ui.spdROut)
+#define SPD_ARC_THICKNESS (g_ui.spdThick)
+#define SPD_ARC_R_IN (g_ui.spdROut - g_ui.spdThick)
+#define SPD_ARC_START_DEG (g_ui.spdStartDeg)
+#define SPD_ARC_SWEEP_DEG (g_ui.spdSweepDeg)
+#define SPD_ARC_GAP_DEG (g_ui.spdGapDeg)
+#define SPD_ARC_STEP_DEG (g_ui.spdStepDeg)
+#define SPD_ARC_REV (g_ui.spdRev)
+#define SPD_ARC_SYM (g_ui.spdSym)
+#define SPD_ARC_SHOW_TICKS (g_ui.spdTicks)
+#define SPD_ARC_MONO (g_ui.spdMono)
+#define SPD_ARC_COLOR (g_ui.spdColor)

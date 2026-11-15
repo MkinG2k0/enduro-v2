@@ -54,6 +54,10 @@ static bool setKey(const char *k, const char *v) {
     g_ui.gapDeg = fv;
   } else if (!strcmp(k, "step")) {
     g_ui.drawStepDeg = fv;
+  } else if (!strcmp(k, "rev")) {
+    g_ui.rev = iv != 0;
+  } else if (!strcmp(k, "sym")) {
+    g_ui.sym = iv != 0;
   } else if (!strcmp(k, "outerRing")) {
     g_ui.showOuterRing = iv != 0;
   } else if (!strcmp(k, "ticks")) {
@@ -110,6 +114,45 @@ static bool setKey(const char *k, const char *v) {
     } else {
       g_ui.fontId = (uint8_t)iv;
     }
+  } else if (!strcmp(k, "showSpdArc")) {
+    g_ui.showSpdArc = iv != 0;
+  } else if (!strcmp(k, "spdMax")) {
+    g_ui.spdMax = (iv < 1) ? 1 : (int)iv;
+  } else if (!strcmp(k, "spdWarn")) {
+    g_ui.spdWarn = (int)iv;
+  } else if (!strcmp(k, "spdRed")) {
+    g_ui.spdRed = (int)iv;
+  } else if (!strcmp(k, "spdDiv")) {
+    g_ui.spdDiv = (iv < 1) ? 1 : (int)iv;
+  } else if (!strcmp(k, "spdROut")) {
+    g_ui.spdROut = (int)iv;
+  } else if (!strcmp(k, "spdThick")) {
+    g_ui.spdThick = (int)iv;
+  } else if (!strcmp(k, "spdStart")) {
+    g_ui.spdStartDeg = fv;
+  } else if (!strcmp(k, "spdSweep")) {
+    g_ui.spdSweepDeg = fv;
+  } else if (!strcmp(k, "spdGap")) {
+    g_ui.spdGapDeg = fv;
+  } else if (!strcmp(k, "spdStep")) {
+    g_ui.spdStepDeg = fv;
+  } else if (!strcmp(k, "spdRev")) {
+    g_ui.spdRev = iv != 0;
+  } else if (!strcmp(k, "spdSym")) {
+    g_ui.spdSym = iv != 0;
+  } else if (!strcmp(k, "spdTicks")) {
+    g_ui.spdTicks = iv != 0;
+  } else if (!strcmp(k, "spdMono")) {
+    g_ui.spdMono = iv != 0;
+  } else if (!strcmp(k, "spdColor")) {
+    /* decimal RGB565 or 0xRRRR hex */
+    unsigned long uv = 0;
+    if (v[0] == '0' && (v[1] == 'x' || v[1] == 'X')) {
+      uv = strtoul(v, nullptr, 16);
+    } else {
+      uv = (unsigned long)iv;
+    }
+    g_ui.spdColor = (uint16_t)(uv & 0xFFFFu);
   } else {
     return false;
   }
