@@ -26,7 +26,15 @@
     }
     .chk { display:flex; align-items:center; gap:8px; color:var(--text); margin-bottom:8px; }
     .bezel { padding:16px; border-radius:50%; background:#07090d; box-shadow:0 0 0 3px #2a2e3a, 0 16px 40px rgba(0,0,0,.5); }
-    canvas { width:360px; height:360px; border-radius:50%; display:block; image-rendering:auto; }
+    canvas {
+      width:360px; height:360px; border-radius:50%; display:block;
+      image-rendering:auto;
+    }
+    .font-hud {
+      margin:0; font:12px/1.35 ui-monospace,monospace; color:var(--muted);
+      text-align:center;
+    }
+    .font-hud b { color:var(--text); }
     .row { display:flex; gap:8px; flex-wrap:wrap; }
     button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 12px; cursor:pointer; font:inherit; }
     button.secondary { background:#2a3144; }
@@ -52,7 +60,7 @@
   <div class="app">
     <aside class="side">
       <h1>Enduro — конструктор приборки</h1>
-      <p>Живой превью на плату по USB (Chrome). «Сохранить на плату» пишет конфиг в EEPROM — переживает перезагрузку.</p>
+      <p>GC9B72 · 360×360 · RP2040. Живой превью по USB (Chrome). «Сохранить на плату» пишет конфиг в EEPROM.</p>
 
       <div class="usb-bar">
         <div class="row">
@@ -73,20 +81,13 @@
         <div class="serial-log" id="serLog"></div>
       </details>
 
-      <div class="row" style="margin:8px 0 4px">
-        <button type="button" class="secondary" id="elemsAllOn">Все элементы вкл</button>
-        <button type="button" class="secondary" id="elemsAllOff">Все элементы выкл</button>
-      </div>
-
-      <details class="sec" data-sec="rpm" open>
-        <summary>Обороты</summary>
-        <label class="chk"><input id="showArc" type="checkbox" checked /> Дуга RPM</label>
-        <label class="chk"><input id="showRpm" type="checkbox" checked /> Цифра RPM</label>
+      <details class="sec" data-sec="rpm-arc">
+        <summary>Обороты — дуга</summary>
+        <label class="chk"><input id="showArc" type="checkbox" checked /> Показывать дугу</label>
         <label class="chk"><input id="outerRing" type="checkbox" /> Внешнее кольцо</label>
         <label class="chk"><input id="ticks" type="checkbox" /> Деления секций</label>
         <label class="chk"><input id="cutOffEn" type="checkbox" /> Отсечка (shift light)</label>
-        <p class="hint">Дуга RPM, зоны, цифра и превью.</p>
-        <label>Превью <span id="v_prevRpm"></span><input id="prevRpm" type="range" min="0" max="12000" step="50" value="6500" /></label>
+        <label>Превью RPM <span id="v_prevRpm"></span><input id="prevRpm" type="range" min="0" max="12000" step="50" value="6500" /></label>
         <label>Макс. <span id="v_rpmMax"></span><input id="rpmMax" type="range" min="6000" max="16000" step="1000" value="12000" /></label>
         <label>Шаг деления (об/мин) <span id="v_rpmDiv"></span><input id="rpmDiv" type="range" min="250" max="2000" step="250" value="1000" /></label>
         <p class="hint" id="divHint">Делений: 12</p>
@@ -95,24 +96,29 @@
         <label>Порог отсечки <span id="v_rpmCutOff"></span><input id="rpmCutOff" type="range" min="1000" max="16000" step="100" value="8000" /></label>
         <label>Мигание мс <span id="v_cutOffMs"></span><input id="cutOffMs" type="range" min="80" max="400" step="10" value="120" /></label>
         <p class="hint">При ≥ порога дуга мигает белый ↔ красный.</p>
-        <label>Размер цифры <span id="v_szRpm"></span><input id="szRpm" type="range" min="1" max="8" value="3" /></label>
-        <label>Позиция Y <span id="v_rpmY"></span><input id="rpmY" type="range" min="30" max="120" value="63" /></label>
-        <label>Внешний радиус <span id="v_rOut"></span><input id="rOut" type="range" min="100" max="177" value="165" /></label>
-        <label>Толщина дуги <span id="v_thick"></span><input id="thick" type="range" min="6" max="36" value="15" /></label>
+        <label>Внешний радиус <span id="v_rOut"></span><input id="rOut" type="range" min="80" max="177" value="165" /></label>
+        <label>Толщина дуги <span id="v_thick"></span><input id="thick" type="range" min="4" max="48" value="15" /></label>
         <label>Зазор ° <span id="v_gap"></span><input id="gap" type="range" min="0" max="10" step="0.5" value="3.5" /></label>
         <label>Старт ° <span id="v_start"></span><input id="start" type="range" min="0" max="360" step="0.5" value="220" /></label>
         <label>Дуга ° <span id="v_sweep"></span><input id="sweep" type="range" min="1" max="360" step="0.5" value="260" /></label>
         <label>Шаг отрисовки ° <span id="v_step"></span><input id="step" type="range" min="0.5" max="4" step="0.5" value="2" /></label>
       </details>
 
-      <details class="sec" data-sec="speed" open>
+      <details class="sec" data-sec="rpm-num">
+        <summary>Обороты — цифра</summary>
+        <label class="chk"><input id="showRpm" type="checkbox" checked /> Показывать цифру</label>
+        <label>Размер <span id="v_szRpm"></span><input id="szRpm" type="range" min="0.25" max="12" step="0.05" value="0.8" /></label>
+        <label>Позиция Y <span id="v_rpmY"></span><input id="rpmY" type="range" min="20" max="200" value="65" /></label>
+      </details>
+
+      <details class="sec" data-sec="speed">
         <summary>Скорость</summary>
         <label class="chk"><input id="showSpeed" type="checkbox" checked /> Показывать скорость</label>
         <label>Превью <span id="v_prevSpd"></span><input id="prevSpd" type="range" min="0" max="199" value="72" /></label>
-        <label>Размер цифры <span id="v_szSpeed"></span><input id="szSpeed" type="range" min="1" max="14" value="9" /></label>
+        <label>Размер цифры <span id="v_szSpeed"></span><input id="szSpeed" type="range" min="0.25" max="18" step="0.05" value="3.05" /></label>
       </details>
 
-      <details class="sec" data-sec="gear" open>
+      <details class="sec" data-sec="gear">
         <summary>Передача</summary>
         <label class="chk"><input id="showGear" type="checkbox" checked /> Показывать передачу</label>
         <label>Превью
@@ -123,43 +129,47 @@
             <option value="4">4</option><option value="5">5</option><option value="6">6</option>
           </select>
         </label>
-        <label>Размер цифры <span id="v_szGear"></span><input id="szGear" type="range" min="1" max="12" value="6" /></label>
-        <label>Позиция Y <span id="v_gearY"></span><input id="gearY" type="range" min="200" max="300" value="252" /></label>
+        <label>Размер цифры <span id="v_szGear"></span><input id="szGear" type="range" min="0.25" max="16" step="0.05" value="1.8" /></label>
+        <label>Позиция Y <span id="v_gearY"></span><input id="gearY" type="range" min="160" max="340" value="260" /></label>
       </details>
 
-      <details class="sec" data-sec="hb" open>
+      <details class="sec" data-sec="hb">
         <summary>Дальний</summary>
         <label class="chk"><input id="showHb" type="checkbox" checked /> Показывать дальний</label>
         <label class="chk"><input id="prevHb" type="checkbox" /> Превью включён</label>
         <label>Центр ° <span id="v_hbCenter"></span><input id="hbCenter" type="range" min="-180" max="180" step="0.5" value="-90" /></label>
         <label>Дуга ° <span id="v_hbSweep"></span><input id="hbSweep" type="range" min="1" max="360" step="0.5" value="40" /></label>
-        <label>Высота (радиус) <span id="v_hbROut"></span><input id="hbROut" type="range" min="60" max="177" value="165" /></label>
-        <label>Толщина <span id="v_hbThick"></span><input id="hbThick" type="range" min="1" max="40" value="10" /></label>
+        <label>Высота (радиус) <span id="v_hbROut"></span><input id="hbROut" type="range" min="40" max="177" value="165" /></label>
+        <label>Толщина <span id="v_hbThick"></span><input id="hbThick" type="range" min="1" max="48" value="10" /></label>
         <p class="hint">Высота — внешний радиус; дуга остаётся круглой вокруг центра.</p>
       </details>
 
       <details class="sec" data-sec="font">
         <summary>Шрифт (общий)</summary>
-        <p class="hint">Семейство для всех цифр. Размеры — в секциях Обороты / Скорость / Передача.</p>
+        <p class="hint">Семейство уходит на плату по USB и в EEPROM (Сохранить на плату).</p>
         <label>Семейство
           <select id="fontId">
-            <option value="0" selected>0 Default GFX (no flicker)</option>
-            <option value="1">1 Picopixel</option>
-            <option value="2">2 FreeMonoBold9</option>
+            <option value="0">0 Font0 GLCD 5×7</option>
+            <option value="1">1 TomThumb</option>
+            <option value="2">2 FreeMono12</option>
             <option value="3">3 FreeMonoBold12</option>
-            <option value="4">4 FreeSansBold9</option>
+            <option value="4">4 FreeSans12 (тонкий)</option>
             <option value="5">5 FreeSansBold12</option>
+            <option value="6">6 FreeSans18</option>
+            <option value="7" selected>7 FreeSansBold18</option>
           </select>
         </label>
+        <label>Сглаживание <span id="v_fontSmooth"></span><input id="fontSmooth" type="range" min="0" max="8" step="1" value="0" /></label>
+        <p class="hint">Сглаживание — только превью в браузере.</p>
       </details>
 
       <details class="sec" data-sec="boot">
         <summary>Заставка (boot)</summary>
-        <label class="chk"><input id="bootAnim" type="checkbox" checked /> Анимация дуги</label>
+        <label class="chk"><input id="bootAnim" type="checkbox" /> Анимация дуги</label>
         <label class="chk"><input id="bootShowVer" type="checkbox" checked /> Показывать версию</label>
         <p class="hint">Дефолты в прошивке. На уже запущенной плате действуют после ребута/прошивки.</p>
-        <label>Размер текста <span id="v_szBoot"></span><input id="szBoot" type="range" min="1" max="8" value="1" /></label>
-        <label>Показ версии мс <span id="v_bootHoldMs"></span><input id="bootHoldMs" type="range" min="0" max="3000" step="50" value="800" /></label>
+        <label>Размер текста <span id="v_szBoot"></span><input id="szBoot" type="range" min="0.25" max="12" step="0.1" value="1" /></label>
+        <label>Показ версии мс <span id="v_bootHoldMs"></span><input id="bootHoldMs" type="range" min="0" max="3000" step="50" value="400" /></label>
         <label>Пауза секции мс <span id="v_bootStepMs"></span><input id="bootStepMs" type="range" min="0" max="80" value="12" /></label>
       </details>
 
@@ -194,7 +204,8 @@
     </aside>
     <main class="main">
       <div class="bezel"><canvas id="screen" width="360" height="360"></canvas></div>
-      <p>Превью 360×360 и живой экран GC9B72 после подключения.</p>
+      <p class="font-hud" id="fontHud">Шрифт: —</p>
+      <p>Буфер 360×360 = 1:1 с GC9B72. Смена шрифта/сглаживания — только превью; на плату шрифт идёт через прошивку.</p>
     </main>
   </div>
   <script>
@@ -208,9 +219,12 @@
       }
       return +$(id).value;
     }
+    /* Mirror src/ui_config.h — GC9B72 360×360 */
+    const UI_SIZE = 360;
     const CX = 180, CY = 180;
-    const SEC_KEY = "enduro-ui-ctor-secs-v2";
-    const PROF_KEY = "enduro-ui-ctor-profiles";
+    const UI_RING_R = 177;
+    const SEC_KEY = "enduro-ui-ctor-secs-v360-collapsed";
+    const PROF_KEY = "enduro-ui-ctor-profiles-v360";
 
     function rgb565(c) {
       return `rgb(${Math.round(((c>>11)&31)*255/31)},${Math.round(((c>>5)&63)*255/63)},${Math.round((c&31)*255/31)})`;
@@ -220,32 +234,30 @@
       WARN:rgb565(0xffe0), ERR:rgb565(0xf800), TEXT:"#fff", DIM:rgb565(0x7bef),
       ACCENT:rgb565(0x07ff), HB:rgb565(0x5cdf),
     };
+    /* Preview stand-ins for g_ui.fontId on board */
     const FONT_CSS = {
-      0: { family: "monospace", pixel: true },
-      1: { family: "monospace", pixel: true },
-      2: { family: "Consolas, monospace", pixel: false },
-      3: { family: "Consolas, monospace", pixel: false },
-      4: { family: "Arial, sans-serif", pixel: false },
-      5: { family: "Arial, sans-serif", pixel: false },
+      0: { name: "Font0 5×7", family: "monospace", pixel: true, cell: 8, weight: "700" },
+      1: { name: "TomThumb", family: "monospace", pixel: true, cell: 5, weight: "700" },
+      2: { name: "FreeMono12", family: "'Courier New', Courier, monospace", pixel: false, base: 12, weight: "400" },
+      3: { name: "FreeMonoBold12", family: "'Courier New', Courier, monospace", pixel: false, base: 12, weight: "700" },
+      4: { name: "FreeSans12", family: "Arial, Helvetica, sans-serif", pixel: false, base: 12, weight: "400" },
+      5: { name: "FreeSansBold12", family: "Arial, Helvetica, sans-serif", pixel: false, base: 12, weight: "700" },
+      6: { name: "FreeSans18", family: "Arial, Helvetica, sans-serif", pixel: false, base: 18, weight: "400" },
+      7: { name: "FreeSansBold18", family: "Arial, Helvetica, sans-serif", pixel: false, base: 18, weight: "700" },
     };
 
-    /* Mirror src/ui_config.cpp kUiDefaults + UI_FONT_ID from ui_config.h */
+    /* Mirror src/ui_config.cpp kUiDefaults */
     const DEFAULTS = {
       rpmMax: 12000, rpmWarn: 5000, rpmRed: 8000, rpmDiv: 1000,
       rOut: 165, thick: 15, gap: 3.5, start: 220, sweep: 260, step: 2,
       outerRing: false, ticks: false,
       showArc: true, showRpm: true, showSpeed: true, showGear: true, showHb: true,
-      fontId: 0, szSpeed: 9, szRpm: 3, szGear: 6, szBoot: 3,
-      bootAnim: true, bootShowVer: true, bootHoldMs: 800, bootStepMs: 12,
+      fontId: 7, fontSmooth: 0, szSpeed: 3.05, szRpm: 0.8, szGear: 1.8, szBoot: 1,
+      bootAnim: false, bootShowVer: true, bootHoldMs: 400, bootStepMs: 12,
       cutOffEn: false, rpmCutOff: 8000, cutOffMs: 120,
-      rpmY: 63, gearY: 252, hbCenter: -90, hbSweep: 40, hbROut: 165, hbThick: 10,
+      rpmY: 65, gearY: 260, hbCenter: -90, hbSweep: 40, hbROut: 165, hbThick: 10,
       prevRpm: 6500, prevSpd: 72, prevGear: 0, prevHb: false,
     };
-
-    const ELEM_FLAGS = [
-      "showArc", "showRpm", "showSpeed", "showGear", "showHb",
-      "outerRing", "ticks", "bootAnim", "bootShowVer", "cutOffEn",
-    ];
 
     /* Built-in board presets — seeded once into localStorage (won't overwrite). */
     const BUILTIN_PROFILES = {
@@ -471,7 +483,12 @@
         showArc: $("showArc").checked, showRpm: $("showRpm").checked,
         showSpeed: $("showSpeed").checked, showGear: $("showGear").checked,
         showHb: $("showHb").checked,
-        fontId: num("fontId"),
+        fontId: +($("fontId") && $("fontId").value),
+        fontSmooth: (() => {
+          const v = $("v_fontSmooth");
+          if (v && v.value !== "" && Number.isFinite(+v.value)) return +v.value;
+          return +($("fontSmooth") && $("fontSmooth").value);
+        })(),
         szSpeed: num("szSpeed"), szRpm: num("szRpm"), szGear: num("szGear"), szBoot: num("szBoot"),
         bootAnim: $("bootAnim").checked, bootShowVer: $("bootShowVer").checked,
         bootHoldMs: num("bootHoldMs"), bootStepMs: num("bootStepMs"),
@@ -482,16 +499,6 @@
         prevRpm: num("prevRpm"), prevSpd: num("prevSpd"), prevGear: num("prevGear"),
         prevHb: $("prevHb").checked,
       };
-    }
-
-    function setAllElems(on) {
-      ELEM_FLAGS.forEach((k) => {
-        const el = $(k);
-        if (!el) return;
-        /* on → stock defaults; off → hide everything without exception */
-        el.checked = on ? !!DEFAULTS[k] : false;
-      });
-      render();
     }
 
     function syncLabels() {
@@ -508,16 +515,85 @@
     const ctx = canvas.getContext("2d");
     let cutTimer = 0;
 
-    function drawTextApprox(text, x, y, size, color, fontId, baseline) {
+    function parseRgb(color) {
+      if (color.charAt(0) === "#") {
+        const h = color.length === 4
+          ? color.slice(1).split("").map((c) => c + c).join("")
+          : color.slice(1);
+        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+      }
+      const m = color.match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+      return m ? [+m[1], +m[2], +m[3]] : [255, 255, 255];
+    }
+
+    function drawTextApprox(text, x, y, size, color, fontId, baseline, smooth) {
       const f = FONT_CSS[fontId] || FONT_CSS[0];
-      /* Pixel GFX: CSS was ~1.5× smaller than board (szRpm=2). Use *9 ≈ setTextSize. */
-      const px = f.pixel ? Math.max(8, size * 9) : Math.max(10, size * 9);
-      ctx.fillStyle = color;
-      ctx.font = `700 ${px}px ${f.family}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = baseline;
-      if (f.pixel) ctx.imageSmoothingEnabled = false;
-      ctx.fillText(text, x, y);
+      const s = Math.max(0, Math.min(8, Number(smooth) || 0));
+      const sz = Math.max(1, Number(size) || 1);
+      const prevFilter = ctx.filter;
+      const prevSmooth = ctx.imageSmoothingEnabled;
+      const prevQuality = ctx.imageSmoothingQuality;
+
+      if (f.pixel) {
+        /* GFX/Picopixel: tiny glyph → optional 1-bit → nearest upscale */
+        const cell = f.cell || 7;
+        const css = `${f.weight} ${cell}px ${f.family}`;
+        const off = document.createElement("canvas");
+        const octx = off.getContext("2d", { willReadFrequently: true });
+        octx.font = css;
+        octx.textBaseline = "top";
+        const tw = Math.max(1, Math.ceil(octx.measureText(text).width) + 2);
+        const th = cell + 4;
+        off.width = tw;
+        off.height = th;
+        octx.font = css;
+        octx.fillStyle = "#fff";
+        octx.textBaseline = "top";
+        octx.fillText(text, 1, 1);
+        /* Hard pixels at smooth=0; keep soft alpha when smoothing */
+        if (s <= 0) {
+          const [cr, cg, cb] = parseRgb(color);
+          const img = octx.getImageData(0, 0, tw, th);
+          const d = img.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const on = d[i + 3] > 120;
+            d[i] = on ? cr : 0;
+            d[i + 1] = on ? cg : 0;
+            d[i + 2] = on ? cb : 0;
+            d[i + 3] = on ? 255 : 0;
+          }
+          octx.putImageData(img, 0, 0);
+        } else {
+          octx.globalCompositeOperation = "source-in";
+          octx.fillStyle = color;
+          octx.fillRect(0, 0, tw, th);
+          octx.globalCompositeOperation = "source-over";
+        }
+        const dw = tw * sz;
+        const dh = th * sz;
+        let dy = y;
+        if (baseline === "middle") dy = y - dh / 2;
+        else if (baseline === "bottom") dy = y - dh;
+        ctx.imageSmoothingEnabled = s > 0;
+        ctx.imageSmoothingQuality = s >= 5 ? "high" : "medium";
+        ctx.filter = s >= 2 ? `blur(${(s - 1) * 0.45}px)` : "none";
+        ctx.drawImage(off, 0, 0, tw, th, Math.round(x - dw / 2), Math.round(dy), dw, dh);
+      } else {
+        /* FreeMono / FreeSans — base 9/12 × setTextSize */
+        const px = Math.max(10, (f.base || 9) * sz);
+        const blur = s * 0.55; /* 0…4.4px */
+        ctx.fillStyle = color;
+        ctx.font = `${f.weight} ${px}px ${f.family}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = baseline;
+        ctx.imageSmoothingEnabled = true;
+        ctx.filter = blur > 0 ? `blur(${blur}px)` : "none";
+        ctx.fillText(text, Math.round(x), Math.round(y));
+      }
+
+      ctx.filter = prevFilter;
+      ctx.imageSmoothingEnabled = prevSmooth;
+      ctx.imageSmoothingQuality = prevQuality;
     }
 
     function render(opts) {
@@ -528,11 +604,11 @@
       const divRpm = Math.max(1, c.rpmDiv || 1000);
       const kCount = Math.max(1, Math.floor(c.rpmMax / divRpm));
       ctx.fillStyle = COL.BG;
-      ctx.beginPath(); ctx.arc(CX, CY, 180, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(CX, CY, UI_SIZE / 2, 0, Math.PI * 2); ctx.fill();
       if (c.outerRing) {
         ctx.strokeStyle = COL.RING; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.arc(CX,CY,118,0,Math.PI*2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(CX,CY,117,0,Math.PI*2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(CX, CY, UI_RING_R, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(CX, CY, UI_RING_R - 1, 0, Math.PI * 2); ctx.stroke();
       }
       const gap = Math.max(0, c.gap);
       const section = Math.max(0.5, (c.sweep - (kCount - 1) * gap) / kCount);
@@ -556,18 +632,31 @@
           }
           ctx.fillStyle = col; ctx.fill();
         }
+        /* Section ticks — same as arcDrawSectionTicks (bg lines across arc) */
+        if (c.ticks) {
+          ctx.strokeStyle = COL.BG;
+          ctx.lineWidth = 1;
+          for (let k = 0; k <= kCount; k++) {
+            const ang = (c.start - k * (section + gap)) * Math.PI / 180;
+            const cos = Math.cos(ang), sin = Math.sin(ang);
+            ctx.beginPath();
+            ctx.moveTo(CX + cos * rIn, CY - sin * rIn);
+            ctx.lineTo(CX + cos * (c.rOut + 5), CY - sin * (c.rOut + 5));
+            ctx.stroke();
+          }
+        }
       }
       if (c.showRpm) {
         const rpmShown = Math.floor(c.prevRpm/50)*50;
-        drawTextApprox(String(rpmShown), CX, c.rpmY, c.szRpm, COL.DIM, c.fontId, "top");
+        drawTextApprox(String(rpmShown), CX, c.rpmY, c.szRpm, COL.DIM, c.fontId, "top", c.fontSmooth);
       }
       if (c.showSpeed) {
-        drawTextApprox(String(c.prevSpd), CX, CY, c.szSpeed, COL.TEXT, c.fontId, "middle");
+        drawTextApprox(String(c.prevSpd), CX, CY, c.szSpeed, COL.TEXT, c.fontId, "middle", c.fontSmooth);
       }
       if (c.showGear) {
         let g="-", gc=COL.ERR;
         if (c.prevGear===0){g="N";gc=COL.ACCENT;} else if(c.prevGear>0){g=String(c.prevGear);gc=COL.OK;}
-        drawTextApprox(g, CX, c.gearY, c.szGear, gc, c.fontId, "top");
+        drawTextApprox(g, CX, c.gearY, c.szGear, gc, c.fontId, "top", c.fontSmooth);
       }
       if (c.showHb) {
         const hbR = Math.max(c.hbThick + 1, c.hbROut || c.rOut);
@@ -598,15 +687,14 @@
       const c = cfg();
       const now = new Date().toISOString();
       return `/* Paste into src/ui_config.cpp kUiDefaults — ${now} */
-/* fontId=${c.fontId} is flash-only (UI_FONT_ID in ui_config.h) */
 static const UiCfg kUiDefaults = {
     ${c.rpmMax}, ${c.rpmWarn}, ${c.rpmRed}, ${c.rpmDiv}, ${c.rOut}, ${c.thick},
     ${fLit(c.start)}, ${fLit(c.sweep)}, ${fLit(c.gap)}, ${fLit(c.step)},
     ${c.outerRing ? "true" : "false"}, ${c.ticks ? "true" : "false"},
     ${c.showArc ? "true" : "false"}, ${c.showRpm ? "true" : "false"},
     ${c.showSpeed ? "true" : "false"}, ${c.showGear ? "true" : "false"},
-    ${c.showHb ? "true" : "false"},
-    ${c.szSpeed}, ${c.szRpm}, ${c.szGear}, ${c.szBoot},
+    ${c.showHb ? "true" : "false"}, ${c.fontId},
+    ${fLit(c.szSpeed)}, ${fLit(c.szRpm)}, ${fLit(c.szGear)}, ${fLit(c.szBoot)},
     ${c.rpmY}, ${c.gearY}, ${fLit(c.hbCenter)}, ${fLit(c.hbSweep)}, ${c.hbROut}, ${c.hbThick},
     ${c.bootAnim ? "true" : "false"}, ${c.bootShowVer ? "true" : "false"},
     ${c.bootHoldMs}, ${c.bootStepMs},
@@ -641,7 +729,7 @@ static const UiCfg kUiDefaults = {
         `UI rpmMax=${c.rpmMax} rpmWarn=${c.rpmWarn} rpmRed=${c.rpmRed} rpmDiv=${c.rpmDiv} rOut=${c.rOut} thick=${c.thick}`,
         `UI gap=${c.gap} start=${c.start} sweep=${c.sweep} step=${c.step}`,
         `UI outerRing=${c.outerRing?1:0} ticks=${c.ticks?1:0} showArc=${c.showArc?1:0} showRpm=${c.showRpm?1:0} showSpeed=${c.showSpeed?1:0} showGear=${c.showGear?1:0} showHb=${c.showHb?1:0}`,
-        `UI szSpeed=${c.szSpeed} szRpm=${c.szRpm} szGear=${c.szGear} szBoot=${c.szBoot}`,
+        `UI fontId=${c.fontId} szSpeed=${c.szSpeed} szRpm=${c.szRpm} szGear=${c.szGear} szBoot=${c.szBoot}`,
         `UI rpmY=${c.rpmY} gearY=${c.gearY} hbCenter=${c.hbCenter} hbSweep=${c.hbSweep} hbROut=${c.hbROut} hbThick=${c.hbThick}`,
         `UI bootAnim=${c.bootAnim?1:0} bootShowVer=${c.bootShowVer?1:0} bootHoldMs=${c.bootHoldMs} bootStepMs=${c.bootStepMs}`,
         `UI cutOffEn=${c.cutOffEn?1:0} rpmCutOff=${c.rpmCutOff} cutOffMs=${c.cutOffMs}`,
@@ -794,6 +882,17 @@ static const UiCfg kUiDefaults = {
         el.addEventListener("input", render);
         el.addEventListener("change", render);
       });
+      /* Explicit — font controls must always repaint preview */
+      $("fontId").addEventListener("change", render);
+      $("fontId").addEventListener("input", render);
+      $("fontSmooth").addEventListener("input", () => {
+        syncValFromRange("fontSmooth");
+        render();
+      });
+      $("fontSmooth").addEventListener("change", () => {
+        syncValFromRange("fontSmooth");
+        render();
+      });
       document.querySelectorAll("details.sec").forEach((el) => {
         el.addEventListener("toggle", persistSections);
       });
@@ -817,8 +916,6 @@ static const UiCfg kUiDefaults = {
       $("btnDemo").onclick = toggleDemo;
       $("btnSaveBoard").onclick = saveToBoard;
       $("btnResetBoard").onclick = resetBoard;
-      $("elemsAllOn").onclick = () => setAllElems(true);
-      $("elemsAllOff").onclick = () => setAllElems(false);
       $("profSave").onclick = saveProfile;
       $("profLoad").onclick = loadProfile;
       $("profDel").onclick = deleteProfile;

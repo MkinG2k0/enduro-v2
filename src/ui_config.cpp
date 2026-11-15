@@ -2,11 +2,11 @@
 
 #include <EEPROM.h>
 
-/* Defaults scaled ×1.5 from 240 UI → 360 canvas */
+/* GC9B72 360×360 — preset from constructor */
 static const UiCfg kUiDefaults = {
     12000, 5000, 8000, 1000, 165, 15, 220.0f, 260.0f, 3.5f, 2.0f,
-    false, false, true, true, true, true, true, 9, 3, 6, 3, 63, 252,
-    -90.0f, 40.0f, 165, 10,
+    false, false, true, true, true, true, true, 7 /* FreeSansBold18 */,
+    3.05f, 0.8f, 1.8f, 1.0f, 65, 260, -90.0f, 40.0f, 165, 10,
     false, true, 400, 12,
     false, 8000, 120,
 };
@@ -15,7 +15,7 @@ UiCfg g_ui = kUiDefaults;
 
 static constexpr int kEepromBase = 0;
 static constexpr uint16_t kEepromMagic = 0xE201;
-static constexpr uint8_t kEepromVer = 6;
+static constexpr uint8_t kEepromVer = 12; /* Bold18 + size preset */
 static constexpr size_t kEepromBytes = 512;
 
 struct EepromUiHdr {

@@ -14,16 +14,11 @@ static constexpr int UI_CY = 180;
 static constexpr int UI_SIZE = 360;
 static constexpr int UI_RING_R = 177;
 
-/* ---- font family (flash-time only; all sets won't fit) ----
- * Must be #define — ui_font.h selects includes via #if.
- * 0 = Default GFX (5x7)
- * 1 = Picopixel
- * 2 = FreeMonoBold9
- * 3 = FreeMonoBold12
- * 4 = FreeSansBold9
- * 5 = FreeSansBold12
+/* ---- fontId in g_ui (runtime / constructor / EEPROM) ----
+ * 0 Font0 · 1 TomThumb · 2 Mono12 · 3 MonoBold12
+ * 4 FreeSans12 · 5 FreeSansBold12
+ * 6 FreeSans18 · 7 FreeSansBold18 (default)
  */
-#define UI_FONT_ID 0
 
 /* ---- palette RGB565 (fixed) ---- */
 static constexpr uint16_t COL_BG = 0x0000;
@@ -56,10 +51,11 @@ struct UiCfg {
   bool showSpeed; /* speed digits */
   bool showGear;  /* gear / N */
   bool showHb;    /* high-beam arc */
-  uint8_t szSpeed;
-  uint8_t szRpm;
-  uint8_t szGear;
-  uint8_t szBoot;
+  uint8_t fontId; /* see comment above — runtime face */
+  float szSpeed; /* setTextSize — fractional OK (e.g. 2.5) */
+  float szRpm;
+  float szGear;
+  float szBoot;
   int rpmY;
   int gearY;
   float hbCenterDeg;
@@ -104,6 +100,7 @@ void uiCfgErase();
 #define UI_SHOW_SPEED (g_ui.showSpeed)
 #define UI_SHOW_GEAR (g_ui.showGear)
 #define UI_SHOW_HB (g_ui.showHb)
+#define UI_FONT_ID (g_ui.fontId)
 #define UI_FONT_SIZE_SPEED (g_ui.szSpeed)
 #define UI_FONT_SIZE_RPM (g_ui.szRpm)
 #define UI_FONT_SIZE_GEAR (g_ui.szGear)

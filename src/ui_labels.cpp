@@ -8,6 +8,13 @@ static TextSlot g_spdSlot = {};
 static TextSlot g_rpmSlot = {};
 static TextSlot g_gearSlot = {};
 
+static void clearSlot(Tft &tft, const TextSlot &slot) {
+  if (!slot.valid) {
+    return;
+  }
+  tft.fillRect(slot.x, slot.y, (int16_t)slot.w, (int16_t)slot.h, COL_BG);
+}
+
 static void trimSides(Tft &tft, const TextSlot &old, int16_t x,
                       int16_t y, uint16_t w, uint16_t h) {
   (void)y;
@@ -26,21 +33,21 @@ static void trimSides(Tft &tft, const TextSlot &old, int16_t x,
 }
 
 static void paintCentered(Tft &tft, TextSlot &slot,
-                          const char *text, int anchorY, uint8_t size,
+                          const char *text, int anchorY, float size,
                           uint16_t color, bool vCenter) {
   int16_t x = 0;
   int16_t y = 0;
   uint16_t w = 0;
   uint16_t h = 0;
 
-#if UI_FONT_ID == 0
-  /* Opaque cells — draw first, trim only width leftovers (9↔10). */
-  uiDrawTextCentered(tft, text, anchorY, size, color, vCenter, &x, &y, &w, &h);
-  trimSides(tft, slot, x, y, w, h);
-#else
-  clearSlot(tft, slot);
-  uiDrawTextCentered(tft, text, anchorY, size, color, vCenter, &x, &y, &w, &h);
-#endif
+  if (g_ui.fontId == 0) {
+    /* GLCD opaque cells — trim only width leftovers (9↔10). */
+    uiDrawTextCentered(tft, text, anchorY, size, color, vCenter, &x, &y, &w, &h);
+    trimSides(tft, slot, x, y, w, h);
+  } else {
+    clearSlot(tft, slot);
+    uiDrawTextCentered(tft, text, anchorY, size, color, vCenter, &x, &y, &w, &h);
+  }
 
   slot.x = x;
   slot.y = y;

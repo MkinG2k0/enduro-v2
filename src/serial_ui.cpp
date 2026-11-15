@@ -69,13 +69,13 @@ static bool setKey(const char *k, const char *v) {
   } else if (!strcmp(k, "showHb")) {
     g_ui.showHb = iv != 0;
   } else if (!strcmp(k, "szSpeed")) {
-    g_ui.szSpeed = (uint8_t)iv;
+    g_ui.szSpeed = (fv < 0.25f) ? 0.25f : ((fv > 18.0f) ? 18.0f : fv);
   } else if (!strcmp(k, "szRpm")) {
-    g_ui.szRpm = (uint8_t)iv;
+    g_ui.szRpm = (fv < 0.25f) ? 0.25f : ((fv > 18.0f) ? 18.0f : fv);
   } else if (!strcmp(k, "szGear")) {
-    g_ui.szGear = (uint8_t)iv;
+    g_ui.szGear = (fv < 0.25f) ? 0.25f : ((fv > 18.0f) ? 18.0f : fv);
   } else if (!strcmp(k, "szBoot")) {
-    g_ui.szBoot = (uint8_t)iv;
+    g_ui.szBoot = (fv < 0.25f) ? 0.25f : ((fv > 18.0f) ? 18.0f : fv);
   } else if (!strcmp(k, "rpmY")) {
     g_ui.rpmY = (int)iv;
   } else if (!strcmp(k, "gearY")) {
@@ -103,7 +103,13 @@ static bool setKey(const char *k, const char *v) {
   } else if (!strcmp(k, "cutOffMs")) {
     g_ui.cutOffMs = (uint8_t)((iv < 40) ? 40 : ((iv > 250) ? 250 : iv));
   } else if (!strcmp(k, "fontId")) {
-    return false;
+    if (iv < 0) {
+      g_ui.fontId = 0;
+    } else if (iv > 7) {
+      g_ui.fontId = 7;
+    } else {
+      g_ui.fontId = (uint8_t)iv;
+    }
   } else {
     return false;
   }

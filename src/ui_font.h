@@ -1,5 +1,6 @@
 /**
- * Font binding from UI_FONT_ID — LovyanGFX built-in fonts.
+ * Runtime font face from g_ui.fontId (LovyanGFX).
+ * Several faces linked — RP2040 16MB has room.
  */
 #pragma once
 
@@ -7,21 +8,43 @@
 #include "ui_colors.h"
 #include "ui_config.h"
 
+inline const lgfx::IFont *uiFontFace(void) {
+  switch (g_ui.fontId) {
+  case 0:
+    return &fonts::Font0;
+  case 1:
+    return &fonts::TomThumb;
+  case 2:
+    return &fonts::FreeMono12pt7b;
+  case 3:
+    return &fonts::FreeMonoBold12pt7b;
+  case 5:
+    return &fonts::FreeSansBold12pt7b;
+  case 6:
+    return &fonts::FreeSans18pt7b;
+  case 7:
+    return &fonts::FreeSansBold18pt7b;
+  case 4:
+  default:
+    /* Thin sans — default */
+    return &fonts::FreeSans12pt7b;
+  }
+}
+
 inline void uiDrawTextCentered(Tft &tft, const char *text, int anchorY,
-                               uint8_t size, uint16_t color, bool vCenter,
+                               float size, uint16_t color, bool vCenter,
                                int16_t *outX = nullptr, int16_t *outY = nullptr,
                                uint16_t *outW = nullptr,
                                uint16_t *outH = nullptr) {
-  tft.setFont(&fonts::Font0);
-  tft.setTextSize(size);
+  tft.setFont(uiFontFace());
+  const float s = (size < 0.25f) ? 0.25f : size;
+  tft.setTextSize(s);
   tft.setTextColor(color, COL_BG);
   tft.setTextDatum(vCenter ? middle_center : top_center);
 
   const int32_t w = tft.textWidth(text);
   const int32_t h = tft.fontHeight();
-  const int x = UI_CX;
-  const int y = anchorY;
-  tft.drawString(text, x, y);
+  tft.drawString(text, UI_CX, anchorY);
 
   if (outX != nullptr) {
     *outX = (int16_t)(UI_CX - w / 2);
