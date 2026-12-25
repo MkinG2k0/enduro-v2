@@ -31,9 +31,10 @@ inline const lgfx::IFont *uiFontFace(void) {
   }
 }
 
-inline void uiDrawTextCentered(Tft &tft, const char *text, int anchorY,
-                               float size, uint16_t color, bool vCenter,
-                               int16_t *outX = nullptr, int16_t *outY = nullptr,
+inline void uiDrawTextCentered(Tft &tft, const char *text, int anchorX,
+                               int anchorY, float size, uint16_t color,
+                               bool vCenter, int16_t *outX = nullptr,
+                               int16_t *outY = nullptr,
                                uint16_t *outW = nullptr,
                                uint16_t *outH = nullptr) {
   tft.setFont(uiFontFace());
@@ -44,10 +45,10 @@ inline void uiDrawTextCentered(Tft &tft, const char *text, int anchorY,
 
   const int32_t w = tft.textWidth(text);
   const int32_t h = tft.fontHeight();
-  tft.drawString(text, UI_CX, anchorY);
+  tft.drawString(text, anchorX, anchorY);
 
   if (outX != nullptr) {
-    *outX = (int16_t)(UI_CX - w / 2);
+    *outX = (int16_t)(anchorX - w / 2);
   }
   if (outY != nullptr) {
     *outY = vCenter ? (int16_t)(anchorY - h / 2) : (int16_t)anchorY;

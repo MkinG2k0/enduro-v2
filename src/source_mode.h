@@ -9,6 +9,7 @@
 #include <Arduino.h>
 
 #include "gear_inputs.h"
+#include "high_beam.h"
 
 inline bool isUsbConnected() {
 #if defined(ARDUINO_ARCH_RP2040)
@@ -28,4 +29,8 @@ inline bool isBikeConnected() {
     }
   }
   return false;
+}
+
+inline bool isBikeSignalLineActive() {
+  return isBikeConnected() || (digitalRead(HIGH_BEAM_PIN) == LOW);
 }

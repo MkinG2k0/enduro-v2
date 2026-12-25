@@ -42,6 +42,7 @@ void uiReload() {
   if (g_tft == nullptr) {
     return;
   }
+  g_tft->setRotation(g_ui.rotation);
   resetState();
   uiDrawChrome();
 }
@@ -52,18 +53,8 @@ void uiDrawChrome() {
     g_tft->drawCircle(UI_CX, UI_CY, UI_RING_R, COL_RING);
     g_tft->drawCircle(UI_CX, UI_CY, UI_RING_R - 1, COL_RING);
   }
-  if (UI_SHOW_ARC) {
-    arcDrawGaugeOf(*g_tft, arcSpecRpm(), 0);
-    g_lastArcW = 0;
-  } else {
-    g_lastArcW = -1;
-  }
-  if (UI_SHOW_SPD_ARC) {
-    arcDrawGaugeOf(*g_tft, arcSpecSpeed(), 0);
-    g_lastSpdArcW = 0;
-  } else {
-    g_lastSpdArcW = -1;
-  }
+  g_lastArcW = -1;
+  g_lastSpdArcW = -1;
 }
 
 bool uiUpdate(int speedKmh, int rpm, int gear, bool hb, bool force) {
@@ -94,11 +85,8 @@ bool uiUpdate(int speedKmh, int rpm, int gear, bool hb, bool force) {
       (force || g_lastSpdArcW < 0 || (uint16_t)g_lastSpdArcW != spdArcTarget);
   const bool rpmDirty =
       UI_SHOW_RPM && (force || rpmShown != g_lastRpmNum);
-  const int dSpd = (speedKmh > g_lastSpeed) ? (speedKmh - g_lastSpeed)
-                                            : (g_lastSpeed - speedKmh);
   const bool spdDirty =
-      UI_SHOW_SPEED &&
-      (force || dSpd >= 2 || (speedKmh == 0 && g_lastSpeed != 0));
+      UI_SHOW_SPEED && (force || speedKmh != g_lastSpeed);
   const bool gearDirty =
       UI_SHOW_GEAR && (force || gear != g_lastGear);
   const bool hbDirty = UI_SHOW_HB && (force || hb != g_lastHb);
@@ -135,7 +123,7 @@ bool uiUpdate(int speedKmh, int rpm, int gear, bool hb, bool force) {
         g_cutPhase = true;
         entered = true;
         phaseDirty = true;
-      } else if (now >= g_cutHoldUntil) {
+      } else if ((int32_t)(now - g_cutHoldUntil) >= 0) {
         g_cutPhase = !g_cutPhase;
         phaseDirty = true;
       }

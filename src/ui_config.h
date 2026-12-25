@@ -20,19 +20,6 @@ static constexpr int UI_RING_R = 177;
  * 6 FreeSans18 · 7 FreeSansBold18 (default)
  */
 
-/* ---- palette RGB565 (fixed) ---- */
-static constexpr uint16_t COL_BG = 0x0000;
-static constexpr uint16_t COL_RING = 0x4208;
-static constexpr uint16_t COL_TRACK = 0x2104;
-static constexpr uint16_t COL_OK = 0x07E0;
-static constexpr uint16_t COL_WARN = 0xFFE0;
-static constexpr uint16_t COL_ERR = 0xF800;
-static constexpr uint16_t COL_TEXT = 0xFFFF;
-static constexpr uint16_t COL_DIM = 0x7BEF;
-static constexpr uint16_t COL_ACCENT = 0x07FF;
-/* Soft ice-blue (#5C9BFF) — high beam without harsh pure blue */
-static constexpr uint16_t COL_HB = 0x5CDF;
-
 struct UiCfg {
   int rpmMax;
   int rpmWarn;
@@ -88,11 +75,32 @@ struct UiCfg {
   bool spdTicks;
   bool spdMono;      /* one fill color (ignore warn/red zones) */
   uint16_t spdColor; /* RGB565 when spdMono */
+  /* ---- v18: hardware/calibration, XY positions, full RGB565 palette ---- */
+  uint8_t rotation;       /* 0..3 (0°, 90°, 180°, 270°) */
+  uint16_t wheelRadiusMm; /* 100..600 mm (default 347 -> ~2.180 m circ) */
+  uint8_t spdPpr;         /* wheel pulses per revolution (1..64) */
+  float rpmPpr;           /* engine pulses per revolution (0.25..8.0) */
+  int spdX;
+  int spdY;
+  int rpmX;
+  int gearX;
+  uint16_t colBg;
+  uint16_t colRing;
+  uint16_t colTrack;
+  uint16_t colOk;
+  uint16_t colWarn;
+  uint16_t colErr;
+  uint16_t colText;
+  uint16_t colDim;
+  uint16_t colAccent;
+  uint16_t colHb;
 };
 
 extern UiCfg g_ui;
 
 void uiCfgReset();
+/** Clamp loaded/runtime fields to safe bounds (no div0 / huge sprites). */
+void uiCfgSanitize(UiCfg &c);
 /** Load from EEPROM; false → leave g_ui as defaults. */
 bool uiCfgLoad();
 /** Persist current g_ui to EEPROM. */
@@ -157,3 +165,24 @@ void uiCfgErase();
 #define SPD_ARC_SHOW_TICKS (g_ui.spdTicks)
 #define SPD_ARC_MONO (g_ui.spdMono)
 #define SPD_ARC_COLOR (g_ui.spdColor)
+
+/* ---- v18: hardware/calibration, XY positions, RGB565 palette ---- */
+#define UI_ROTATION (g_ui.rotation)
+#define UI_WHEEL_RADIUS_MM (g_ui.wheelRadiusMm)
+#define UI_SPD_PPR (g_ui.spdPpr)
+#define UI_RPM_PPR (g_ui.rpmPpr)
+#define UI_SPD_X (g_ui.spdX)
+#define UI_SPD_Y (g_ui.spdY)
+#define UI_RPM_X (g_ui.rpmX)
+#define UI_GEAR_X (g_ui.gearX)
+
+#define COL_BG (g_ui.colBg)
+#define COL_RING (g_ui.colRing)
+#define COL_TRACK (g_ui.colTrack)
+#define COL_OK (g_ui.colOk)
+#define COL_WARN (g_ui.colWarn)
+#define COL_ERR (g_ui.colErr)
+#define COL_TEXT (g_ui.colText)
+#define COL_DIM (g_ui.colDim)
+#define COL_ACCENT (g_ui.colAccent)
+#define COL_HB (g_ui.colHb)

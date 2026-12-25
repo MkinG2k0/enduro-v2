@@ -1,0 +1,419 @@
+import { useEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, SunMedium } from 'lucide-react'
+import { Slider } from '@/components/ui/slider'
+import { Switch } from '@/components/ui/switch'
+import {
+  ClusterConfig,
+  PreviewState,
+  SelectionId,
+  StudioMode,
+  UI_CX,
+  UI_CY,
+  UI_SIZE,
+  clampNum,
+} from '@/lib/types'
+import {
+  LayerBox,
+  renderCluster,
+} from '@/lib/renderCluster'
+import { cn } from '@/lib/utils'
+
+interface ClusterCanvasProps {
+  config: ClusterConfig
+  preview: PreviewState
+  mode: StudioMode
+  zoom: number
+  selected: SelectionId
+  onSelect: (id: SelectionId) => void
+  onChangeConfig: (patch: Partial<ClusterConfig>, commit?: boolean) => void
+  onChangePreview: (patch: Partial<PreviewState>) => void
+  onRotateNext: () => void
+  onRotatePrev: () => void
+}
+
+type DragState =
+  | {
+      kind: 'move'
+      id: 'speed' | 'rpm' | 'gear'
+      startX: number
+      startY: number
+      origX: number
+      origY: number
+    }
+  | {
+      kind: 'resize'
+      id: 'speed' | 'rpm' | 'gear'
+      startX: number
+      startY: number
+      origSize: number
+      boxH: number
+    }
+
+const SCREEN_LABELS: Record<0 | 1 | 2 | 3, string> = {
+  0: '0° · шлейф снизу',
+  1: '90° · шлейф справа',
+  2: '180° · шлейф сверху',
+  3: '270° · шлейф слева',
+}
+
+export function ClusterCanvas({
+  config,
+  preview,
+  mode,
+  zoom,
+  selected,
+  onSelect,
+  onChangeConfig,
+  onChangePreview,
+  onRotateNext,
+  onRotatePrev,
+}: ClusterCanvasProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const boxesRef = useRef<Partial<Record<SelectionId, LayerBox>>>({})
+  const [boxes, setBoxes] = useState<Partial<Record<SelectionId, LayerBox>>>({})
+  const [cutBright, setCutBright] = useState(false)
+  const [snapX, setSnapX] = useState(false)
+  const [snapY, setSnapY] = useState(false)
+  const dragRef = useRef<DragState | null>(null)
+
+  /* Cutoff blink timer */
+  useEffect(() => {
+    const cutOn = config.showArc && config.cutOffEn && config.rpmCutOff > 0 && preview.prevRpm >= config.rpmCutOff
+    if (!cutOn) {
+      setCutBright(false)
+      return
+    }
+    const id = window.setInterval(() => setCutBright((v) => !v), Math.max(80, config.cutOffMs || 120))
+    return () => window.clearInterval(id)
+  }, [config.showArc, config.cutOffEn, config.rpmCutOff, config.cutOffMs, preview.prevRpm])
+
+  /* Paint 360x360 GC9B72 canvas */
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    const res = renderCluster(ctx, config, preview, cutBright)
+    boxesRef.current = res.boxes
+    setBoxes(res.boxes)
+  }, [config, preview, cutBright])
+
+  /* Global pointer move/up for smooth dragging */
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const d = dragRef.current
+      if (!d) return
+      const dx = (e.clientX - d.startX) / zoom
+      const dy = (e.clientY - d.startY) / zoom
+
+      if (d.kind === 'move') {
+        let nx = clampNum(Math.round(d.origX + dx), 0, UI_SIZE)
+        let ny = clampNum(Math.round(d.origY + dy), 0, UI_SIZE)
+        const nearX = Math.abs(nx - UI_CX) <= 4
+        const nearY = Math.abs(ny - UI_CY) <= 4
+        if (nearX) nx = UI_CX
+        if (nearY) ny = UI_CY
+        setSnapX(nearX)
+        setSnapY(nearY)
+
+        if (d.id === 'speed') onChangeConfig({ spdX: nx, spdY: ny }, false)
+        else if (d.id === 'rpm') onChangeConfig({ rpmX: nx, rpmY: ny }, false)
+        else if (d.id === 'gear') onChangeConfig({ gearX: nx, gearY: ny }, false)
+      } else {
+        const delta = Math.max(-180, Math.min(180, dx * 0.5 + dy * 0.5))
+        const scaleFactor = 1 + delta / Math.max(40, d.boxH * 1.4)
+        const nextSize = clampNum(Number((d.origSize * scaleFactor).toFixed(2)), 0.25, 6.0)
+        if (d.id === 'speed') onChangeConfig({ szSpeed: nextSize }, false)
+        else if (d.id === 'rpm') onChangeConfig({ szRpm: nextSize }, false)
+        else if (d.id === 'gear') onChangeConfig({ szGear: nextSize }, false)
+      }
+    }
+
+    const onUp = () => {
+      if (!dragRef.current) return
+      dragRef.current = null
+      setSnapX(false)
+      setSnapY(false)
+      /* Commit final history snapshot */
+      onChangeConfig({}, true)
+    }
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+    }
+  }, [zoom, onChangeConfig])
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (mode !== 'edit') return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const pt = {
+      x: ((e.clientX - rect.left) / rect.width) * UI_SIZE,
+      y: ((e.clientY - rect.top) / rect.height) * UI_SIZE,
+    }
+
+    /* Hit test top-down: text layers first, then HB, arcs, ring */
+    const order: SelectionId[] = ['speed', 'rpm', 'gear', 'hb', 'spdArc', 'rpmArc', 'outerRing']
+    for (const id of order) {
+      const b = boxesRef.current[id]
+      if (!b) continue
+      if (id === 'rpmArc' || id === 'spdArc' || id === 'outerRing') {
+        const dist = Math.hypot(pt.x - UI_CX, pt.y - UI_CY)
+        const rOut = id === 'rpmArc' ? config.rOut : id === 'spdArc' ? config.spdROut : 177
+        const thick = id === 'rpmArc' ? config.thick : id === 'spdArc' ? config.spdThick : 8
+        if (dist <= rOut + 6 && dist >= Math.max(0, rOut - thick - 6)) {
+          onSelect(id)
+          return
+        }
+        continue
+      }
+      if (pt.x >= b.x - 4 && pt.x <= b.x + b.w + 4 && pt.y >= b.y - 4 && pt.y <= b.y + b.h + 4) {
+        onSelect(id)
+        if (b.draggable && (id === 'speed' || id === 'rpm' || id === 'gear')) {
+          const origX = id === 'speed' ? config.spdX : id === 'rpm' ? config.rpmX : config.gearX
+          const origY = id === 'speed' ? config.spdY : id === 'rpm' ? config.rpmY : config.gearY
+          dragRef.current = {
+            kind: 'move',
+            id,
+            startX: e.clientX,
+            startY: e.clientY,
+            origX,
+            origY,
+          }
+        }
+        return
+      }
+    }
+  }
+
+  const startResize = (id: 'speed' | 'rpm' | 'gear', e: React.PointerEvent) => {
+    e.stopPropagation()
+    const b = boxesRef.current[id]
+    if (!b) return
+    const origSize = id === 'speed' ? config.szSpeed : id === 'rpm' ? config.szRpm : config.szGear
+    dragRef.current = {
+      kind: 'resize',
+      id,
+      startX: e.clientX,
+      startY: e.clientY,
+      origSize,
+      boxH: b.h,
+    }
+  }
+
+  const activeBox = mode === 'edit' ? boxes[selected] : undefined
+  const isTextSelected = selected === 'speed' || selected === 'rpm' || selected === 'gear'
+
+  return (
+    <main className="studio-grid fixed inset-0 flex flex-col items-center justify-center overflow-hidden">
+      {/* Subtle screen header matching reference "< Home >" */}
+      <div className="mb-3 flex items-center gap-3 text-xs text-zinc-400 select-none z-10 mt-10">
+        <button
+          type="button"
+          onClick={onRotatePrev}
+          className="p-1 rounded hover:bg-zinc-800/80 hover:text-white cursor-pointer"
+          aria-label="Повернуть против часовой"
+        >
+          <ChevronLeft className="h-3.5 w-3.5" />
+        </button>
+        <span className="font-medium text-zinc-300 tracking-tight">
+          {SCREEN_LABELS[config.rotation]}
+        </span>
+        <button
+          type="button"
+          onClick={onRotateNext}
+          className="p-1 rounded hover:bg-zinc-800/80 hover:text-white cursor-pointer"
+          aria-label="Повернуть по часовой"
+        >
+          <ChevronRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      {/* Round GC9B72 Watch/Cluster Bezel Frame */}
+      <div
+        className="relative transition-transform duration-150"
+        style={{
+          width: UI_SIZE + 28,
+          height: UI_SIZE + 28,
+          transform: `scale(${zoom})`,
+        }}
+      >
+        {/* Outer hardware bezel */}
+        <div
+          className="relative w-full h-full rounded-full p-[14px]"
+          style={{
+            background: 'linear-gradient(145deg, #252830 0%, #101216 55%, #1c1f26 100%)',
+            boxShadow:
+              '0 32px 80px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.08) inset, 0 0 0 2px #090a0d',
+          }}
+        >
+          {/* Physical FPC ribbon indicator showing connector position (0°=bottom, 90°=right, 180°=top, 270°=left) */}
+          <div
+            className="absolute inset-0 pointer-events-none transition-transform duration-200"
+            style={{ transform: `rotate(${-config.rotation * 90}deg)` }}
+          >
+            <div className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 w-16 h-2.5 rounded-b bg-zinc-700/80 border border-zinc-600/60" />
+          </div>
+
+          {/* Logical screen stays upright for editing; board applies tft.setRotation(0..3) */}
+          <div
+            className="relative w-[360px] h-[360px] rounded-full overflow-hidden bg-black"
+            style={{
+              boxShadow: '0 0 0 1px rgba(255,255,255,0.06) inset',
+            }}
+          >
+            <canvas
+              ref={canvasRef}
+              width={UI_SIZE}
+              height={UI_SIZE}
+              className="block w-[360px] h-[360px]"
+            />
+
+            {/* Interactive SVG Selection Overlay */}
+            <svg
+              viewBox={`0 0 ${UI_SIZE} ${UI_SIZE}`}
+              className={cn(
+                'absolute inset-0 w-full h-full',
+                mode === 'edit' ? 'cursor-crosshair' : 'pointer-events-none',
+              )}
+              onPointerDown={handleCanvasPointerDown}
+            >
+              {/* Snap alignment guides */}
+              {snapX && (
+                <line x1={UI_CX} y1={0} x2={UI_CX} y2={UI_SIZE} stroke="#3b82f6" strokeWidth={0.8} strokeDasharray="3 3" opacity={0.85} />
+              )}
+              {snapY && (
+                <line x1={0} y1={UI_CY} x2={UI_SIZE} y2={UI_CY} stroke="#3b82f6" strokeWidth={0.8} strokeDasharray="3 3" opacity={0.85} />
+              )}
+
+              {/* Active blue selection box like reference screenshot */}
+              {activeBox && (
+                <g pointerEvents="none">
+                  {selected === 'rpmArc' || selected === 'spdArc' || selected === 'outerRing' ? (
+                    <circle
+                      cx={UI_CX}
+                      cy={UI_CY}
+                      r={
+                        selected === 'rpmArc'
+                          ? config.rOut
+                          : selected === 'spdArc'
+                            ? config.spdROut
+                            : 177
+                      }
+                      fill="none"
+                      stroke="#3b82f6"
+                      strokeWidth={1.2}
+                      strokeDasharray="4 3"
+                    />
+                  ) : (
+                    <>
+                      <rect
+                        x={activeBox.x}
+                        y={activeBox.y}
+                        width={activeBox.w}
+                        height={activeBox.h}
+                        fill="rgba(59,130,246,0.06)"
+                        stroke="#3b82f6"
+                        strokeWidth={1.25}
+                      />
+                      {/* Center crosshair */}
+                      <line x1={activeBox.cx - 4} y1={activeBox.cy} x2={activeBox.cx + 4} y2={activeBox.cy} stroke="#3b82f6" strokeWidth={1} />
+                      <line x1={activeBox.cx} y1={activeBox.cy - 4} x2={activeBox.cx} y2={activeBox.cy + 4} stroke="#3b82f6" strokeWidth={1} />
+                    </>
+                  )}
+                </g>
+              )}
+
+              {/* Corner resize handles for text layers */}
+              {activeBox && isTextSelected && activeBox.resizable && (
+                <>
+                  {[
+                    [activeBox.x, activeBox.y],
+                    [activeBox.x + activeBox.w, activeBox.y],
+                    [activeBox.x, activeBox.y + activeBox.h],
+                    [activeBox.x + activeBox.w, activeBox.y + activeBox.h],
+                  ].map(([hx, hy], idx) => (
+                    <rect
+                      key={idx}
+                      x={hx - 3.5}
+                      y={hy - 3.5}
+                      width={7}
+                      height={7}
+                      rx={1}
+                      fill="#ffffff"
+                      stroke="#3b82f6"
+                      strokeWidth={1.5}
+                      className="cursor-nwse-resize"
+                      onPointerDown={(e) => startResize(selected, e)}
+                    />
+                  ))}
+                </>
+              )}
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Floating Simulation Dock */}
+      <div className="studio-panel fixed bottom-3 left-1/2 -translate-x-1/2 z-20 rounded-xl px-3.5 py-2 flex flex-wrap items-center gap-4 max-w-[calc(100vw-2rem)]">
+        <div className="flex items-center gap-2 min-w-[140px]">
+          <span className="text-[10px] font-semibold uppercase text-zinc-500">RPM</span>
+          <Slider
+            value={[preview.prevRpm]}
+            min={0}
+            max={config.rpmMax}
+            step={100}
+            onValueChange={([v]) => onChangePreview({ prevRpm: v })}
+            className="w-24"
+          />
+          <span className="w-11 text-right text-[11px] font-mono tabular-nums text-zinc-200">
+            {preview.prevRpm}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 min-w-[130px]">
+          <span className="text-[10px] font-semibold uppercase text-zinc-500">KM/H</span>
+          <Slider
+            value={[preview.prevSpd]}
+            min={0}
+            max={Math.max(100, config.spdMax)}
+            step={1}
+            onValueChange={([v]) => onChangePreview({ prevSpd: v })}
+            className="w-20"
+          />
+          <span className="w-7 text-right text-[11px] font-mono tabular-nums text-zinc-200">
+            {preview.prevSpd}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1">
+          {['N', '1', '2', '3', '4', '5', '6'].map((label, idx) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => onChangePreview({ prevGear: idx })}
+              className={cn(
+                'h-6 w-6 rounded text-[11px] font-mono font-semibold transition-colors cursor-pointer',
+                preview.prevGear === idx
+                  ? 'bg-blue-500 text-white'
+                  : 'bg-zinc-800/80 text-zinc-400 hover:text-white',
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <label className="flex items-center gap-1.5 cursor-pointer text-[11px] text-zinc-300">
+          <SunMedium className={cn('h-3.5 w-3.5', preview.prevHb ? 'text-sky-400' : 'text-zinc-500')} />
+          <Switch
+            checked={preview.prevHb}
+            onCheckedChange={(v) => onChangePreview({ prevHb: v })}
+          />
+        </label>
+      </div>
+    </main>
+  )
+}

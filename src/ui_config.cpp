@@ -14,13 +14,20 @@ static const UiCfg kUiDefaults = {
     true, 200, 120, 160, 20, 140, 8, 220.0f, 260.0f, 0.0f, 2.0f,
     false /* spdRev */, false /* spdSym */, false,
     true /* spdMono */, 0xFFFF /* white */,
+    /* v18: rotation, wheel radius/PPR, XY positions, RGB565 palette */
+    0 /* rotation */, 347 /* wheelRadiusMm */, 1 /* spdPpr */, 1.0f /* rpmPpr */,
+    180 /* spdX */, 180 /* spdY */, 180 /* rpmX */, 180 /* gearX */,
+    0x0000 /* colBg */, 0x4208 /* colRing */, 0x2104 /* colTrack */,
+    0x07E0 /* colOk */, 0xFFE0 /* colWarn */, 0xF800 /* colErr */,
+    0xFFFF /* colText */, 0x7BEF /* colDim */, 0x07FF /* colAccent */,
+    0x5CDF /* colHb */,
 };
 
 UiCfg g_ui = kUiDefaults;
 
 static constexpr int kEepromBase = 0;
 static constexpr uint16_t kEepromMagic = 0xE201;
-static constexpr uint8_t kEepromVer = 17; /* arc symmetric fill */
+static constexpr uint8_t kEepromVer = 18; /* rotation, wheel radius, XY, palette */
 static constexpr size_t kEepromBytes = 512;
 
 struct EepromUiHdr {
@@ -28,6 +35,10 @@ struct EepromUiHdr {
   uint8_t ver;
   uint8_t reserved;
 };
+
+static_assert(sizeof(EepromUiHdr) + sizeof(UiCfg) + sizeof(uint16_t) <=
+                  kEepromBytes,
+              "UiCfg exceeds EEPROM");
 
 static uint16_t crc16(const uint8_t *data, size_t len) {
   uint16_t crc = 0xFFFF;
@@ -50,6 +61,70 @@ static void eepromReady() {
 #endif
 }
 
+static int clampInt(int v, int lo, int hi) {
+  return (v < lo) ? lo : ((v > hi) ? hi : v);
+}
+
+static float clampFloat(float v, float lo, float hi) {
+  if (!(v >= lo)) {
+    return lo;
+  }
+  return (v > hi) ? hi : v;
+}
+
+void uiCfgSanitize(UiCfg &c) {
+  c.rpmMax = clampInt(c.rpmMax, 100, 30000);
+  c.rpmDiv = clampInt(c.rpmDiv, 1, c.rpmMax);
+  c.spdMax = clampInt(c.spdMax, 1, 999);
+  c.spdDiv = clampInt(c.spdDiv, 1, c.spdMax);
+  c.rOut = clampInt(c.rOut, 4, UI_SIZE / 2);
+  c.spdROut = clampInt(c.spdROut, 4, UI_SIZE / 2);
+  c.hbROut = clampInt(c.hbROut, 4, UI_SIZE / 2);
+  c.thickness = clampInt(c.thickness, 1, c.rOut - 1);
+  c.spdThick = clampInt(c.spdThick, 1, c.spdROut - 1);
+  c.hbThickness = clampInt(c.hbThickness, 1, c.hbROut - 1);
+  c.sweepDeg = clampFloat(c.sweepDeg, 1.0f, 360.0f);
+  c.spdSweepDeg = clampFloat(c.spdSweepDeg, 1.0f, 360.0f);
+  c.hbSweepDeg = clampFloat(c.hbSweepDeg, 1.0f, 360.0f);
+  c.drawStepDeg = clampFloat(c.drawStepDeg, 0.25f, 30.0f);
+  c.spdStepDeg = clampFloat(c.spdStepDeg, 0.25f, 30.0f);
+  c.gapDeg = clampFloat(c.gapDeg, 0.0f, 30.0f);
+  c.spdGapDeg = clampFloat(c.spdGapDeg, 0.0f, 30.0f);
+  if (c.fontId > 7) {
+    c.fontId = 7;
+  }
+  c.szSpeed = clampFloat(c.szSpeed, 0.25f, 6.0f);
+  c.szRpm = clampFloat(c.szRpm, 0.25f, 6.0f);
+  c.szGear = clampFloat(c.szGear, 0.25f, 6.0f);
+  c.szBoot = clampFloat(c.szBoot, 0.25f, 6.0f);
+  if (c.cutOffMs < 40) {
+    c.cutOffMs = 40;
+  } else if (c.cutOffMs > 250) {
+    c.cutOffMs = 250;
+  }
+  if (c.bootHoldMs > 5000) {
+    c.bootHoldMs = 5000;
+  }
+  c.rotation = (uint8_t)(c.rotation & 3u);
+  if (c.wheelRadiusMm < 100) {
+    c.wheelRadiusMm = 100;
+  } else if (c.wheelRadiusMm > 600) {
+    c.wheelRadiusMm = 600;
+  }
+  if (c.spdPpr < 1) {
+    c.spdPpr = 1;
+  } else if (c.spdPpr > 64) {
+    c.spdPpr = 64;
+  }
+  c.rpmPpr = clampFloat(c.rpmPpr, 0.25f, 8.0f);
+  c.spdX = clampInt(c.spdX, 0, UI_SIZE);
+  c.spdY = clampInt(c.spdY, 0, UI_SIZE);
+  c.rpmX = clampInt(c.rpmX, 0, UI_SIZE);
+  c.rpmY = clampInt(c.rpmY, 0, UI_SIZE);
+  c.gearX = clampInt(c.gearX, 0, UI_SIZE);
+  c.gearY = clampInt(c.gearY, 0, UI_SIZE);
+}
+
 void uiCfgReset() { g_ui = kUiDefaults; }
 
 bool uiCfgLoad() {
@@ -69,6 +144,7 @@ bool uiCfgLoad() {
   if (stored != expect) {
     return false;
   }
+  uiCfgSanitize(cfg);
   g_ui = cfg;
   return true;
 }

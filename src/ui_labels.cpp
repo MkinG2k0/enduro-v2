@@ -76,7 +76,7 @@ static void trimSides(Tft &tft, const TextSlot &old, int16_t x, int16_t y,
 }
 
 static void paintCentered(Tft &tft, TextSlot &slot, const char *text,
-                          int anchorY, float size, uint16_t color,
+                          int anchorX, int anchorY, float size, uint16_t color,
                           bool vCenter) {
   int16_t x = 0;
   int16_t y = 0;
@@ -85,8 +85,8 @@ static void paintCentered(Tft &tft, TextSlot &slot, const char *text,
 
   if (g_ui.fontId == 0) {
     /* GLCD opaque cells — trim only width leftovers (9↔10). */
-    uiDrawTextCentered(tft, text, anchorY, size, color, vCenter, &x, &y, &w,
-                       &h);
+    uiDrawTextCentered(tft, text, anchorX, anchorY, size, color, vCenter, &x,
+                       &y, &w, &h);
     trimSides(tft, slot, x, y, w, h);
   } else {
     /* Measure → clear only overhang → opaque redraw (no full-slot flash). */
@@ -95,12 +95,12 @@ static void paintCentered(Tft &tft, TextSlot &slot, const char *text,
     tft.setTextSize(s);
     w = (uint16_t)tft.textWidth(text);
     h = (uint16_t)tft.fontHeight();
-    x = (int16_t)(UI_CX - (int16_t)w / 2);
+    x = (int16_t)(anchorX - (int16_t)w / 2);
     y = vCenter ? (int16_t)(anchorY - (int16_t)h / 2) : (int16_t)anchorY;
     clearOutside(tft, slot, x, y, w, h);
     tft.setTextColor(color, COL_BG);
     tft.setTextDatum(vCenter ? middle_center : top_center);
-    tft.drawString(text, UI_CX, anchorY);
+    tft.drawString(text, anchorX, anchorY);
   }
 
   slot.x = x;
@@ -136,7 +136,10 @@ void uiPaintSpeed(Tft &tft, int speedKmh) {
   if (!UI_SHOW_SPEED) {
     return;
   }
-  char buf[4];
+  char buf[8];
+  if (speedKmh < 0) {
+    speedKmh = 0;
+  }
   if (speedKmh > 999) {
     speedKmh = 999;
   }
@@ -144,8 +147,8 @@ void uiPaintSpeed(Tft &tft, int speedKmh) {
 
   /* Fast path: Font0 stays on-panel (cheap opaque cells). */
   if (g_ui.fontId == 0) {
-    paintCentered(tft, g_spdSlot, buf, UI_CY, UI_FONT_SIZE_SPEED, COL_TEXT,
-                  true);
+    paintCentered(tft, g_spdSlot, buf, UI_SPD_X, UI_SPD_Y, UI_FONT_SIZE_SPEED,
+                  COL_TEXT, true);
     return;
   }
 
@@ -157,14 +160,14 @@ void uiPaintSpeed(Tft &tft, int speedKmh) {
   const uint16_t maxW = (uint16_t)tft.textWidth("999");
   const uint16_t maxH = (uint16_t)tft.fontHeight();
   if (maxW == 0 || maxH == 0) {
-    paintCentered(tft, g_spdSlot, buf, UI_CY, UI_FONT_SIZE_SPEED, COL_TEXT,
-                  true);
+    paintCentered(tft, g_spdSlot, buf, UI_SPD_X, UI_SPD_Y, UI_FONT_SIZE_SPEED,
+                  COL_TEXT, true);
     return;
   }
 
   if (!ensureSpeedSpr(maxW, maxH)) {
-    paintCentered(tft, g_spdSlot, buf, UI_CY, UI_FONT_SIZE_SPEED, COL_TEXT,
-                  true);
+    paintCentered(tft, g_spdSlot, buf, UI_SPD_X, UI_SPD_Y, UI_FONT_SIZE_SPEED,
+                  COL_TEXT, true);
     return;
   }
 
@@ -175,8 +178,8 @@ void uiPaintSpeed(Tft &tft, int speedKmh) {
   g_spdSpr.fillSprite(COL_BG);
   g_spdSpr.drawString(buf, (int32_t)(maxW / 2), (int32_t)(maxH / 2));
 
-  const int16_t x = (int16_t)(UI_CX - (int16_t)maxW / 2);
-  const int16_t y = (int16_t)(UI_CY - (int16_t)maxH / 2);
+  const int16_t x = (int16_t)(UI_SPD_X - (int16_t)maxW / 2);
+  const int16_t y = (int16_t)(UI_SPD_Y - (int16_t)maxH / 2);
   clearOutside(tft, g_spdSlot, x, y, maxW, maxH);
   g_spdSpr.pushSprite(&tft, x, y);
 
@@ -193,7 +196,8 @@ void uiPaintRpmNum(Tft &tft, int rpm) {
   }
   char buf[8];
   itoa(rpm, buf, 10);
-  paintCentered(tft, g_rpmSlot, buf, UI_RPM_Y, UI_FONT_SIZE_RPM, COL_DIM, false);
+  paintCentered(tft, g_rpmSlot, buf, UI_RPM_X, UI_RPM_Y, UI_FONT_SIZE_RPM,
+                COL_DIM, false);
 }
 
 void uiPaintGear(Tft &tft, int gear) {
@@ -202,7 +206,7 @@ void uiPaintGear(Tft &tft, int gear) {
   }
   char gbuf[2];
   uint16_t gcol = COL_OK;
-  if (gear < 0) {
+  if (gear < 0 || gear > 6) {
     gbuf[0] = '-';
     gbuf[1] = 0;
     gcol = COL_ERR;
@@ -214,8 +218,8 @@ void uiPaintGear(Tft &tft, int gear) {
     gbuf[0] = (char)('0' + gear);
     gbuf[1] = 0;
   }
-  paintCentered(tft, g_gearSlot, gbuf, UI_GEAR_Y, UI_FONT_SIZE_GEAR, gcol,
-                false);
+  paintCentered(tft, g_gearSlot, gbuf, UI_GEAR_X, UI_GEAR_Y, UI_FONT_SIZE_GEAR,
+                gcol, false);
 }
 
 void uiPaintHb(Tft &tft, bool hb) {

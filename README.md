@@ -49,8 +49,9 @@ pio device monitor -b 115200
 | PC817 | RPM / SPEED | **GP0 / GP1** |
 | Gear 1…6 / N | → GND | **GP2…GP7 / GP8** |
 | PC817 | High Beam | **GP9** |
-| GC9B72 | CS DC RST BL | **GP12…15** |
-| GC9B72 | SCK / MOSI | **GP16 / GP18** |
+| GC9B72 | CS / DC | **GP12 / GP13** |
+| GC9B72 | SCK (SCL) / MOSI (SDA) | **GP14 / GP15** |
+| GC9B72 | RST / BL | **GP16 / GP18** |
 | GC9B72 | VCC | **3V3** |
 
 +12 V на GPIO не подавать. RPM/SPEED/HB — только через PC817. Для передач нужна **общая GND**.
@@ -59,7 +60,7 @@ pio device monitor -b 115200
 
 Монитор **115200** или конструктор: https://enduro-ui-constructor.vercel.app  
 
-Локально: `npx --yes serve ./tools -p 5173` → `ui-constructor.html`.
+Локально: `cd tools && npm install && npm run dev` → http://localhost:5173.
 
 Команды: `HELP`, `AUTO`, `DEMO`, `LIVE`, `SET`, `UI …`.
 

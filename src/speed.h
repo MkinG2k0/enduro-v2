@@ -15,9 +15,9 @@
 const float WHEEL_CIRCUMFERENCE_M = 2.178f;
 const float SPEED_PULSES_PER_WHEEL_REV = 1.0f;
 
-const float SPEED_FILTER_ALPHA = 0.25f;
-const uint32_t SPEED_SAMPLE_INTERVAL_MS = 500;
-const uint32_t SPEED_TIMEOUT_MS = 1500;
+const float SPEED_FILTER_ALPHA = 0.35f;
+const uint32_t SPEED_SAMPLE_INTERVAL_MS = 200;
+const uint32_t SPEED_TIMEOUT_MS = 2500;
 const uint32_t SPEED_MIN_PULSE_US = 500;
 
 void setupSpeed();
@@ -28,4 +28,5 @@ float getRawSpeedKmh();
 float getSpeedFrequency();
 uint32_t getSpeedPulseCount();
 uint32_t getSpeedTotalPulses();
+uint32_t getSpeedIsrPulses();
 uint32_t getSpeedLastPulseAgeMs();

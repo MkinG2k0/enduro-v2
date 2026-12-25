@@ -1,0 +1,678 @@
+import { useState } from 'react'
+import {
+  RotateCw,
+  Trash2,
+  Send,
+  Save,
+  RotateCcw,
+  Cpu,
+  Palette,
+  Terminal,
+  Gauge,
+  Activity,
+  Hash,
+  Circle,
+  SunMedium,
+  AlignCenterHorizontal,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Slider } from '@/components/ui/slider'
+import { Switch } from '@/components/ui/switch'
+import { Separator } from '@/components/ui/separator'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Badge } from '@/components/ui/badge'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  ClusterConfig,
+  FONT_OPTIONS,
+  PALETTE_FIELDS,
+  SelectionId,
+  TIRE_PRESETS,
+  formatHex565,
+  hexToRgb565,
+  rgb565ToHex,
+  wheelCircumferenceM,
+} from '@/lib/types'
+import { cn } from '@/lib/utils'
+
+interface RightInspectorProps {
+  config: ClusterConfig
+  selected: SelectionId
+  onChange: (patch: Partial<ClusterConfig>, commit?: boolean) => void
+  onSelect: (id: SelectionId) => void
+  connected: boolean
+  serStatus: string
+  serBad: boolean
+  serLog: string
+  livePush: boolean
+  onLivePushChange: (v: boolean) => void
+  onSendRaw: (cmd: string) => void
+  onSaveBoard: () => void
+  onResetBoard: () => void
+  onClearLog: () => void
+}
+
+const META: Record<SelectionId, { title: string; subtitle: string; icon: typeof Gauge }> = {
+  speed: { title: 'Speed', subtitle: 'Watch face part · Digits', icon: Hash },
+  rpm: { title: 'RPM Digits', subtitle: 'Watch face part · Digits', icon: Hash },
+  gear: { title: 'Gear', subtitle: 'Watch face part · Indicator', icon: Activity },
+  hb: { title: 'High Beam', subtitle: 'Watch face part · Arc', icon: SunMedium },
+  rpmArc: { title: 'RPM Arc', subtitle: 'Watch face part · Gauge', icon: Gauge },
+  spdArc: { title: 'Speed Arc', subtitle: 'Watch face part · Gauge', icon: Gauge },
+  outerRing: { title: 'Outer Ring', subtitle: 'Watch face part · Chrome', icon: Circle },
+  device: { title: 'Устройство и датчики', subtitle: 'Hardware · RP2040', icon: Cpu },
+  colors: { title: 'Цвета и тема', subtitle: 'Palette · RGB565', icon: Palette },
+  console: { title: 'Консоль Serial', subtitle: 'Web Serial · 115200', icon: Terminal },
+}
+
+export function RightInspector({
+  config,
+  selected,
+  onChange,
+  connected,
+  serStatus,
+  serBad,
+  serLog,
+  livePush,
+  onLivePushChange,
+  onSendRaw,
+  onSaveBoard,
+  onResetBoard,
+  onClearLog,
+}: RightInspectorProps) {
+  const [rawCmd, setRawCmd] = useState('')
+  const meta = META[selected]
+  const Icon = meta.icon
+
+  const handleSendRaw = () => {
+    const cmd = rawCmd.trim()
+    if (!cmd) return
+    onSendRaw(cmd)
+    setRawCmd('')
+  }
+
+  return (
+    <aside className="studio-panel fixed right-3 top-3 bottom-3 w-[312px] z-20 rounded-2xl flex flex-col overflow-hidden max-md:hidden">
+      {/* Header matching reference screenshot */}
+      <div className="px-3.5 pt-3.5 pb-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="h-8 w-8 rounded-lg bg-zinc-800/90 border border-[var(--border)] flex items-center justify-center shrink-0">
+            <Icon className="h-4 w-4 text-blue-400" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-white truncate">{meta.title}</div>
+            <div className="text-[10px] text-zinc-500 truncate">{meta.subtitle}</div>
+          </div>
+        </div>
+        {connected && <Badge variant="success">USB</Badge>}
+      </div>
+
+      <Separator />
+
+      <ScrollArea className="flex-1">
+        <div className="p-3.5 space-y-4">
+          {selected === 'speed' && (
+            <>
+              <SwitchRow
+                label="Показывать скорость"
+                checked={config.showSpeed}
+                onChange={(v) => onChange({ showSpeed: v })}
+              />
+              <PositionSection
+                x={config.spdX}
+                y={config.spdY}
+                onChangeX={(v) => onChange({ spdX: v })}
+                onChangeY={(v) => onChange({ spdY: v })}
+                onCenter={() => onChange({ spdX: 180, spdY: 180 })}
+              />
+              <Separator />
+              <SectionTitle>Typography</SectionTitle>
+              <FontSelect value={config.fontId} onChange={(v) => onChange({ fontId: v })} />
+              <SliderRow
+                label="Size"
+                value={config.szSpeed}
+                min={0.25}
+                max={6.0}
+                step={0.05}
+                unit="×"
+                onChange={(v) => onChange({ szSpeed: v })}
+              />
+              <ColorRow
+                label="Color (TEXT)"
+                value={config.colText}
+                onChange={(v) => onChange({ colText: v })}
+              />
+            </>
+          )}
+
+          {selected === 'rpm' && (
+            <>
+              <SwitchRow
+                label="Показывать цифры RPM"
+                checked={config.showRpm}
+                onChange={(v) => onChange({ showRpm: v })}
+              />
+              <PositionSection
+                x={config.rpmX}
+                y={config.rpmY}
+                onChangeX={(v) => onChange({ rpmX: v })}
+                onChangeY={(v) => onChange({ rpmY: v })}
+                onCenter={() => onChange({ rpmX: 180, rpmY: 72 })}
+              />
+              <Separator />
+              <SectionTitle>Typography</SectionTitle>
+              <FontSelect value={config.fontId} onChange={(v) => onChange({ fontId: v })} />
+              <SliderRow
+                label="Size"
+                value={config.szRpm}
+                min={0.25}
+                max={6.0}
+                step={0.05}
+                unit="×"
+                onChange={(v) => onChange({ szRpm: v })}
+              />
+              <ColorRow
+                label="Color (DIM)"
+                value={config.colDim}
+                onChange={(v) => onChange({ colDim: v })}
+              />
+            </>
+          )}
+
+          {selected === 'gear' && (
+            <>
+              <SwitchRow
+                label="Показывать передачу"
+                checked={config.showGear}
+                onChange={(v) => onChange({ showGear: v })}
+              />
+              <PositionSection
+                x={config.gearX}
+                y={config.gearY}
+                onChangeX={(v) => onChange({ gearX: v })}
+                onChangeY={(v) => onChange({ gearY: v })}
+                onCenter={() => onChange({ gearX: 180, gearY: 260 })}
+              />
+              <Separator />
+              <SectionTitle>Typography</SectionTitle>
+              <FontSelect value={config.fontId} onChange={(v) => onChange({ fontId: v })} />
+              <SliderRow
+                label="Size"
+                value={config.szGear}
+                min={0.25}
+                max={6.0}
+                step={0.05}
+                unit="×"
+                onChange={(v) => onChange({ szGear: v })}
+              />
+              <ColorRow label="1–6 (OK)" value={config.colOk} onChange={(v) => onChange({ colOk: v })} />
+              <ColorRow label="Neutral (N)" value={config.colAccent} onChange={(v) => onChange({ colAccent: v })} />
+              <ColorRow label="Ошибка (-)" value={config.colErr} onChange={(v) => onChange({ colErr: v })} />
+            </>
+          )}
+
+          {selected === 'hb' && (
+            <>
+              <SwitchRow
+                label="Показывать индикатор HB"
+                checked={config.showHb}
+                onChange={(v) => onChange({ showHb: v })}
+              />
+              <Separator />
+              <SectionTitle>Geometry</SectionTitle>
+              <SliderRow label="Center Angle" value={config.hbCenter} min={-180} max={180} step={1} unit="°" onChange={(v) => onChange({ hbCenter: v })} />
+              <SliderRow label="Sweep" value={config.hbSweep} min={5} max={180} step={1} unit="°" onChange={(v) => onChange({ hbSweep: v })} />
+              <SliderRow label="Radius Out" value={config.hbROut} min={20} max={180} step={1} unit="px" onChange={(v) => onChange({ hbROut: v })} />
+              <SliderRow label="Thickness" value={config.hbThick} min={2} max={40} step={1} unit="px" onChange={(v) => onChange({ hbThick: v })} />
+              <Separator />
+              <SectionTitle>Appearance</SectionTitle>
+              <ColorRow label="Color (HB)" value={config.colHb} onChange={(v) => onChange({ colHb: v })} />
+              <ColorRow label="Off Track" value={config.colTrack} onChange={(v) => onChange({ colTrack: v })} />
+            </>
+          )}
+
+          {selected === 'outerRing' && (
+            <>
+              <SwitchRow
+                label="Показывать внешнее кольцо"
+                checked={config.showOuterRing}
+                onChange={(v) => onChange({ showOuterRing: v })}
+              />
+              <Separator />
+              <ColorRow label="Color (RING)" value={config.colRing} onChange={(v) => onChange({ colRing: v })} />
+              <ColorRow label="Background (BG)" value={config.colBg} onChange={(v) => onChange({ colBg: v })} />
+            </>
+          )}
+
+          {selected === 'rpmArc' && (
+            <>
+              <SwitchRow label="Показывать дугу RPM" checked={config.showArc} onChange={(v) => onChange({ showArc: v })} />
+              <Separator />
+              <SectionTitle>Scale</SectionTitle>
+              <SliderRow label="Max RPM" value={config.rpmMax} min={1000} max={20000} step={500} onChange={(v) => onChange({ rpmMax: v })} />
+              <SliderRow label="Warn Zone" value={config.rpmWarn} min={500} max={config.rpmMax} step={250} onChange={(v) => onChange({ rpmWarn: v })} />
+              <SliderRow label="Red Zone" value={config.rpmRed} min={500} max={config.rpmMax} step={250} onChange={(v) => onChange({ rpmRed: v })} />
+              <SliderRow label="Division" value={config.rpmDiv} min={250} max={4000} step={250} onChange={(v) => onChange({ rpmDiv: v })} />
+              <Separator />
+              <SectionTitle>Geometry</SectionTitle>
+              <SliderRow label="Radius Out" value={config.rOut} min={20} max={180} step={1} unit="px" onChange={(v) => onChange({ rOut: v })} />
+              <SliderRow label="Thickness" value={config.thick} min={2} max={50} step={1} unit="px" onChange={(v) => onChange({ thick: v })} />
+              <SliderRow label="Start Angle" value={config.start} min={-180} max={360} step={1} unit="°" onChange={(v) => onChange({ start: v })} />
+              <SliderRow label="Sweep" value={config.sweep} min={20} max={360} step={1} unit="°" onChange={(v) => onChange({ sweep: v })} />
+              <SliderRow label="Gap" value={config.gap} min={0} max={15} step={0.5} unit="°" onChange={(v) => onChange({ gap: v })} />
+              <SliderRow label="Step" value={config.step} min={0.5} max={10} step={0.5} unit="°" onChange={(v) => onChange({ step: v })} />
+              <Separator />
+              <SectionTitle>Style</SectionTitle>
+              <SwitchRow label="Деления секций (Ticks)" checked={config.ticks} onChange={(v) => onChange({ ticks: v })} />
+              <SwitchRow label="Реверс заполнения" checked={config.rev} onChange={(v) => onChange({ rev: v })} />
+              <SwitchRow label="От центра в обе стороны" checked={config.sym} onChange={(v) => onChange({ sym: v })} />
+              <Separator />
+              <SectionTitle>Shift-Light (отсечка)</SectionTitle>
+              <SwitchRow label="Мигать при отсечке" checked={config.cutOffEn} onChange={(v) => onChange({ cutOffEn: v })} />
+              <SliderRow label="Порог RPM" value={config.rpmCutOff} min={1000} max={config.rpmMax} step={250} onChange={(v) => onChange({ rpmCutOff: v })} />
+              <SliderRow label="Период" value={config.cutOffMs} min={40} max={250} step={10} unit="ms" onChange={(v) => onChange({ cutOffMs: v })} />
+            </>
+          )}
+
+          {selected === 'spdArc' && (
+            <>
+              <SwitchRow label="Показывать дугу скорости" checked={config.showSpdArc} onChange={(v) => onChange({ showSpdArc: v })} />
+              <Separator />
+              <SectionTitle>Scale</SectionTitle>
+              <SliderRow label="Max KM/H" value={config.spdMax} min={40} max={320} step={10} onChange={(v) => onChange({ spdMax: v })} />
+              <SliderRow label="Warn" value={config.spdWarn} min={10} max={config.spdMax} step={5} onChange={(v) => onChange({ spdWarn: v })} />
+              <SliderRow label="Red" value={config.spdRed} min={10} max={config.spdMax} step={5} onChange={(v) => onChange({ spdRed: v })} />
+              <SliderRow label="Division" value={config.spdDiv} min={5} max={50} step={5} onChange={(v) => onChange({ spdDiv: v })} />
+              <Separator />
+              <SectionTitle>Geometry</SectionTitle>
+              <SliderRow label="Radius Out" value={config.spdROut} min={20} max={180} step={1} unit="px" onChange={(v) => onChange({ spdROut: v })} />
+              <SliderRow label="Thickness" value={config.spdThick} min={2} max={40} step={1} unit="px" onChange={(v) => onChange({ spdThick: v })} />
+              <SliderRow label="Start Angle" value={config.spdStart} min={-180} max={360} step={1} unit="°" onChange={(v) => onChange({ spdStart: v })} />
+              <SliderRow label="Sweep" value={config.spdSweep} min={20} max={360} step={1} unit="°" onChange={(v) => onChange({ spdSweep: v })} />
+              <SliderRow label="Gap" value={config.spdGap} min={0} max={15} step={0.5} unit="°" onChange={(v) => onChange({ spdGap: v })} />
+              <SliderRow label="Step" value={config.spdStep} min={0.5} max={10} step={0.5} unit="°" onChange={(v) => onChange({ spdStep: v })} />
+              <Separator />
+              <SectionTitle>Style</SectionTitle>
+              <SwitchRow label="Один цвет (Mono)" checked={config.spdMono} onChange={(v) => onChange({ spdMono: v })} />
+              {config.spdMono && (
+                <ColorRow label="Mono Color" value={config.spdColor} onChange={(v) => onChange({ spdColor: v })} />
+              )}
+              <SwitchRow label="Деления секций" checked={config.spdTicks} onChange={(v) => onChange({ spdTicks: v })} />
+              <SwitchRow label="Реверс заполнения" checked={config.spdRev} onChange={(v) => onChange({ spdRev: v })} />
+              <SwitchRow label="От центра в обе стороны" checked={config.spdSym} onChange={(v) => onChange({ spdSym: v })} />
+            </>
+          )}
+
+          {selected === 'device' && (
+            <>
+              <SectionTitle>Поворот экрана (GC9B72)</SectionTitle>
+              <div className="grid grid-cols-4 gap-1.5">
+                {([0, 1, 2, 3] as const).map((rot) => (
+                  <button
+                    key={rot}
+                    type="button"
+                    onClick={() => onChange({ rotation: rot })}
+                    className={cn(
+                      'flex flex-col items-center justify-center gap-0.5 rounded-lg border py-2 text-[11px] font-mono transition-all cursor-pointer',
+                      config.rotation === rot
+                        ? 'bg-blue-500/20 border-blue-500/60 text-white'
+                        : 'bg-zinc-900/70 border-[var(--border)] text-zinc-400 hover:text-white hover:border-zinc-600',
+                    )}
+                  >
+                    <RotateCw className="h-3 w-3 opacity-70" />
+                    <span>{rot * 90}°</span>
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-zinc-500 leading-relaxed">
+                Соответствует <code>tft.setRotation(0..3)</code> на плате. Шлейф отмечен выступом на рамке.
+              </p>
+
+              <Separator />
+
+              <SectionTitle>Колесо и датчик скорости</SectionTitle>
+              <SliderRow
+                label="Радиус колеса"
+                value={config.wheelRadiusMm}
+                min={100}
+                max={600}
+                step={1}
+                unit="мм"
+                onChange={(v) => onChange({ wheelRadiusMm: Math.round(v) })}
+              />
+              <div className="rounded-lg border border-[var(--border)] bg-[#0f1116] px-2.5 py-2 flex items-center justify-between text-[11px]">
+                <span className="text-zinc-400">
+                  Ø <strong className="text-zinc-200 font-mono">{config.wheelRadiusMm * 2} мм</strong>
+                </span>
+                <span className="text-zinc-400">
+                  L = 2πR:{' '}
+                  <strong className="text-blue-300 font-mono">
+                    {wheelCircumferenceM(config.wheelRadiusMm).toFixed(3)} м
+                  </strong>
+                </span>
+              </div>
+
+              <div className="space-y-1">
+                <Label>Пресеты шин</Label>
+                <div className="grid grid-cols-1 gap-1">
+                  {TIRE_PRESETS.map((tp) => (
+                    <button
+                      key={tp.label}
+                      type="button"
+                      onClick={() => onChange({ wheelRadiusMm: tp.radiusMm })}
+                      className={cn(
+                        'flex items-center justify-between rounded-md border px-2 py-1 text-[11px] transition-colors cursor-pointer',
+                        config.wheelRadiusMm === tp.radiusMm
+                          ? 'bg-blue-500/15 border-blue-500/50 text-blue-200'
+                          : 'bg-zinc-900/50 border-[var(--border)] text-zinc-400 hover:text-zinc-200',
+                      )}
+                    >
+                      <span>{tp.label}</span>
+                      <span className="font-mono text-[10px] opacity-80">
+                        {tp.radiusMm} мм · {tp.note}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <SliderRow
+                label="Импульсов / оборот колеса"
+                value={config.spdPpr}
+                min={1}
+                max={64}
+                step={1}
+                onChange={(v) => onChange({ spdPpr: Math.round(v) })}
+              />
+
+              <Separator />
+
+              <SectionTitle>Калибровка RPM</SectionTitle>
+              <SliderRow
+                label="Импульсов / оборот"
+                value={config.rpmPpr}
+                min={0.25}
+                max={4.0}
+                step={0.25}
+                onChange={(v) => onChange({ rpmPpr: v })}
+              />
+              <p className="text-[11px] text-zinc-500">
+                1-цил. 4T с искрой на каждый оборот = <code>1.0</code>, без холостой искры = <code>0.5</code>.
+              </p>
+
+              <Separator />
+
+              <SectionTitle>Заставка (Boot)</SectionTitle>
+              <SwitchRow label="Анимация шкалы" checked={config.bootAnim} onChange={(v) => onChange({ bootAnim: v })} />
+              <SwitchRow label="Показывать версию" checked={config.bootShowVer} onChange={(v) => onChange({ bootShowVer: v })} />
+              <SliderRow label="Размер текста" value={config.szBoot} min={0.25} max={4.0} step={0.05} unit="×" onChange={(v) => onChange({ szBoot: v })} />
+              <SliderRow label="Пауза" value={config.bootHoldMs} min={0} max={3000} step={100} unit="ms" onChange={(v) => onChange({ bootHoldMs: Math.round(v) })} />
+              <SliderRow label="Шаг анимации" value={config.bootStepMs} min={2} max={80} step={1} unit="ms" onChange={(v) => onChange({ bootStepMs: Math.round(v) })} />
+
+              <Separator />
+
+              <SectionTitle>Плата (Web Serial)</SectionTitle>
+              <div className={cn('text-[11px] rounded-md border px-2.5 py-1.5', serBad ? 'border-red-500/40 bg-red-500/10 text-red-300' : 'border-[var(--border)] bg-zinc-900/60 text-zinc-300')}>
+                {serStatus}
+              </div>
+              <SwitchRow label="Живая отправка изменений" checked={livePush} onChange={onLivePushChange} />
+              <div className="grid grid-cols-2 gap-1.5">
+                <Button size="sm" disabled={!connected} onClick={onSaveBoard}>
+                  <Save className="h-3.5 w-3.5" /> В EEPROM
+                </Button>
+                <Button size="sm" variant="destructive" disabled={!connected} onClick={onResetBoard}>
+                  <RotateCcw className="h-3.5 w-3.5" /> Сброс платы
+                </Button>
+              </div>
+            </>
+          )}
+
+          {selected === 'colors' && (
+            <>
+              <SectionTitle>Палитра RGB565</SectionTitle>
+              <div className="space-y-2.5">
+                {PALETTE_FIELDS.map((f) => (
+                  <ColorRow
+                    key={f.key}
+                    label={f.label}
+                    desc={f.desc}
+                    value={config[f.key] as number}
+                    onChange={(v) => onChange({ [f.key]: v } as Partial<ClusterConfig>)}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+
+          {selected === 'console' && (
+            <>
+              <div className="flex items-center justify-between">
+                <SectionTitle>Терминал</SectionTitle>
+                <Button variant="ghost" size="xs" onClick={onClearLog}>
+                  <Trash2 className="h-3 w-3" /> Очистить
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {['PING', 'VER', 'ST', 'AUTO', 'DEMO 1', 'DEMO 0', 'LIVE 1', 'UI SAVE'].map((c) => (
+                  <Button key={c} size="xs" variant="secondary" disabled={!connected} onClick={() => onSendRaw(c)}>
+                    {c}
+                  </Button>
+                ))}
+              </div>
+              <pre className="studio-scroll h-72 overflow-auto rounded-lg border border-[var(--border)] bg-[#0b0d11] p-2.5 text-[11px] font-mono text-emerald-300/90 whitespace-pre-wrap break-all">
+                {serLog || '// Лог Serial появится после подключения...'}
+              </pre>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  value={rawCmd}
+                  onChange={(e) => setRawCmd(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSendRaw()}
+                  placeholder="Команда (напр. ST)..."
+                  disabled={!connected}
+                  className="font-mono"
+                />
+                <Button size="icon" disabled={!connected} onClick={handleSendRaw} aria-label="Отправить">
+                  <Send className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </ScrollArea>
+    </aside>
+  )
+}
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+      {children}
+    </div>
+  )
+}
+
+function PositionSection({
+  x,
+  y,
+  onChangeX,
+  onChangeY,
+  onCenter,
+}: {
+  x: number
+  y: number
+  onChangeX: (v: number) => void
+  onChangeY: (v: number) => void
+  onCenter: () => void
+}) {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <SectionTitle>Position</SectionTitle>
+        <button
+          type="button"
+          onClick={onCenter}
+          className="flex items-center gap-1 text-[10px] text-zinc-400 hover:text-blue-400 cursor-pointer"
+        >
+          <AlignCenterHorizontal className="h-3 w-3" /> По умолчанию
+        </button>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="relative">
+          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-zinc-500">
+            X
+          </span>
+          <Input
+            type="number"
+            min={0}
+            max={360}
+            value={x}
+            onChange={(e) => onChangeX(Math.max(0, Math.min(360, Number(e.target.value) || 0)))}
+            className="pl-6 font-mono tabular-nums"
+          />
+        </div>
+        <div className="relative">
+          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-zinc-500">
+            Y
+          </span>
+          <Input
+            type="number"
+            min={0}
+            max={360}
+            value={y}
+            onChange={(e) => onChangeY(Math.max(0, Math.min(360, Number(e.target.value) || 0)))}
+            className="pl-6 font-mono tabular-nums"
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function SliderRow({
+  label,
+  value,
+  min,
+  max,
+  step,
+  unit,
+  onChange,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  step: number
+  unit?: string
+  onChange: (v: number) => void
+}) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <Label>{label}</Label>
+        <div className="flex items-center gap-1">
+          <Input
+            type="number"
+            value={value}
+            step={step}
+            min={min}
+            max={max}
+            onChange={(e) => {
+              const n = parseFloat(e.target.value)
+              if (Number.isFinite(n)) onChange(n)
+            }}
+            className="h-6 w-16 px-1.5 text-right font-mono text-[11px] tabular-nums"
+          />
+          {unit && <span className="text-[10px] text-zinc-500 w-5">{unit}</span>}
+        </div>
+      </div>
+      <Slider
+        value={[Math.max(min, Math.min(max, value))]}
+        min={min}
+        max={max}
+        step={step}
+        onValueChange={([v]) => onChange(v)}
+      />
+    </div>
+  )
+}
+
+function SwitchRow({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  onChange: (v: boolean) => void
+}) {
+  return (
+    <label className="flex items-center justify-between gap-2 cursor-pointer py-0.5">
+      <span className="text-xs text-zinc-300">{label}</span>
+      <Switch checked={checked} onCheckedChange={onChange} />
+    </label>
+  )
+}
+
+function FontSelect({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  return (
+    <div className="space-y-1">
+      <Label>Font (общий на плате)</Label>
+      <Select value={String(value)} onValueChange={(v) => onChange(Number(v))}>
+        <SelectTrigger>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {FONT_OPTIONS.map((f) => (
+            <SelectItem key={f.id} value={String(f.id)}>
+              {f.id}. {f.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+function ColorRow({
+  label,
+  desc,
+  value,
+  onChange,
+}: {
+  label: string
+  desc?: string
+  value: number
+  onChange: (v: number) => void
+}) {
+  const hex = rgb565ToHex(value)
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <div className="min-w-0">
+        <div className="text-[11px] font-medium text-zinc-200 truncate">{label}</div>
+        {desc && <div className="text-[10px] text-zinc-500 truncate">{desc}</div>}
+      </div>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <label className="relative h-6 w-6 rounded-md border border-zinc-600/80 overflow-hidden cursor-pointer shrink-0">
+          <input
+            type="color"
+            value={hex}
+            onChange={(e) => onChange(hexToRgb565(e.target.value))}
+            className="absolute inset-0 opacity-0 cursor-pointer"
+          />
+          <span className="block w-full h-full" style={{ backgroundColor: hex }} />
+        </label>
+        <span className="text-[10px] font-mono text-zinc-400 w-14 text-right">
+          {formatHex565(value)}
+        </span>
+      </div>
+    </div>
+  )
+}

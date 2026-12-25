@@ -1,9 +1,6 @@
 #include "demo.h"
 
 #include <Arduino.h>
-#include <string.h>
-
-#include "ui_config.h"
 
 struct DemoKey {
   uint16_t ms;
@@ -13,7 +10,7 @@ struct DemoKey {
   uint8_t hb;
 };
 
-static const DemoKey kKeys[] PROGMEM = {
+static const DemoKey kKeys[] = {
     {0, 1200, 0, 0, 0},
     {2000, 1200, 0, 0, 0},
     {2300, 7000, 40, 2, 0},
@@ -34,11 +31,7 @@ static int g_gear = 0;
 static bool g_hb = false;
 static uint32_t g_t0 = 0;
 
-static DemoKey readKey(uint8_t i) {
-  DemoKey k;
-  memcpy_P(&k, &kKeys[i], sizeof(DemoKey));
-  return k;
-}
+static DemoKey readKey(uint8_t i) { return kKeys[i]; }
 
 static int lerpInt(int a, int b, uint16_t num, uint16_t den) {
   if (den == 0) {

@@ -31,11 +31,21 @@ static float parseF(const char *s) {
   return neg * v;
 }
 
+static uint16_t parseColor565(const char *v, long iv) {
+  unsigned long uv = 0;
+  if (v[0] == '0' && (v[1] == 'x' || v[1] == 'X')) {
+    uv = strtoul(v, nullptr, 16);
+  } else {
+    uv = (unsigned long)iv;
+  }
+  return (uint16_t)(uv & 0xFFFFu);
+}
+
 static bool setKey(const char *k, const char *v) {
   const float fv = parseF(v);
   const long iv = atol(v);
   if (!strcmp(k, "rpmMax")) {
-    g_ui.rpmMax = (int)iv;
+    g_ui.rpmMax = (iv < 100) ? 100 : (int)iv;
   } else if (!strcmp(k, "rpmWarn")) {
     g_ui.rpmWarn = (int)iv;
   } else if (!strcmp(k, "rpmRed")) {
@@ -73,13 +83,13 @@ static bool setKey(const char *k, const char *v) {
   } else if (!strcmp(k, "showHb")) {
     g_ui.showHb = iv != 0;
   } else if (!strcmp(k, "szSpeed")) {
-    g_ui.szSpeed = (fv < 0.25f) ? 0.25f : ((fv > 18.0f) ? 18.0f : fv);
+    g_ui.szSpeed = (fv < 0.25f) ? 0.25f : ((fv > 6.0f) ? 6.0f : fv);
   } else if (!strcmp(k, "szRpm")) {
-    g_ui.szRpm = (fv < 0.25f) ? 0.25f : ((fv > 18.0f) ? 18.0f : fv);
+    g_ui.szRpm = (fv < 0.25f) ? 0.25f : ((fv > 6.0f) ? 6.0f : fv);
   } else if (!strcmp(k, "szGear")) {
-    g_ui.szGear = (fv < 0.25f) ? 0.25f : ((fv > 18.0f) ? 18.0f : fv);
+    g_ui.szGear = (fv < 0.25f) ? 0.25f : ((fv > 6.0f) ? 6.0f : fv);
   } else if (!strcmp(k, "szBoot")) {
-    g_ui.szBoot = (fv < 0.25f) ? 0.25f : ((fv > 18.0f) ? 18.0f : fv);
+    g_ui.szBoot = (fv < 0.25f) ? 0.25f : ((fv > 6.0f) ? 6.0f : fv);
   } else if (!strcmp(k, "rpmY")) {
     g_ui.rpmY = (int)iv;
   } else if (!strcmp(k, "gearY")) {
@@ -145,14 +155,43 @@ static bool setKey(const char *k, const char *v) {
   } else if (!strcmp(k, "spdMono")) {
     g_ui.spdMono = iv != 0;
   } else if (!strcmp(k, "spdColor")) {
-    /* decimal RGB565 or 0xRRRR hex */
-    unsigned long uv = 0;
-    if (v[0] == '0' && (v[1] == 'x' || v[1] == 'X')) {
-      uv = strtoul(v, nullptr, 16);
-    } else {
-      uv = (unsigned long)iv;
-    }
-    g_ui.spdColor = (uint16_t)(uv & 0xFFFFu);
+    g_ui.spdColor = parseColor565(v, iv);
+  } else if (!strcmp(k, "rotation")) {
+    g_ui.rotation = (uint8_t)(iv & 3);
+  } else if (!strcmp(k, "wheelRadiusMm")) {
+    g_ui.wheelRadiusMm = (uint16_t)iv;
+  } else if (!strcmp(k, "spdPpr")) {
+    g_ui.spdPpr = (uint8_t)iv;
+  } else if (!strcmp(k, "rpmPpr")) {
+    g_ui.rpmPpr = fv;
+  } else if (!strcmp(k, "spdX")) {
+    g_ui.spdX = (int)iv;
+  } else if (!strcmp(k, "spdY")) {
+    g_ui.spdY = (int)iv;
+  } else if (!strcmp(k, "rpmX")) {
+    g_ui.rpmX = (int)iv;
+  } else if (!strcmp(k, "gearX")) {
+    g_ui.gearX = (int)iv;
+  } else if (!strcmp(k, "colBg")) {
+    g_ui.colBg = parseColor565(v, iv);
+  } else if (!strcmp(k, "colRing")) {
+    g_ui.colRing = parseColor565(v, iv);
+  } else if (!strcmp(k, "colTrack")) {
+    g_ui.colTrack = parseColor565(v, iv);
+  } else if (!strcmp(k, "colOk")) {
+    g_ui.colOk = parseColor565(v, iv);
+  } else if (!strcmp(k, "colWarn")) {
+    g_ui.colWarn = parseColor565(v, iv);
+  } else if (!strcmp(k, "colErr")) {
+    g_ui.colErr = parseColor565(v, iv);
+  } else if (!strcmp(k, "colText")) {
+    g_ui.colText = parseColor565(v, iv);
+  } else if (!strcmp(k, "colDim")) {
+    g_ui.colDim = parseColor565(v, iv);
+  } else if (!strcmp(k, "colAccent")) {
+    g_ui.colAccent = parseColor565(v, iv);
+  } else if (!strcmp(k, "colHb")) {
+    g_ui.colHb = parseColor565(v, iv);
   } else {
     return false;
   }
@@ -173,6 +212,7 @@ bool serialUiApply(char *args) {
     tok = strtok(nullptr, " \t");
   }
   if (changed) {
+    uiCfgSanitize(g_ui);
     g_remote.uiDirty = true;
   }
   return changed;

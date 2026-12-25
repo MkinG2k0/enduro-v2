@@ -44,16 +44,18 @@ static void blink(uint8_t n) {
 void setup() {
   pinMode(PIN_STATUS_LED, OUTPUT);
   digitalWrite(PIN_STATUS_LED, HIGH);
+#if defined(ARDUINO_ARCH_RP2040)
+  rp2040.wdt_begin(4000);
+#endif
 
   Serial.begin(115200);
-  delay(1000);
+  delay(100);
   Serial.println(F(ENDURO_FW_VERSION));
   Serial.println(F("usb ok"));
   blink(2);
 
   remoteBegin();
   uiCfgLoad();
-  g_ui.bootAnim = false;
   Serial.println(F("sensors ok"));
 
   pinMode(PIN_TFT_BLK, OUTPUT);
@@ -62,15 +64,21 @@ void setup() {
   if (!tft.init()) {
     Serial.println(F("tft init fail"));
   }
-  tft.setRotation(0);
+#if defined(ARDUINO_ARCH_RP2040)
+  rp2040.wdt_reset();
+#endif
+  tft.setRotation(g_ui.rotation);
   tft.setColorDepth(16);
   Serial.println(F("tft lgfx"));
 
   digitalWrite(PIN_TFT_BLK, HIGH);
-  tft.fillScreen(0x0000);
+  tft.fillScreen(COL_BG);
 
   uiBegin(tft);
   uiBootAnim(tft, PIN_TFT_BLK);
+#if defined(ARDUINO_ARCH_RP2040)
+  rp2040.wdt_reset();
+#endif
   tftReady = true;
 
   int speed = 0;
@@ -84,6 +92,9 @@ void setup() {
 }
 
 void loop() {
+#if defined(ARDUINO_ARCH_RP2040)
+  rp2040.wdt_reset();
+#endif
   serialCmdPoll();
   remoteTick();
 
@@ -113,6 +124,8 @@ void loop() {
 
   if (now - lastLogMs >= 500) {
     lastLogMs = now;
-    logStatus(speed, rpm, gear, hb);
+    if (Serial && Serial.availableForWrite() >= 32) {
+      logStatus(speed, rpm, gear, hb);
+    }
   }
 }
