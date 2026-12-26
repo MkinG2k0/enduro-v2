@@ -61,15 +61,15 @@ interface RightInspectorProps {
 }
 
 const META: Record<SelectionId, { title: string; subtitle: string; icon: typeof Gauge }> = {
-  speed: { title: 'Speed', subtitle: 'Watch face part · Digits', icon: Hash },
-  rpm: { title: 'RPM Digits', subtitle: 'Watch face part · Digits', icon: Hash },
-  gear: { title: 'Gear', subtitle: 'Watch face part · Indicator', icon: Activity },
-  hb: { title: 'High Beam', subtitle: 'Watch face part · Arc', icon: SunMedium },
-  rpmArc: { title: 'RPM Arc', subtitle: 'Watch face part · Gauge', icon: Gauge },
-  spdArc: { title: 'Speed Arc', subtitle: 'Watch face part · Gauge', icon: Gauge },
-  outerRing: { title: 'Outer Ring', subtitle: 'Watch face part · Chrome', icon: Circle },
-  device: { title: 'Устройство и датчики', subtitle: 'Hardware · RP2040', icon: Cpu },
-  colors: { title: 'Цвета и тема', subtitle: 'Palette · RGB565', icon: Palette },
+  speed: { title: 'Скорость', subtitle: 'Элемент экрана · Цифры', icon: Hash },
+  rpm: { title: 'Обороты (цифры)', subtitle: 'Элемент экрана · Цифры', icon: Hash },
+  gear: { title: 'Передача', subtitle: 'Элемент экрана · Индикатор', icon: Activity },
+  hb: { title: 'Дальний свет', subtitle: 'Элемент экрана · Дуга', icon: SunMedium },
+  rpmArc: { title: 'Дуга оборотов', subtitle: 'Элемент экрана · Шкала', icon: Gauge },
+  spdArc: { title: 'Дуга скорости', subtitle: 'Элемент экрана · Шкала', icon: Gauge },
+  outerRing: { title: 'Внешнее кольцо', subtitle: 'Элемент экрана · Рамка', icon: Circle },
+  device: { title: 'Устройство и датчики', subtitle: 'Оборудование · RP2040', icon: Cpu },
+  colors: { title: 'Цвета и тема', subtitle: 'Палитра · RGB565', icon: Palette },
   console: { title: 'Консоль Serial', subtitle: 'Web Serial · 115200', icon: Terminal },
 }
 
@@ -134,10 +134,10 @@ export function RightInspector({
                 onCenter={() => onChange({ spdX: 180, spdY: 180 })}
               />
               <Separator />
-              <SectionTitle>Typography</SectionTitle>
+              <SectionTitle>Типографика</SectionTitle>
               <FontSelect value={config.fontId} onChange={(v) => onChange({ fontId: v })} />
               <SliderRow
-                label="Size"
+                label="Размер"
                 value={config.szSpeed}
                 min={0.25}
                 max={6.0}
@@ -146,7 +146,7 @@ export function RightInspector({
                 onChange={(v) => onChange({ szSpeed: v })}
               />
               <ColorRow
-                label="Color (TEXT)"
+                label="Цвет текста"
                 value={config.colText}
                 onChange={(v) => onChange({ colText: v })}
               />
@@ -156,7 +156,7 @@ export function RightInspector({
           {selected === 'rpm' && (
             <>
               <SwitchRow
-                label="Показывать цифры RPM"
+                label="Показывать цифры оборотов"
                 checked={config.showRpm}
                 onChange={(v) => onChange({ showRpm: v })}
               />
@@ -168,10 +168,10 @@ export function RightInspector({
                 onCenter={() => onChange({ rpmX: 180, rpmY: 72 })}
               />
               <Separator />
-              <SectionTitle>Typography</SectionTitle>
+              <SectionTitle>Типографика</SectionTitle>
               <FontSelect value={config.fontId} onChange={(v) => onChange({ fontId: v })} />
               <SliderRow
-                label="Size"
+                label="Размер"
                 value={config.szRpm}
                 min={0.25}
                 max={6.0}
@@ -180,7 +180,7 @@ export function RightInspector({
                 onChange={(v) => onChange({ szRpm: v })}
               />
               <ColorRow
-                label="Color (DIM)"
+                label="Вторичный цвет"
                 value={config.colDim}
                 onChange={(v) => onChange({ colDim: v })}
               />
@@ -202,10 +202,10 @@ export function RightInspector({
                 onCenter={() => onChange({ gearX: 180, gearY: 260 })}
               />
               <Separator />
-              <SectionTitle>Typography</SectionTitle>
+              <SectionTitle>Типографика</SectionTitle>
               <FontSelect value={config.fontId} onChange={(v) => onChange({ fontId: v })} />
               <SliderRow
-                label="Size"
+                label="Размер"
                 value={config.szGear}
                 min={0.25}
                 max={6.0}
@@ -213,8 +213,8 @@ export function RightInspector({
                 unit="×"
                 onChange={(v) => onChange({ szGear: v })}
               />
-              <ColorRow label="1–6 (OK)" value={config.colOk} onChange={(v) => onChange({ colOk: v })} />
-              <ColorRow label="Neutral (N)" value={config.colAccent} onChange={(v) => onChange({ colAccent: v })} />
+              <ColorRow label="Передачи 1–6" value={config.colOk} onChange={(v) => onChange({ colOk: v })} />
+              <ColorRow label="Нейтраль (N)" value={config.colAccent} onChange={(v) => onChange({ colAccent: v })} />
               <ColorRow label="Ошибка (-)" value={config.colErr} onChange={(v) => onChange({ colErr: v })} />
             </>
           )}
@@ -222,20 +222,20 @@ export function RightInspector({
           {selected === 'hb' && (
             <>
               <SwitchRow
-                label="Показывать индикатор HB"
+                label="Показывать дальний свет"
                 checked={config.showHb}
                 onChange={(v) => onChange({ showHb: v })}
               />
               <Separator />
-              <SectionTitle>Geometry</SectionTitle>
-              <SliderRow label="Center Angle" value={config.hbCenter} min={-180} max={180} step={1} unit="°" onChange={(v) => onChange({ hbCenter: v })} />
-              <SliderRow label="Sweep" value={config.hbSweep} min={5} max={180} step={1} unit="°" onChange={(v) => onChange({ hbSweep: v })} />
-              <SliderRow label="Radius Out" value={config.hbROut} min={20} max={180} step={1} unit="px" onChange={(v) => onChange({ hbROut: v })} />
-              <SliderRow label="Thickness" value={config.hbThick} min={2} max={40} step={1} unit="px" onChange={(v) => onChange({ hbThick: v })} />
+              <SectionTitle>Геометрия</SectionTitle>
+              <SliderRow label="Центральный угол" value={config.hbCenter} min={-180} max={180} step={1} unit="°" onChange={(v) => onChange({ hbCenter: v })} />
+              <SliderRow label="Охват дуги" value={config.hbSweep} min={5} max={180} step={1} unit="°" onChange={(v) => onChange({ hbSweep: v })} />
+              <SliderRow label="Внешний радиус" value={config.hbROut} min={20} max={180} step={1} unit="пкс" onChange={(v) => onChange({ hbROut: v })} />
+              <SliderRow label="Толщина" value={config.hbThick} min={2} max={40} step={1} unit="пкс" onChange={(v) => onChange({ hbThick: v })} />
               <Separator />
-              <SectionTitle>Appearance</SectionTitle>
-              <ColorRow label="Color (HB)" value={config.colHb} onChange={(v) => onChange({ colHb: v })} />
-              <ColorRow label="Off Track" value={config.colTrack} onChange={(v) => onChange({ colTrack: v })} />
+              <SectionTitle>Внешний вид</SectionTitle>
+              <ColorRow label="Цвет индикатора" value={config.colHb} onChange={(v) => onChange({ colHb: v })} />
+              <ColorRow label="Фон шкалы" value={config.colTrack} onChange={(v) => onChange({ colTrack: v })} />
             </>
           )}
 
@@ -247,38 +247,38 @@ export function RightInspector({
                 onChange={(v) => onChange({ showOuterRing: v })}
               />
               <Separator />
-              <ColorRow label="Color (RING)" value={config.colRing} onChange={(v) => onChange({ colRing: v })} />
-              <ColorRow label="Background (BG)" value={config.colBg} onChange={(v) => onChange({ colBg: v })} />
+              <ColorRow label="Цвет кольца" value={config.colRing} onChange={(v) => onChange({ colRing: v })} />
+              <ColorRow label="Цвет фона" value={config.colBg} onChange={(v) => onChange({ colBg: v })} />
             </>
           )}
 
           {selected === 'rpmArc' && (
             <>
-              <SwitchRow label="Показывать дугу RPM" checked={config.showArc} onChange={(v) => onChange({ showArc: v })} />
+              <SwitchRow label="Показывать дугу оборотов" checked={config.showArc} onChange={(v) => onChange({ showArc: v })} />
               <Separator />
-              <SectionTitle>Scale</SectionTitle>
-              <SliderRow label="Max RPM" value={config.rpmMax} min={1000} max={20000} step={500} onChange={(v) => onChange({ rpmMax: v })} />
-              <SliderRow label="Warn Zone" value={config.rpmWarn} min={500} max={config.rpmMax} step={250} onChange={(v) => onChange({ rpmWarn: v })} />
-              <SliderRow label="Red Zone" value={config.rpmRed} min={500} max={config.rpmMax} step={250} onChange={(v) => onChange({ rpmRed: v })} />
-              <SliderRow label="Division" value={config.rpmDiv} min={250} max={4000} step={250} onChange={(v) => onChange({ rpmDiv: v })} />
+              <SectionTitle>Шкала</SectionTitle>
+              <SliderRow label="Макс. обороты" value={config.rpmMax} min={1000} max={20000} step={500} onChange={(v) => onChange({ rpmMax: v })} />
+              <SliderRow label="Жёлтая зона" value={config.rpmWarn} min={500} max={config.rpmMax} step={250} onChange={(v) => onChange({ rpmWarn: v })} />
+              <SliderRow label="Красная зона" value={config.rpmRed} min={500} max={config.rpmMax} step={250} onChange={(v) => onChange({ rpmRed: v })} />
+              <SliderRow label="Цена деления" value={config.rpmDiv} min={250} max={4000} step={250} onChange={(v) => onChange({ rpmDiv: v })} />
               <Separator />
-              <SectionTitle>Geometry</SectionTitle>
-              <SliderRow label="Radius Out" value={config.rOut} min={20} max={180} step={1} unit="px" onChange={(v) => onChange({ rOut: v })} />
-              <SliderRow label="Thickness" value={config.thick} min={2} max={50} step={1} unit="px" onChange={(v) => onChange({ thick: v })} />
-              <SliderRow label="Start Angle" value={config.start} min={-180} max={360} step={1} unit="°" onChange={(v) => onChange({ start: v })} />
-              <SliderRow label="Sweep" value={config.sweep} min={20} max={360} step={1} unit="°" onChange={(v) => onChange({ sweep: v })} />
-              <SliderRow label="Gap" value={config.gap} min={0} max={15} step={0.5} unit="°" onChange={(v) => onChange({ gap: v })} />
-              <SliderRow label="Step" value={config.step} min={0.5} max={10} step={0.5} unit="°" onChange={(v) => onChange({ step: v })} />
+              <SectionTitle>Геометрия</SectionTitle>
+              <SliderRow label="Внешний радиус" value={config.rOut} min={20} max={180} step={1} unit="пкс" onChange={(v) => onChange({ rOut: v })} />
+              <SliderRow label="Толщина" value={config.thick} min={2} max={50} step={1} unit="пкс" onChange={(v) => onChange({ thick: v })} />
+              <SliderRow label="Начальный угол" value={config.start} min={-180} max={360} step={1} unit="°" onChange={(v) => onChange({ start: v })} />
+              <SliderRow label="Охват дуги" value={config.sweep} min={20} max={360} step={1} unit="°" onChange={(v) => onChange({ sweep: v })} />
+              <SliderRow label="Зазор" value={config.gap} min={0} max={15} step={0.5} unit="°" onChange={(v) => onChange({ gap: v })} />
+              <SliderRow label="Шаг" value={config.step} min={0.5} max={10} step={0.5} unit="°" onChange={(v) => onChange({ step: v })} />
               <Separator />
-              <SectionTitle>Style</SectionTitle>
-              <SwitchRow label="Деления секций (Ticks)" checked={config.ticks} onChange={(v) => onChange({ ticks: v })} />
+              <SectionTitle>Стиль</SectionTitle>
+              <SwitchRow label="Деления секций" checked={config.ticks} onChange={(v) => onChange({ ticks: v })} />
               <SwitchRow label="Реверс заполнения" checked={config.rev} onChange={(v) => onChange({ rev: v })} />
               <SwitchRow label="От центра в обе стороны" checked={config.sym} onChange={(v) => onChange({ sym: v })} />
               <Separator />
-              <SectionTitle>Shift-Light (отсечка)</SectionTitle>
+              <SectionTitle>Отсечка (вспышка)</SectionTitle>
               <SwitchRow label="Мигать при отсечке" checked={config.cutOffEn} onChange={(v) => onChange({ cutOffEn: v })} />
-              <SliderRow label="Порог RPM" value={config.rpmCutOff} min={1000} max={config.rpmMax} step={250} onChange={(v) => onChange({ rpmCutOff: v })} />
-              <SliderRow label="Период" value={config.cutOffMs} min={40} max={250} step={10} unit="ms" onChange={(v) => onChange({ cutOffMs: v })} />
+              <SliderRow label="Порог оборотов" value={config.rpmCutOff} min={1000} max={config.rpmMax} step={250} onChange={(v) => onChange({ rpmCutOff: v })} />
+              <SliderRow label="Период мигания" value={config.cutOffMs} min={40} max={250} step={10} unit="мс" onChange={(v) => onChange({ cutOffMs: v })} />
             </>
           )}
 
@@ -286,24 +286,24 @@ export function RightInspector({
             <>
               <SwitchRow label="Показывать дугу скорости" checked={config.showSpdArc} onChange={(v) => onChange({ showSpdArc: v })} />
               <Separator />
-              <SectionTitle>Scale</SectionTitle>
-              <SliderRow label="Max KM/H" value={config.spdMax} min={40} max={320} step={10} onChange={(v) => onChange({ spdMax: v })} />
-              <SliderRow label="Warn" value={config.spdWarn} min={10} max={config.spdMax} step={5} onChange={(v) => onChange({ spdWarn: v })} />
-              <SliderRow label="Red" value={config.spdRed} min={10} max={config.spdMax} step={5} onChange={(v) => onChange({ spdRed: v })} />
-              <SliderRow label="Division" value={config.spdDiv} min={5} max={50} step={5} onChange={(v) => onChange({ spdDiv: v })} />
+              <SectionTitle>Шкала</SectionTitle>
+              <SliderRow label="Макс. км/ч" value={config.spdMax} min={40} max={320} step={10} onChange={(v) => onChange({ spdMax: v })} />
+              <SliderRow label="Жёлтая зона" value={config.spdWarn} min={10} max={config.spdMax} step={5} onChange={(v) => onChange({ spdWarn: v })} />
+              <SliderRow label="Красная зона" value={config.spdRed} min={10} max={config.spdMax} step={5} onChange={(v) => onChange({ spdRed: v })} />
+              <SliderRow label="Цена деления" value={config.spdDiv} min={5} max={50} step={5} onChange={(v) => onChange({ spdDiv: v })} />
               <Separator />
-              <SectionTitle>Geometry</SectionTitle>
-              <SliderRow label="Radius Out" value={config.spdROut} min={20} max={180} step={1} unit="px" onChange={(v) => onChange({ spdROut: v })} />
-              <SliderRow label="Thickness" value={config.spdThick} min={2} max={40} step={1} unit="px" onChange={(v) => onChange({ spdThick: v })} />
-              <SliderRow label="Start Angle" value={config.spdStart} min={-180} max={360} step={1} unit="°" onChange={(v) => onChange({ spdStart: v })} />
-              <SliderRow label="Sweep" value={config.spdSweep} min={20} max={360} step={1} unit="°" onChange={(v) => onChange({ spdSweep: v })} />
-              <SliderRow label="Gap" value={config.spdGap} min={0} max={15} step={0.5} unit="°" onChange={(v) => onChange({ spdGap: v })} />
-              <SliderRow label="Step" value={config.spdStep} min={0.5} max={10} step={0.5} unit="°" onChange={(v) => onChange({ spdStep: v })} />
+              <SectionTitle>Геометрия</SectionTitle>
+              <SliderRow label="Внешний радиус" value={config.spdROut} min={20} max={180} step={1} unit="пкс" onChange={(v) => onChange({ spdROut: v })} />
+              <SliderRow label="Толщина" value={config.spdThick} min={2} max={40} step={1} unit="пкс" onChange={(v) => onChange({ spdThick: v })} />
+              <SliderRow label="Начальный угол" value={config.spdStart} min={-180} max={360} step={1} unit="°" onChange={(v) => onChange({ spdStart: v })} />
+              <SliderRow label="Охват дуги" value={config.spdSweep} min={20} max={360} step={1} unit="°" onChange={(v) => onChange({ spdSweep: v })} />
+              <SliderRow label="Зазор" value={config.spdGap} min={0} max={15} step={0.5} unit="°" onChange={(v) => onChange({ spdGap: v })} />
+              <SliderRow label="Шаг" value={config.spdStep} min={0.5} max={10} step={0.5} unit="°" onChange={(v) => onChange({ spdStep: v })} />
               <Separator />
-              <SectionTitle>Style</SectionTitle>
-              <SwitchRow label="Один цвет (Mono)" checked={config.spdMono} onChange={(v) => onChange({ spdMono: v })} />
+              <SectionTitle>Стиль</SectionTitle>
+              <SwitchRow label="Один цвет (моно)" checked={config.spdMono} onChange={(v) => onChange({ spdMono: v })} />
               {config.spdMono && (
-                <ColorRow label="Mono Color" value={config.spdColor} onChange={(v) => onChange({ spdColor: v })} />
+                <ColorRow label="Цвет шкалы" value={config.spdColor} onChange={(v) => onChange({ spdColor: v })} />
               )}
               <SwitchRow label="Деления секций" checked={config.spdTicks} onChange={(v) => onChange({ spdTicks: v })} />
               <SwitchRow label="Реверс заполнения" checked={config.spdRev} onChange={(v) => onChange({ spdRev: v })} />
@@ -395,7 +395,7 @@ export function RightInspector({
 
               <Separator />
 
-              <SectionTitle>Калибровка RPM</SectionTitle>
+              <SectionTitle>Калибровка оборотов</SectionTitle>
               <SliderRow
                 label="Импульсов / оборот"
                 value={config.rpmPpr}
@@ -410,12 +410,12 @@ export function RightInspector({
 
               <Separator />
 
-              <SectionTitle>Заставка (Boot)</SectionTitle>
+              <SectionTitle>Заставка при запуске</SectionTitle>
               <SwitchRow label="Анимация шкалы" checked={config.bootAnim} onChange={(v) => onChange({ bootAnim: v })} />
               <SwitchRow label="Показывать версию" checked={config.bootShowVer} onChange={(v) => onChange({ bootShowVer: v })} />
               <SliderRow label="Размер текста" value={config.szBoot} min={0.25} max={4.0} step={0.05} unit="×" onChange={(v) => onChange({ szBoot: v })} />
-              <SliderRow label="Пауза" value={config.bootHoldMs} min={0} max={3000} step={100} unit="ms" onChange={(v) => onChange({ bootHoldMs: Math.round(v) })} />
-              <SliderRow label="Шаг анимации" value={config.bootStepMs} min={2} max={80} step={1} unit="ms" onChange={(v) => onChange({ bootStepMs: Math.round(v) })} />
+              <SliderRow label="Пауза" value={config.bootHoldMs} min={0} max={3000} step={100} unit="мс" onChange={(v) => onChange({ bootHoldMs: Math.round(v) })} />
+              <SliderRow label="Шаг анимации" value={config.bootStepMs} min={2} max={80} step={1} unit="мс" onChange={(v) => onChange({ bootStepMs: Math.round(v) })} />
 
               <Separator />
 
@@ -515,7 +515,7 @@ function PositionSection({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <SectionTitle>Position</SectionTitle>
+        <SectionTitle>Позиция</SectionTitle>
         <button
           type="button"
           onClick={onCenter}
@@ -590,7 +590,7 @@ function SliderRow({
             }}
             className="h-6 w-16 px-1.5 text-right font-mono text-[11px] tabular-nums"
           />
-          {unit && <span className="text-[10px] text-zinc-500 w-5">{unit}</span>}
+          {unit && <span className="text-[10px] text-zinc-500 w-6 shrink-0">{unit}</span>}
         </div>
       </div>
       <Slider
@@ -624,7 +624,7 @@ function SwitchRow({
 function FontSelect({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
     <div className="space-y-1">
-      <Label>Font (общий на плате)</Label>
+      <Label>Шрифт (общий на плате)</Label>
       <Select value={String(value)} onValueChange={(v) => onChange(Number(v))}>
         <SelectTrigger>
           <SelectValue />

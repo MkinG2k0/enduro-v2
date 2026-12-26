@@ -44,13 +44,13 @@ const LAYER_META: {
   visKey: keyof ClusterConfig
   icon: typeof Gauge
 }[] = [
-  { id: 'speed', label: 'Speed', visKey: 'showSpeed', icon: Hash },
-  { id: 'rpm', label: 'RPM Digits', visKey: 'showRpm', icon: Hash },
-  { id: 'gear', label: 'Gear', visKey: 'showGear', icon: Activity },
-  { id: 'hb', label: 'High Beam', visKey: 'showHb', icon: SunMedium },
-  { id: 'spdArc', label: 'Speed Arc', visKey: 'showSpdArc', icon: Gauge },
-  { id: 'rpmArc', label: 'RPM Arc', visKey: 'showArc', icon: Gauge },
-  { id: 'outerRing', label: 'Outer Ring', visKey: 'showOuterRing', icon: Circle },
+  { id: 'speed', label: 'Скорость', visKey: 'showSpeed', icon: Hash },
+  { id: 'rpm', label: 'Обороты (цифры)', visKey: 'showRpm', icon: Hash },
+  { id: 'gear', label: 'Передача', visKey: 'showGear', icon: Activity },
+  { id: 'hb', label: 'Дальний свет', visKey: 'showHb', icon: SunMedium },
+  { id: 'spdArc', label: 'Дуга скорости', visKey: 'showSpdArc', icon: Gauge },
+  { id: 'rpmArc', label: 'Дуга оборотов', visKey: 'showArc', icon: Gauge },
+  { id: 'outerRing', label: 'Внешнее кольцо', visKey: 'showOuterRing', icon: Circle },
 ]
 
 export function LeftSidebar({
@@ -98,7 +98,7 @@ export function LeftSidebar({
           {/* System / Settings navigation */}
           <div className="space-y-0.5">
             <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-              System
+              Система
             </div>
             <NavRow
               active={selected === 'device'}
@@ -141,7 +141,7 @@ export function LeftSidebar({
                 }}
                 className="flex items-center gap-0.5 text-[10px] font-medium text-blue-400 hover:text-blue-300 cursor-pointer"
               >
-                <Plus className="h-3 w-3" /> New
+                <Plus className="h-3 w-3" /> Новый
               </button>
             </div>
 
@@ -156,7 +156,7 @@ export function LeftSidebar({
                   autoFocus
                 />
                 <Button size="xs" onClick={handleSaveNew}>
-                  OK
+                  ОК
                 </Button>
               </div>
             )}
@@ -219,14 +219,14 @@ export function LeftSidebar({
       <div className="p-2.5 space-y-1.5 bg-[#111317]/80">
         <div className="flex items-center justify-between px-2">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-            Layers · Home
+            Слои · Экран
           </span>
           <button
             type="button"
             onClick={onResetLayout}
             className="flex items-center gap-1 text-[10px] text-zinc-400 hover:text-white cursor-pointer"
           >
-            <RotateCcw className="h-2.5 w-2.5" /> Reset
+            <RotateCcw className="h-2.5 w-2.5" /> Сброс
           </button>
         </div>
 

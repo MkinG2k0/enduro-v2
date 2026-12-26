@@ -84,13 +84,13 @@ export function TopToolbar({
             aria-selected={mode === m}
             onClick={() => onModeChange(m)}
             className={cn(
-              'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer capitalize',
+              'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
               mode === m
                 ? 'bg-zinc-700/90 text-white shadow-sm'
                 : 'text-zinc-400 hover:text-zinc-200',
             )}
           >
-            {m === 'edit' ? 'Edit' : m === 'live' ? 'Live' : 'Demo'}
+            {m === 'edit' ? 'Редактор' : m === 'live' ? 'Живой' : 'Демо'}
           </button>
         ))}
       </div>
@@ -109,7 +109,7 @@ export function TopToolbar({
           <Plus className="h-3 w-3" />
         </Button>
         <Button variant="ghost" size="xs" onClick={onFit} className="text-zinc-300 px-1.5">
-          Fit
+          Вписать
         </Button>
       </div>
 

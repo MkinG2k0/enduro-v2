@@ -144,16 +144,16 @@ export const TIRE_PRESETS: TirePreset[] = [
 ]
 
 export const PALETTE_FIELDS: { key: keyof ClusterConfig; label: string; desc: string }[] = [
-  { key: 'colBg', label: 'Фон (BG)', desc: 'Основной цвет экрана' },
-  { key: 'colText', label: 'Текст (TEXT)', desc: 'Скорость и вспышка отсечки' },
-  { key: 'colDim', label: 'Вторичный (DIM)', desc: 'Цифры RPM и версия' },
-  { key: 'colAccent', label: 'Акцент / N (ACCENT)', desc: 'Индикатор нейтрали' },
-  { key: 'colOk', label: 'Норма (OK)', desc: 'Зелёная зона и передачи 1–6' },
-  { key: 'colWarn', label: 'Предупреждение (WARN)', desc: 'Жёлтая зона шкалы' },
-  { key: 'colErr', label: 'Красная зона (ERR)', desc: 'Красная зона и ошибка передачи' },
-  { key: 'colHb', label: 'Дальний свет (HB)', desc: 'Дуга индикатора HB' },
-  { key: 'colTrack', label: 'Трек (TRACK)', desc: 'Фоновая пустая шкала' },
-  { key: 'colRing', label: 'Кольцо (RING)', desc: 'Внешнее декоративное кольцо' },
+  { key: 'colBg', label: 'Фон', desc: 'Основной цвет экрана' },
+  { key: 'colText', label: 'Текст', desc: 'Скорость и вспышка отсечки' },
+  { key: 'colDim', label: 'Вторичный', desc: 'Цифры оборотов и версия' },
+  { key: 'colAccent', label: 'Акцент / Нейтраль', desc: 'Индикатор нейтрали' },
+  { key: 'colOk', label: 'Норма', desc: 'Зелёная зона и передачи 1–6' },
+  { key: 'colWarn', label: 'Предупреждение', desc: 'Жёлтая зона шкалы' },
+  { key: 'colErr', label: 'Красная зона', desc: 'Красная зона и ошибка передачи' },
+  { key: 'colHb', label: 'Дальний свет', desc: 'Дуга индикатора дальнего света' },
+  { key: 'colTrack', label: 'Фон шкалы', desc: 'Фоновая пустая шкала' },
+  { key: 'colRing', label: 'Внешнее кольцо', desc: 'Внешнее декоративное кольцо' },
 ]
 
 /* Exact mirror of src/ui_config.cpp kUiDefaults (v18) */

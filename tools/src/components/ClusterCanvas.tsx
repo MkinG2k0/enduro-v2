@@ -359,7 +359,7 @@ export function ClusterCanvas({
       {/* Bottom Floating Simulation Dock */}
       <div className="studio-panel fixed bottom-3 left-1/2 -translate-x-1/2 z-20 rounded-xl px-3.5 py-2 flex flex-wrap items-center gap-4 max-w-[calc(100vw-2rem)]">
         <div className="flex items-center gap-2 min-w-[140px]">
-          <span className="text-[10px] font-semibold uppercase text-zinc-500">RPM</span>
+          <span className="text-[10px] font-semibold uppercase text-zinc-500">ОБ/МИН</span>
           <Slider
             value={[preview.prevRpm]}
             min={0}
@@ -374,7 +374,7 @@ export function ClusterCanvas({
         </div>
 
         <div className="flex items-center gap-2 min-w-[130px]">
-          <span className="text-[10px] font-semibold uppercase text-zinc-500">KM/H</span>
+          <span className="text-[10px] font-semibold uppercase text-zinc-500">КМ/Ч</span>
           <Slider
             value={[preview.prevSpd]}
             min={0}
@@ -406,7 +406,7 @@ export function ClusterCanvas({
           ))}
         </div>
 
-        <label className="flex items-center gap-1.5 cursor-pointer text-[11px] text-zinc-300">
+        <label title="Дальний свет" className="flex items-center gap-1.5 cursor-pointer text-[11px] text-zinc-300">
           <SunMedium className={cn('h-3.5 w-3.5', preview.prevHb ? 'text-sky-400' : 'text-zinc-500')} />
           <Switch
             checked={preview.prevHb}

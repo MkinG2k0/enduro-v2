@@ -68,7 +68,7 @@ export class EnduroSerial {
       await this.port.open({ baudRate: 115200 })
       this.writer = this.port.writable?.getWriter() ?? null
       this.reader = this.port.readable?.getReader() ?? null
-      this.onStatus(true, 'Подключено · 115200 baud')
+      this.onStatus(true, 'Подключено · 115200 бод')
       this.readLoop()
       return true
     } catch (err) {
