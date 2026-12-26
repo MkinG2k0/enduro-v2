@@ -42,6 +42,7 @@ void uiReload() {
   if (g_tft == nullptr) {
     return;
   }
+  g_tft->waitDMA();
   g_tft->setRotation(g_ui.rotation);
   resetState();
   uiDrawChrome();
@@ -66,7 +67,7 @@ bool uiUpdate(int speedKmh, int rpm, int gear, bool hb, bool force) {
   }
 
   const int rpmShown = (rpm / 50) * 50;
-  const int arcQ = (rpm / 100) * 100;
+  const int arcQ = rpmShown;
   const ArcSpec rpmSpec = arcSpecRpm();
   const ArcSpec spdSpec = arcSpecSpeed();
   const uint16_t arcTarget = arcWedgesForValue(rpmSpec, arcQ);
@@ -74,8 +75,17 @@ bool uiUpdate(int speedKmh, int rpm, int gear, bool hb, bool force) {
   const uint16_t spdArcTarget = arcWedgesForValue(spdSpec, spdQ);
   const bool cutWant = UI_SHOW_ARC && UI_CUTOFF_EN && UI_RPM_CUTOFF > 0 &&
                        rpm >= UI_RPM_CUTOFF;
+  const bool leftCut = UI_SHOW_ARC && !cutWant && g_cutOn;
+  if (!cutWant) {
+    g_cutOn = false;
+  }
   const uint16_t period =
       (UI_CUTOFF_MS < 80) ? 80 : (uint16_t)UI_CUTOFF_MS;
+
+  const bool rpmFull =
+      UI_SHOW_ARC && !cutWant && (force || g_lastArcW < 0 || leftCut);
+  const bool spdFull =
+      UI_SHOW_SPD_ARC && (force || g_lastSpdArcW < 0 || rpmFull);
 
   const bool arcDirty =
       UI_SHOW_ARC &&
@@ -83,110 +93,121 @@ bool uiUpdate(int speedKmh, int rpm, int gear, bool hb, bool force) {
   const bool spdArcDirty =
       UI_SHOW_SPD_ARC &&
       (force || g_lastSpdArcW < 0 || (uint16_t)g_lastSpdArcW != spdArcTarget);
-  const bool rpmDirty =
-      UI_SHOW_RPM && (force || rpmShown != g_lastRpmNum);
-  const bool spdDirty =
-      UI_SHOW_SPEED && (force || speedKmh != g_lastSpeed);
-  const bool gearDirty =
-      UI_SHOW_GEAR && (force || gear != g_lastGear);
-  const bool hbDirty = UI_SHOW_HB && (force || hb != g_lastHb);
+  bool rpmDirty = UI_SHOW_RPM && (force || rpmShown != g_lastRpmNum);
+  bool spdDirty = UI_SHOW_SPEED && (force || speedKmh != g_lastSpeed);
+  bool gearDirty = UI_SHOW_GEAR && (force || gear != g_lastGear);
+  bool hbDirty = UI_SHOW_HB && (force || hb != g_lastHb);
 
-  const bool labelsDirty = rpmDirty || spdDirty || gearDirty || hbDirty;
+  const bool labelsDirty =
+      rpmFull || spdFull || rpmDirty || spdDirty || gearDirty || hbDirty;
 
-  if (rpmDirty) {
-    uiPaintRpmNum(*g_tft, rpmShown);
-    g_lastRpmNum = rpmShown;
+  bool cutEntered = false;
+  bool cutPhaseDirty = false;
+  if (cutWant) {
+    const uint32_t now = millis();
+    if (!g_cutOn) {
+      g_cutOn = true;
+      g_cutPhase = true;
+      cutEntered = true;
+      cutPhaseDirty = true;
+    } else if ((int32_t)(now - g_cutHoldUntil) >= 0) {
+      g_cutPhase = !g_cutPhase;
+      cutPhaseDirty = true;
+    }
   }
-  if (spdDirty) {
-    uiPaintSpeed(*g_tft, speedKmh);
-    g_lastSpeed = speedKmh;
-  }
-  if (gearDirty) {
-    uiPaintGear(*g_tft, gear);
-    g_lastGear = gear;
-  }
-  if (hbDirty || (UI_SHOW_HB && gearDirty)) {
-    uiPaintHb(*g_tft, hb);
-    g_lastHb = hb;
-  }
+
+  const bool cutDraw = cutWant && (cutPhaseDirty || arcDirty || force) &&
+                       (!spdDirty || force || cutEntered);
+  const bool anyDraw = rpmFull || spdFull || cutDraw ||
+                       (UI_SHOW_ARC && !cutWant && arcDirty) ||
+                       (UI_SHOW_SPD_ARC && spdArcDirty) || rpmDirty ||
+                       spdDirty || gearDirty || hbDirty;
 
   bool rpmBusy = false;
   bool spdBusy = false;
 
-  if (UI_SHOW_ARC) {
-    if (cutWant) {
-      const uint32_t now = millis();
-      bool entered = false;
-      bool phaseDirty = false;
-      if (!g_cutOn) {
-        g_cutOn = true;
-        g_cutPhase = true;
-        entered = true;
-        phaseDirty = true;
-      } else if ((int32_t)(now - g_cutHoldUntil) >= 0) {
-        g_cutPhase = !g_cutPhase;
-        phaseDirty = true;
-      }
-      if ((phaseDirty || arcDirty || force) && (!spdDirty || force || entered)) {
-        if (entered || force) {
-          arcDrawGaugeOf(*g_tft, rpmSpec, arcQ);
-        }
-        arcDrawCutoffOf(*g_tft, rpmSpec, arcQ, g_cutPhase);
-        g_lastArcW = (int)arcTarget;
-        if (phaseDirty) {
-          g_cutHoldUntil = millis() + period;
-        }
-      }
-      rpmBusy = true;
-    } else {
-      const bool leftCut = g_cutOn;
-      g_cutOn = false;
-      if (arcDirty || leftCut || force) {
-        if (force || g_lastArcW < 0 || leftCut) {
-          arcDrawGaugeOf(*g_tft, rpmSpec, arcQ);
-          if (UI_SHOW_SPD_ARC) {
-            arcDrawGaugeOf(*g_tft, spdSpec, spdQ);
-            g_lastSpdArcW = (int)spdArcTarget;
-          }
-          uiLabelsReset();
-          uiPaintLabels(*g_tft, speedKmh, rpmShown, gear, hb);
-          g_lastSpeed = speedKmh;
-          g_lastRpmNum = rpmShown;
-          g_lastGear = gear;
-          g_lastHb = hb;
-          g_lastArcW = (int)arcTarget;
-        } else {
-          const uint16_t budget =
-              labelsDirty ? kArcWedgesWithLabels : kArcWedgesPerFrame;
-          g_lastArcW = (int)arcUpdateWedgesOf(*g_tft, rpmSpec,
-                                              (uint16_t)g_lastArcW, arcTarget,
-                                              budget);
-        }
-      }
-      rpmBusy = g_lastArcW >= 0 && (uint16_t)g_lastArcW != arcTarget;
-    }
-  } else {
-    g_cutOn = false;
+  if (!UI_SHOW_ARC) {
     g_lastArcW = -1;
   }
+  if (!UI_SHOW_SPD_ARC) {
+    g_lastSpdArcW = -1;
+  }
 
-  if (UI_SHOW_SPD_ARC) {
-    if (spdArcDirty || force) {
-      if (force || g_lastSpdArcW < 0) {
-        arcDrawGaugeOf(*g_tft, spdSpec, spdQ);
-        g_lastSpdArcW = (int)spdArcTarget;
-      } else {
-        /* Share budget with labels / RPM catch-up. */
+  if (anyDraw) {
+    g_tft->startWrite();
+
+    if (UI_SHOW_ARC) {
+      if (cutWant) {
+        if (cutDraw) {
+          if (cutEntered || force) {
+            arcDrawGaugeOf(*g_tft, rpmSpec, arcQ);
+          } else if (g_lastArcW >= 0 && arcTarget < (uint16_t)g_lastArcW) {
+            arcUpdateWedgesOf(*g_tft, rpmSpec, (uint16_t)g_lastArcW, arcTarget,
+                              arcWedgeCountOf(rpmSpec));
+          }
+          arcDrawCutoffOf(*g_tft, rpmSpec, arcQ, g_cutPhase);
+          g_lastArcW = (int)arcTarget;
+          if (cutPhaseDirty) {
+            g_cutHoldUntil = millis() + period;
+          }
+        }
+        rpmBusy = true;
+      } else if (rpmFull) {
+        arcDrawGaugeOf(*g_tft, rpmSpec, arcQ);
+        g_lastArcW = (int)arcTarget;
+      } else if (arcDirty) {
         const uint16_t budget =
-            (labelsDirty || rpmBusy) ? kArcWedgesWithLabels
-                                     : kArcWedgesPerFrame;
-        g_lastSpdArcW = (int)arcUpdateWedgesOf(
-            *g_tft, spdSpec, (uint16_t)g_lastSpdArcW, spdArcTarget, budget);
+            labelsDirty ? kArcWedgesWithLabels : kArcWedgesPerFrame;
+        g_lastArcW = (int)arcUpdateWedgesOf(
+            *g_tft, rpmSpec, (uint16_t)g_lastArcW, arcTarget, budget);
+        rpmBusy = g_lastArcW >= 0 && (uint16_t)g_lastArcW != arcTarget;
       }
     }
-    spdBusy = g_lastSpdArcW >= 0 && (uint16_t)g_lastSpdArcW != spdArcTarget;
+
+    if (UI_SHOW_SPD_ARC) {
+      if (spdFull) {
+        arcDrawGaugeOf(*g_tft, spdSpec, spdQ);
+        g_lastSpdArcW = (int)spdArcTarget;
+      } else if (spdArcDirty) {
+        /* Share budget with labels / RPM catch-up. */
+        const uint16_t budget = (labelsDirty || rpmBusy)
+                                    ? kArcWedgesWithLabels
+                                    : kArcWedgesPerFrame;
+        g_lastSpdArcW = (int)arcUpdateWedgesOf(
+            *g_tft, spdSpec, (uint16_t)g_lastSpdArcW, spdArcTarget, budget);
+        spdBusy = g_lastSpdArcW >= 0 && (uint16_t)g_lastSpdArcW != spdArcTarget;
+      }
+    }
+
+    if (rpmFull || spdFull) {
+      g_tft->waitDMA();
+      uiLabelsReset();
+      rpmDirty = UI_SHOW_RPM;
+      spdDirty = UI_SHOW_SPEED;
+      gearDirty = UI_SHOW_GEAR;
+      hbDirty = UI_SHOW_HB;
+    }
+
+    if (rpmDirty) {
+      uiPaintRpmNum(*g_tft, rpmShown);
+      g_lastRpmNum = rpmShown;
+    }
+    if (spdDirty) {
+      uiPaintSpeed(*g_tft, speedKmh);
+      g_lastSpeed = speedKmh;
+    }
+    if (gearDirty) {
+      uiPaintGear(*g_tft, gear);
+      g_lastGear = gear;
+    }
+    if (hbDirty || (UI_SHOW_HB && gearDirty && uiGearOverlapsHb())) {
+      uiPaintHb(*g_tft, hb);
+      g_lastHb = hb;
+    }
+
+    g_tft->endWrite();
   } else {
-    g_lastSpdArcW = -1;
+    rpmBusy = UI_SHOW_ARC && cutWant;
   }
 
   return rpmBusy || spdBusy || cutWant;

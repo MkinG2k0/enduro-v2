@@ -16,4 +16,5 @@ void uiPaintSpeed(Tft &tft, int speedKmh);
 void uiPaintRpmNum(Tft &tft, int rpm);
 void uiPaintGear(Tft &tft, int gear);
 void uiPaintHb(Tft &tft, bool hb);
+bool uiGearOverlapsHb();
 void uiPaintLabels(Tft &tft, int speedKmh, int rpmShown, int gear, bool hb);

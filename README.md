@@ -27,10 +27,11 @@
 | **Pro Micro RP2040** USB-C, **16 MB** flash | мозг (логика 3.3 V) |
 | **GC9B72** 2.1" **360×360** | круглый TFT |
 | **PC817** | развязка RPM / SPEED / HB от +12 V |
+| **DC-DC LM2596S** | `+12 V → 5.0 V` через диод на пятак **`5V`** платы |
 | **Жгут M178** | передачи N/1–6 на GP2…GP8 |
 | **`tools/ui-constructor.html`** | конструктор экрана (Chrome + Web Serial) |
 
-Питание пока от **USB**. Распиновка: **[docs/HARDWARE.md](docs/HARDWARE.md)**.  
+Питание: от **USB** или борт `+12 V → DC-DC (5.0 V) →` диод → **`5V`**. Распиновка: **[docs/HARDWARE.md](docs/HARDWARE.md)**, схема: **[docs/wiring-promicro-rp2040.svg](docs/wiring-promicro-rp2040.svg)**.  
 Фото железа: [`docs/photos/hw-migration/`](docs/photos/hw-migration/).
 
 ## Быстрый старт
@@ -52,9 +53,10 @@ pio device monitor -b 115200
 | GC9B72 | CS / DC | **GP12 / GP13** |
 | GC9B72 | SCK (SCL) / MOSI (SDA) | **GP14 / GP15** |
 | GC9B72 | RST / BL | **GP16 / GP18** |
-| GC9B72 | VCC | **3V3** |
+| GC9B72 | VCC | **3V3** (выход платы, не 5V!) |
+| DC-DC LM2596S | OUT+ (`5.0 V`) / OUT− | **5V** (через диод) / **G** |
 
-+12 V на GPIO не подавать. RPM/SPEED/HB — только через PC817. Для передач нужна **общая GND**.
++12 V на GPIO не подавать. RPM/SPEED/HB — только через PC817. Выход DC-DC **`5.0 V`** паять **строго на `5V` (не на `3V3`!)**. Для передач нужна **общая GND**.
 
 ## USB Serial
 
@@ -81,5 +83,5 @@ enduro-v2/
 | Rider UI 360×360 | порт на GC9B72 |
 | DEMO / LIVE / Serial UI | да |
 | Калибровка RPM | нужна на байке |
-| Питание от борта | ещё нет |
+| Питание от борта | LM2596 `+12 V → 5.0 V →` диод → **`5V`** |
 | Flash платы | **16 MB** (проверено по шелку) |

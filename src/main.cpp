@@ -115,8 +115,8 @@ void loop() {
     uiArcBusy = uiUpdate(speed, rpm, gear, hb, true);
     lastUiMs = now;
   } else {
-    const uint16_t uiMs = uiArcBusy ? 16 : 50;
-    if (now - lastUiMs >= uiMs) {
+    static constexpr uint16_t kUiFrameMs = 16;
+    if (now - lastUiMs >= kUiFrameMs) {
       lastUiMs = now;
       uiArcBusy = uiUpdate(speed, rpm, gear, hb, false);
     }
