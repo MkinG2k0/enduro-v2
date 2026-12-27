@@ -8,6 +8,9 @@ import {
   Save,
   Code2,
   Unplug,
+  Download,
+  Moon,
+  Sun,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
@@ -27,8 +30,13 @@ interface TopToolbarProps {
   onRedo: () => void
   rotation: 0 | 1 | 2 | 3
   onRotateNext: () => void
+  nightMode: boolean
+  onToggleNight: () => void
   connected: boolean
+  diffCount: number
+  pulling: boolean
   onToggleConnect: () => void
+  onPullBoard: () => void
   onSaveBoard: () => void
   onOpenExport: () => void
 }
@@ -45,8 +53,13 @@ export function TopToolbar({
   onRedo,
   rotation,
   onRotateNext,
+  nightMode,
+  onToggleNight,
   connected,
+  diffCount,
+  pulling,
   onToggleConnect,
+  onPullBoard,
   onSaveBoard,
   onOpenExport,
 }: TopToolbarProps) {
@@ -115,10 +128,10 @@ export function TopToolbar({
 
       <Separator orientation="vertical" className="h-4 mx-1 shrink-0" />
 
-      {/* Quick rotate */}
+      {/* Quick rotate & Night toggle */}
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="ghost" size="xs" onClick={onRotateNext} className="shrink-0 font-mono text-zinc-300">
+          <Button variant="ghost" size="xs" onClick={onRotateNext} className="font-mono text-zinc-300 shrink-0">
             <RotateCw className="h-3 w-3" />
             {rotation * 90}°
           </Button>
@@ -126,40 +139,79 @@ export function TopToolbar({
         <TooltipContent>Повернуть экран GC9B72 на 90°</TooltipContent>
       </Tooltip>
 
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant={nightMode ? 'secondary' : 'ghost'}
+            size="icon-sm"
+            onClick={onToggleNight}
+            aria-label="Режим День / Ночь"
+            className="shrink-0"
+          >
+            {nightMode ? <Moon className="h-3.5 w-3.5 text-cyan-300" /> : <Sun className="h-3.5 w-3.5 text-amber-300" />}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{nightMode ? 'Ночной режим (PWM)' : 'Дневной режим (PWM)'}</TooltipContent>
+      </Tooltip>
+
       <Separator orientation="vertical" className="h-4 mx-1 shrink-0" />
 
-      {/* Web Serial + Save + Export */}
+      {/* USB Web Serial + Pull + Unsaved Diff + Save EEPROM + Export */}
       <div className="flex items-center gap-1 shrink-0">
         <Button
-          variant={connected ? 'secondary' : 'outline'}
           size="xs"
+          variant={connected ? 'secondary' : 'default'}
           onClick={onToggleConnect}
-          className={cn(
-            connected && 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25',
-          )}
+          className={cn(connected && 'border-emerald-500/40 text-emerald-300')}
         >
           {connected ? <Unplug className="h-3 w-3" /> : <Usb className="h-3 w-3" />}
-          <span>{connected ? 'Отключить' : 'USB'}</span>
+          {connected ? 'Отключить' : 'USB'}
         </Button>
+
         {connected && (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="default" size="xs" onClick={onSaveBoard}>
-                <Save className="h-3 w-3" />
-                <span>EEPROM</span>
+              <Button size="xs" variant="secondary" disabled={pulling} onClick={onPullBoard}>
+                <Download className="h-3 w-3" />
+                {pulling ? '...' : 'Считать'}
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Записать текущий конфиг в память платы (UI SAVE)</TooltipContent>
+            <TooltipContent>Считать текущий конфиг с платы (UI DUMP)</TooltipContent>
           </Tooltip>
         )}
+
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="secondary" size="xs" onClick={onOpenExport}>
-              <Code2 className="h-3 w-3" />
-              <span>C++</span>
+            <Button
+              size="xs"
+              variant={connected && diffCount > 0 ? 'default' : 'secondary'}
+              disabled={!connected}
+              onClick={onSaveBoard}
+              className="relative"
+            >
+              <Save className="h-3 w-3" />
+              EEPROM
+              {connected && diffCount > 0 && (
+                <span className="ml-0.5 rounded-full bg-amber-400 px-1 text-[9px] font-bold text-black">
+                  {diffCount}
+                </span>
+              )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Экспорт kUiDefaults (C++) и JSON бэкап</TooltipContent>
+          <TooltipContent>
+            {diffCount > 0
+              ? `Несохранённых отличий от платы: ${diffCount}. Нажми, чтобы записать в EEPROM.`
+              : 'Сохранить текущий конфиг в EEPROM платы'}
+          </TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button size="icon-sm" variant="ghost" onClick={onOpenExport} aria-label="Экспорт / Импорт">
+              <Code2 className="h-3.5 w-3.5" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Экспорт C++ / JSON-файл</TooltipContent>
         </Tooltip>
       </div>
     </header>

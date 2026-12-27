@@ -1,4 +1,14 @@
-import { ClusterConfig, PreviewState, formatHex565 } from './types'
+import {
+  BlackboxFile,
+  BlackboxInfo,
+  BlackboxRow,
+  BoardStats,
+  ClusterConfig,
+  DEFAULTS,
+  DiagTelemetry,
+  PreviewState,
+  formatHex565,
+} from './types'
 
 /* Every emitted command line stays well under firmware kLineMax (160 chars). */
 export function buildUiLines(c: ClusterConfig): string[] {
@@ -21,12 +31,206 @@ export function buildUiLines(c: ClusterConfig): string[] {
     `UI colBg=${formatHex565(c.colBg)} colRing=${formatHex565(c.colRing)} colTrack=${formatHex565(c.colTrack)}`,
     `UI colOk=${formatHex565(c.colOk)} colWarn=${formatHex565(c.colWarn)} colErr=${formatHex565(c.colErr)}`,
     `UI colText=${formatHex565(c.colText)} colDim=${formatHex565(c.colDim)} colAccent=${formatHex565(c.colAccent)}`,
-    `UI colHb=${formatHex565(c.colHb)}`,
+    `UI colHb=${formatHex565(c.colHb)} brightDay=${c.brightDay} brightNight=${c.brightNight} nightMode=${b(c.nightMode)}`,
+    `UI nightAutoHb=${b(c.nightAutoHb)} showWidget=${b(c.showWidget)} widgetMode=${c.widgetMode} widgetX=${c.widgetX}`,
+    `UI widgetY=${c.widgetY} szWidget=${c.szWidget} serviceIntHr=${c.serviceIntHr} bootLogo=${b(c.bootLogo)}`,
+    `UI logAuto=${b(c.logAuto)} logHz=${c.logHz}`,
   ]
 }
 
 export function buildSetLine(p: PreviewState): string {
   return `SET S=${Math.round(p.prevSpd)} R=${Math.round(p.prevRpm)} G=${p.prevGear} HB=${p.prevHb ? 1 : 0}`
+}
+
+const KEY_MAP: Record<string, keyof ClusterConfig> = {
+  rpmMax: 'rpmMax',
+  rpmWarn: 'rpmWarn',
+  rpmRed: 'rpmRed',
+  rpmDiv: 'rpmDiv',
+  rOut: 'rOut',
+  thick: 'thick',
+  start: 'start',
+  sweep: 'sweep',
+  gap: 'gap',
+  step: 'step',
+  rev: 'rev',
+  sym: 'sym',
+  outerRing: 'showOuterRing',
+  ticks: 'ticks',
+  showArc: 'showArc',
+  showRpm: 'showRpm',
+  showSpeed: 'showSpeed',
+  showGear: 'showGear',
+  showHb: 'showHb',
+  fontId: 'fontId',
+  szSpeed: 'szSpeed',
+  szRpm: 'szRpm',
+  szGear: 'szGear',
+  szBoot: 'szBoot',
+  spdX: 'spdX',
+  spdY: 'spdY',
+  rpmX: 'rpmX',
+  rpmY: 'rpmY',
+  gearX: 'gearX',
+  gearY: 'gearY',
+  hbCenter: 'hbCenter',
+  hbSweep: 'hbSweep',
+  hbROut: 'hbROut',
+  hbThick: 'hbThick',
+  bootAnim: 'bootAnim',
+  bootShowVer: 'bootShowVer',
+  bootHoldMs: 'bootHoldMs',
+  bootStepMs: 'bootStepMs',
+  cutOffEn: 'cutOffEn',
+  rpmCutOff: 'rpmCutOff',
+  cutOffMs: 'cutOffMs',
+  showSpdArc: 'showSpdArc',
+  spdMax: 'spdMax',
+  spdWarn: 'spdWarn',
+  spdRed: 'spdRed',
+  spdDiv: 'spdDiv',
+  spdROut: 'spdROut',
+  spdThick: 'spdThick',
+  spdStart: 'spdStart',
+  spdSweep: 'spdSweep',
+  spdGap: 'spdGap',
+  spdStep: 'spdStep',
+  spdRev: 'spdRev',
+  spdSym: 'spdSym',
+  spdTicks: 'spdTicks',
+  spdMono: 'spdMono',
+  spdColor: 'spdColor',
+  rotation: 'rotation',
+  wheelRadiusMm: 'wheelRadiusMm',
+  spdPpr: 'spdPpr',
+  rpmPpr: 'rpmPpr',
+  colBg: 'colBg',
+  colRing: 'colRing',
+  colTrack: 'colTrack',
+  colOk: 'colOk',
+  colWarn: 'colWarn',
+  colErr: 'colErr',
+  colText: 'colText',
+  colDim: 'colDim',
+  colAccent: 'colAccent',
+  colHb: 'colHb',
+  brightDay: 'brightDay',
+  brightNight: 'brightNight',
+  nightMode: 'nightMode',
+  nightAutoHb: 'nightAutoHb',
+  showWidget: 'showWidget',
+  widgetMode: 'widgetMode',
+  widgetX: 'widgetX',
+  widgetY: 'widgetY',
+  szWidget: 'szWidget',
+  serviceIntHr: 'serviceIntHr',
+  bootLogo: 'bootLogo',
+  logAuto: 'logAuto',
+  logHz: 'logHz',
+}
+
+export function parseKvTokens(line: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  const parts = line.trim().split(/\s+/)
+  for (const part of parts) {
+    const idx = part.indexOf('=')
+    if (idx > 0) {
+      out[part.slice(0, idx)] = part.slice(idx + 1)
+    }
+  }
+  return out
+}
+
+export function parseUiDumpLines(lines: string[]): ClusterConfig {
+  const res: Record<string, unknown> = { ...DEFAULTS }
+  for (const line of lines) {
+    const kv = parseKvTokens(line.replace(/^UIK\s+/, ''))
+    for (const [k, raw] of Object.entries(kv)) {
+      const target = KEY_MAP[k]
+      if (!target) continue
+      const defVal = DEFAULTS[target]
+      if (typeof defVal === 'boolean') {
+        res[target] = raw === '1' || raw.toLowerCase() === 'true'
+      } else if (raw.startsWith('0x') || raw.startsWith('0X')) {
+        res[target] = parseInt(raw, 16) & 0xffff
+      } else {
+        const n = Number(raw)
+        if (Number.isFinite(n)) res[target] = n
+      }
+    }
+  }
+  return res as unknown as ClusterConfig
+}
+
+export function parseDiagLine(line: string): DiagTelemetry | null {
+  if (!line.startsWith('DIAG ')) return null
+  const kv = parseKvTokens(line.slice(5))
+  return {
+    rpm: Number(kv.rpm ?? 0),
+    rpmHz: Number(kv.rpmHz ?? 0),
+    rpmP: Number(kv.rpmP ?? 0),
+    spd: Number(kv.spd ?? 0),
+    spdHz: Number(kv.spdHz ?? 0),
+    spdP: Number(kv.spdP ?? 0),
+    gMask: Number(kv.gMask ?? 0),
+    gear: Number(kv.gear ?? -1),
+    hb: kv.hb === '1',
+    btn: Number(kv.btn ?? 0),
+    bike: kv.bike === '1',
+    usb: kv.usb === '1',
+    scr: Number(kv.scr ?? 0),
+    rec: kv.rec === '1',
+    bl: Number(kv.bl ?? 100),
+    updatedAt: Date.now(),
+  }
+}
+
+export function parseStatsLine(line: string): BoardStats | null {
+  if (!line.startsWith('STATS ')) return null
+  const kv = parseKvTokens(line.slice(6))
+  return {
+    engSec: Number(kv.engSec ?? 0),
+    svcInt: Number(kv.svcInt ?? 15),
+    svcLast: Number(kv.svcLast ?? 0),
+    svcRemSec: Number(kv.svcRemSec ?? 0),
+    odoM: Number(kv.odoM ?? 0),
+    tripAM: Number(kv.tripAM ?? 0),
+    tripBM: Number(kv.tripBM ?? 0),
+    rideSec: Number(kv.rideSec ?? 0),
+    maxSpd: Number(kv.maxSpd ?? 0),
+    maxRpm: Number(kv.maxRpm ?? 0),
+    avgSpd: Number(kv.avgSpd ?? 0),
+  }
+}
+
+export function parseLogStatusLine(line: string): BlackboxInfo | null {
+  if (!line.startsWith('LOG rec=')) return null
+  const kv = parseKvTokens(line.slice(4))
+  return {
+    rec: kv.rec === '1',
+    file: kv.file && kv.file !== '-' ? kv.file : '',
+    recs: Number(kv.recs ?? 0),
+    files: Number(kv.files ?? 0),
+    usedKB: Number(kv.usedKB ?? 0),
+    freeKB: Number(kv.freeKB ?? 0),
+  }
+}
+
+export function parseLogDumpRow(line: string): BlackboxRow | null {
+  if (!line.startsWith('LOGD ')) return null
+  const body = line.slice(5).trim()
+  if (body.startsWith('ms,')) return null
+  const p = body.split(',')
+  if (p.length < 7) return null
+  return {
+    ms: Number(p[0]),
+    rpm: Number(p[1]),
+    spd: Number(p[2]),
+    gear: Number(p[3]),
+    hb: Number(p[4]),
+    tripM: Number(p[5]),
+    engSec: Number(p[6]),
+  }
 }
 
 type SerialPortLike = {
@@ -36,21 +240,35 @@ type SerialPortLike = {
   writable: WritableStream<Uint8Array> | null
 }
 
+export interface SerialCallbacks {
+  onLog: (s: string) => void
+  onStatus: (connected: boolean, msg: string, bad?: boolean) => void
+  onDiag?: (d: DiagTelemetry) => void
+  onStats?: (s: BoardStats) => void
+  onLogStatus?: (info: BlackboxInfo) => void
+}
+
+type LineCollector = {
+  match: (line: string) => boolean
+  end: (line: string) => boolean
+  lines: string[]
+  resolve: (lines: string[]) => void
+  reject: (err: Error) => void
+  timer: number
+}
+
 export class EnduroSerial {
   private port: SerialPortLike | null = null
   private reader: ReadableStreamDefaultReader<Uint8Array> | null = null
   private writer: WritableStreamDefaultWriter<Uint8Array> | null = null
   private enc = new TextEncoder()
   private dec = new TextDecoder()
-  private onLog: (s: string) => void
-  private onStatus: (connected: boolean, msg: string, bad?: boolean) => void
+  private lineBuf = ''
+  private cb: SerialCallbacks
+  private collector: LineCollector | null = null
 
-  constructor(
-    onLog: (s: string) => void,
-    onStatus: (connected: boolean, msg: string, bad?: boolean) => void,
-  ) {
-    this.onLog = onLog
-    this.onStatus = onStatus
+  constructor(cb: SerialCallbacks) {
+    this.cb = cb
   }
 
   get isConnected(): boolean {
@@ -60,7 +278,7 @@ export class EnduroSerial {
   async connect(): Promise<boolean> {
     const nav = navigator as unknown as { serial?: { requestPort(): Promise<SerialPortLike> } }
     if (!nav.serial) {
-      this.onStatus(false, 'Нужен Chrome или Edge с поддержкой Web Serial.', true)
+      this.cb.onStatus(false, 'Нужен Chrome или Edge с поддержкой Web Serial.', true)
       return false
     }
     try {
@@ -68,17 +286,23 @@ export class EnduroSerial {
       await this.port.open({ baudRate: 115200 })
       this.writer = this.port.writable?.getWriter() ?? null
       this.reader = this.port.readable?.getReader() ?? null
-      this.onStatus(true, 'Подключено · 115200 бод')
+      this.lineBuf = ''
+      this.cb.onStatus(true, 'Подключено · 115200 бод')
       this.readLoop()
       return true
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      this.onStatus(false, `Ошибка подключения: ${msg}`, true)
+      this.cb.onStatus(false, `Ошибка подключения: ${msg}`, true)
       return false
     }
   }
 
   async disconnect(): Promise<void> {
+    if (this.collector) {
+      window.clearTimeout(this.collector.timer)
+      this.collector.reject(new Error('Отключено'))
+      this.collector = null
+    }
     try {
       if (this.reader) {
         await this.reader.cancel()
@@ -102,7 +326,32 @@ export class EnduroSerial {
     this.reader = null
     this.writer = null
     this.port = null
-    this.onStatus(false, 'Отключено')
+    this.cb.onStatus(false, 'Отключено')
+  }
+
+  private handleLine(raw: string) {
+    const line = raw.trim()
+    if (!line) return
+
+    const diag = parseDiagLine(line)
+    if (diag) this.cb.onDiag?.(diag)
+
+    const stats = parseStatsLine(line)
+    if (stats) this.cb.onStats?.(stats)
+
+    const logSt = parseLogStatusLine(line)
+    if (logSt) this.cb.onLogStatus?.(logSt)
+
+    if (this.collector) {
+      if (this.collector.end(line)) {
+        const c = this.collector
+        this.collector = null
+        window.clearTimeout(c.timer)
+        c.resolve(c.lines)
+      } else if (this.collector.match(line)) {
+        this.collector.lines.push(line)
+      }
+    }
   }
 
   private async readLoop(): Promise<void> {
@@ -110,12 +359,21 @@ export class EnduroSerial {
       while (this.port && this.reader) {
         const { value, done } = await this.reader.read()
         if (done) break
-        if (value) this.onLog(this.dec.decode(value))
+        if (value) {
+          const text = this.dec.decode(value)
+          this.cb.onLog(text)
+          this.lineBuf += text
+          const lines = this.lineBuf.split(/\r?\n/)
+          this.lineBuf = lines.pop() ?? ''
+          for (const l of lines) {
+            this.handleLine(l)
+          }
+        }
       }
     } catch (err) {
       const e = err as { name?: string; message?: string }
       if (e?.name !== 'AbortError') {
-        this.onStatus(false, `Связь прервана: ${e?.message ?? String(err)}`, true)
+        this.cb.onStatus(false, `Связь прервана: ${e?.message ?? String(err)}`, true)
       }
     }
   }
@@ -124,7 +382,103 @@ export class EnduroSerial {
     if (!this.writer) return
     const payload = text.endsWith('\n') ? text : text + '\n'
     await this.writer.write(this.enc.encode(payload))
-    this.onLog(`> ${text.trim()}\n`)
+    this.cb.onLog(`> ${text.trim()}\n`)
+  }
+
+  private collectCommand(
+    cmd: string,
+    match: (line: string) => boolean,
+    end: (line: string) => boolean,
+    timeoutMs = 3000,
+  ): Promise<string[]> {
+    return new Promise((resolve, reject) => {
+      if (!this.writer) {
+        reject(new Error('Нет подключения'))
+        return
+      }
+      if (this.collector) {
+        window.clearTimeout(this.collector.timer)
+        this.collector.reject(new Error('Прервано новым запросом'))
+      }
+      const timer = window.setTimeout(() => {
+        if (this.collector) {
+          this.collector = null
+          reject(new Error(`Таймаут ответа на ${cmd}`))
+        }
+      }, timeoutMs)
+      this.collector = { match, end, lines: [], resolve, reject, timer }
+      this.send(cmd).catch((err) => {
+        if (this.collector) {
+          window.clearTimeout(this.collector.timer)
+          this.collector = null
+        }
+        reject(err instanceof Error ? err : new Error(String(err)))
+      })
+    })
+  }
+
+  async pullConfig(): Promise<ClusterConfig> {
+    const lines = await this.collectCommand(
+      'UI DUMP',
+      (l) => l.startsWith('UIK '),
+      (l) => l === 'UI END',
+      3500,
+    )
+    return parseUiDumpLines(lines)
+  }
+
+  async listLogs(): Promise<BlackboxFile[]> {
+    const lines = await this.collectCommand(
+      'LOG LIST',
+      (l) => l.startsWith('LOGF '),
+      (l) => l === 'LOG END',
+      3500,
+    )
+    return lines
+      .map((l) => {
+        const p = l.split(/\s+/)
+        return { name: p[1] ?? '', bytes: Number(p[2] ?? 0) }
+      })
+      .filter((f) => f.name.length > 0)
+      .sort((a, b) => b.name.localeCompare(a.name))
+  }
+
+  async dumpLog(filename: string): Promise<BlackboxRow[]> {
+    const lines = await this.collectCommand(
+      `LOG DUMP ${filename}`,
+      (l) => l.startsWith('LOGD '),
+      (l) => l === 'LOG END' || l === 'ERR',
+      15000,
+    )
+    const rows: BlackboxRow[] = []
+    for (const l of lines) {
+      const r = parseLogDumpRow(l)
+      if (r) rows.push(r)
+    }
+    return rows
+  }
+
+  async uploadLogo(
+    w: number,
+    h: number,
+    color565: number,
+    bytes: Uint8Array,
+    onProgress?: (pct: number) => void,
+  ): Promise<void> {
+    await this.send(`LOGO BEGIN ${w} ${h} ${formatHex565(color565)}`)
+    const chunkSize = 48 /* 96 hex chars + prefix < 160 */
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      const slice = bytes.subarray(i, Math.min(bytes.length, i + chunkSize))
+      let hex = ''
+      for (let j = 0; j < slice.length; j++) {
+        hex += slice[j].toString(16).padStart(2, '0').toUpperCase()
+      }
+      await this.send(`LOGO DATA ${hex}`)
+      onProgress?.(Math.min(99, Math.round(((i + slice.length) / bytes.length) * 100)))
+      await new Promise((r) => setTimeout(r, 8))
+    }
+    await this.send('LOGO END')
+    onProgress?.(100)
   }
 
   async pushAll(c: ClusterConfig, p: PreviewState, sendSet: boolean): Promise<void> {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { TopToolbar } from '@/components/TopToolbar'
 import { LeftSidebar } from '@/components/LeftSidebar'
@@ -8,19 +8,26 @@ import { ExportDialog } from '@/components/ExportDialog'
 import { EnduroSerial, buildSetLine } from '@/lib/serial'
 import {
   BUILTIN_PROFILES,
+  BlackboxFile,
+  BlackboxInfo,
+  BlackboxRow,
+  BoardStats,
   ClusterConfig,
   DEFAULTS,
   DEFAULT_PREVIEW,
+  DEFAULT_STATS,
+  DiagTelemetry,
+  PreviewScreen,
   PreviewState,
   SelectionId,
   StudioMode,
   clampNum,
+  diffConfigKeys,
 } from '@/lib/types'
 
-const STORAGE_PROFILES_KEY = 'enduro-studio-profiles-v18'
-const STORAGE_CURRENT_KEY = 'enduro-studio-current-v18'
+const STORAGE_PROFILES_KEY = 'enduro-studio-profiles-v19'
+const STORAGE_CURRENT_KEY = 'enduro-studio-current-v19'
 
-/* Synthetic demo keyframes mirroring src/demo.cpp */
 const DEMO_KEYS = [
   { ms: 0, rpm: 1200, spd: 0, gear: 0, hb: false },
   { ms: 2000, rpm: 1200, spd: 0, gear: 0, hb: false },
@@ -34,7 +41,8 @@ const DEMO_KEYS = [
 
 function loadStoredConfig(): ClusterConfig {
   try {
-    const raw = localStorage.getItem(STORAGE_CURRENT_KEY)
+    const raw =
+      localStorage.getItem(STORAGE_CURRENT_KEY) ?? localStorage.getItem('enduro-studio-current-v18')
     if (!raw) return { ...DEFAULTS }
     return { ...DEFAULTS, ...JSON.parse(raw) }
   } catch {
@@ -44,9 +52,15 @@ function loadStoredConfig(): ClusterConfig {
 
 function loadUserProfiles(): Record<string, ClusterConfig> {
   try {
-    const raw = localStorage.getItem(STORAGE_PROFILES_KEY)
+    const raw =
+      localStorage.getItem(STORAGE_PROFILES_KEY) ?? localStorage.getItem('enduro-studio-profiles-v18')
     if (!raw) return {}
-    return JSON.parse(raw)
+    const parsed = JSON.parse(raw)
+    const out: Record<string, ClusterConfig> = {}
+    for (const [k, v] of Object.entries(parsed)) {
+      out[k] = { ...DEFAULTS, ...(v as Partial<ClusterConfig>) }
+    }
+    return out
   } catch {
     return {}
   }
@@ -83,18 +97,35 @@ export default function App() {
   const [preview, setPreview] = useState<PreviewState>(DEFAULT_PREVIEW)
   const [selected, setSelected] = useState<SelectionId>('speed')
   const [mode, setMode] = useState<StudioMode>('edit')
+  const [screen, setScreen] = useState<PreviewScreen>(0)
   const [zoom, setZoom] = useState(1.0)
   const [exportOpen, setExportOpen] = useState(false)
 
   const [userProfiles, setUserProfiles] = useState<Record<string, ClusterConfig>>(loadUserProfiles)
   const [activeProfile, setActiveProfile] = useState<string | null>(null)
 
-  /* Web Serial state */
+  /* Web Serial + Bidirectional Pull / Diff state */
   const [connected, setConnected] = useState(false)
+  const [pulling, setPulling] = useState(false)
+  const [boardConfig, setBoardConfig] = useState<ClusterConfig | null>(null)
   const [serStatus, setSerStatus] = useState('Отключено. Нужен Chrome / Edge.')
   const [serBad, setSerBad] = useState(false)
   const [serLog, setSerLog] = useState('')
   const [livePush, setLivePush] = useState(true)
+
+  /* Diagnostics, Stats, Blackbox state */
+  const [diag, setDiag] = useState<DiagTelemetry | null>(null)
+  const [stats, setStats] = useState<BoardStats>(DEFAULT_STATS)
+  const [bbInfo, setBbInfo] = useState<BlackboxInfo | null>(null)
+  const [bbFiles, setBbFiles] = useState<BlackboxFile[]>([])
+  const [bbSelectedFile, setBbSelectedFile] = useState<string | null>(null)
+  const [bbRows, setBbRows] = useState<BlackboxRow[]>([])
+  const [bbLoading, setBbLoading] = useState(false)
+
+  const diffKeys = useMemo(
+    () => (boardConfig ? diffConfigKeys(config, boardConfig) : []),
+    [config, boardConfig],
+  )
 
   const serialRef = useRef<EnduroSerial | null>(null)
   const pushTimerRef = useRef<number>(0)
@@ -107,14 +138,21 @@ export default function App() {
   modeRef.current = mode
 
   useEffect(() => {
-    serialRef.current = new EnduroSerial(
-      (chunk) => setSerLog((prev) => (prev + chunk).slice(-4000)),
-      (isConn, msg, bad) => {
+    serialRef.current = new EnduroSerial({
+      onLog: (chunk) => setSerLog((prev) => (prev + chunk).slice(-6000)),
+      onStatus: (isConn, msg, bad) => {
         setConnected(isConn)
         setSerStatus(msg)
         setSerBad(Boolean(bad))
+        if (!isConn) {
+          setBoardConfig(null)
+          setDiag(null)
+        }
       },
-    )
+      onDiag: (d) => setDiag(d),
+      onStats: (s) => setStats(s),
+      onLogStatus: (info) => setBbInfo(info),
+    })
     return () => {
       serialRef.current?.disconnect()
     }
@@ -128,6 +166,17 @@ export default function App() {
       /* ignore */
     }
   }, [config])
+
+  /* Automatically enable/disable live DIAG stream when switching to/from diag panel */
+  useEffect(() => {
+    if (!connected || !serialRef.current?.isConnected) return
+    if (selected === 'diag') {
+      serialRef.current.send('DIAG 1').catch(() => {})
+      serialRef.current.send('STATS').catch(() => {})
+    } else {
+      serialRef.current.send('DIAG 0').catch(() => {})
+    }
+  }, [selected, connected])
 
   /* Schedule debounced Web Serial push */
   const schedulePush = useCallback(() => {
@@ -148,7 +197,7 @@ export default function App() {
   }, [livePush])
 
   const commitConfig = useCallback(
-    (patch: Partial<ClusterConfig>, commit = true) => {
+    (patch: Partial<ClusterConfig>, commit = true, skipPush = false) => {
       const keys = Object.keys(patch)
       const now = performance.now()
       const sig = keys.length > 0 ? [...keys].sort().join(',') : ''
@@ -185,7 +234,9 @@ export default function App() {
       if (commit && keys.length > 0) {
         setActiveProfile(null)
       }
-      schedulePush()
+      if (!skipPush) {
+        schedulePush()
+      }
     },
     [schedulePush],
   )
@@ -244,7 +295,6 @@ export default function App() {
     return () => window.clearInterval(id)
   }, [mode])
 
-  /* Mode change syncs to connected board */
   const handleModeChange = async (next: StudioMode) => {
     setMode(next)
     if (!serialRef.current?.isConnected) return
@@ -258,7 +308,14 @@ export default function App() {
     }
   }
 
-  /* Keyboard shortcuts: Undo/Redo (layout-independent via e.code) + Arrow nudging */
+  const handleScreenChange = (next: PreviewScreen) => {
+    setScreen(next)
+    if (serialRef.current?.isConnected) {
+      serialRef.current.send(`SCREEN ${next}`).catch(() => {})
+    }
+  }
+
+  /* Keyboard shortcuts */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey
@@ -279,7 +336,7 @@ export default function App() {
 
       if (isTextEditable(e.target)) return
       if (e.target instanceof HTMLSelectElement) return
-      if (mode !== 'edit') return
+      if (mode !== 'edit' || screen !== 0) return
       const step = e.shiftKey ? 5 : 1
       let dx = 0
       let dy = 0
@@ -291,27 +348,42 @@ export default function App() {
 
       if (selected === 'speed') {
         e.preventDefault()
-        commitConfig({
-          spdX: clampNum(config.spdX + dx, 0, 360),
-          spdY: clampNum(config.spdY + dy, 0, 360),
-        })
+        commitConfig({ spdX: clampNum(config.spdX + dx, 0, 360), spdY: clampNum(config.spdY + dy, 0, 360) })
       } else if (selected === 'rpm') {
         e.preventDefault()
-        commitConfig({
-          rpmX: clampNum(config.rpmX + dx, 0, 360),
-          rpmY: clampNum(config.rpmY + dy, 0, 360),
-        })
+        commitConfig({ rpmX: clampNum(config.rpmX + dx, 0, 360), rpmY: clampNum(config.rpmY + dy, 0, 360) })
       } else if (selected === 'gear') {
         e.preventDefault()
-        commitConfig({
-          gearX: clampNum(config.gearX + dx, 0, 360),
-          gearY: clampNum(config.gearY + dy, 0, 360),
-        })
+        commitConfig({ gearX: clampNum(config.gearX + dx, 0, 360), gearY: clampNum(config.gearY + dy, 0, 360) })
+      } else if (selected === 'widget') {
+        e.preventDefault()
+        commitConfig({ widgetX: clampNum(config.widgetX + dx, 0, 360), widgetY: clampNum(config.widgetY + dy, 0, 360) })
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [mode, selected, config, commitConfig, handleUndo, handleRedo])
+  }, [mode, screen, selected, config, commitConfig, handleUndo, handleRedo])
+
+  /* Pull config from RP2040 instead of blindly overwriting on connect! */
+  const handlePullBoard = useCallback(async () => {
+    const ser = serialRef.current
+    if (!ser?.isConnected) return
+    setPulling(true)
+    try {
+      const pulled = await ser.pullConfig()
+      setBoardConfig(pulled)
+      commitConfig(pulled, true, true)
+      await ser.send('STATS')
+      await ser.send('LOG STATUS')
+      setSerBad(false)
+      setSerStatus('Считано с платы (UI DUMP OK)')
+    } catch (err) {
+      setSerBad(true)
+      setSerStatus(`Не удалось считать с платы: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setPulling(false)
+    }
+  }, [commitConfig])
 
   const handleToggleConnect = async () => {
     const ser = serialRef.current
@@ -322,8 +394,9 @@ export default function App() {
     }
     const ok = await ser.connect()
     if (ok) {
-      await ser.send(mode === 'demo' ? 'DEMO 1' : 'LIVE 1')
-      await ser.pushAll(configRef.current, previewRef.current, mode !== 'demo')
+      /* Give CDC a brief moment, then Pull current board config safely! */
+      await new Promise((r) => setTimeout(r, 150))
+      await handlePullBoard()
     }
   }
 
@@ -331,6 +404,7 @@ export default function App() {
     if (!serialRef.current?.isConnected) return
     try {
       await serialRef.current.saveEeprom(configRef.current, previewRef.current, mode !== 'demo')
+      setBoardConfig({ ...configRef.current })
       setSerBad(false)
       setSerStatus('Сохранено в EEPROM платы!')
     } catch (err) {
@@ -343,8 +417,66 @@ export default function App() {
     if (!serialRef.current?.isConnected) return
     if (!window.confirm('Сбросить конфиг на плате к стоку и очистить EEPROM?')) return
     await serialRef.current.send('UI RESET')
-    commitConfig({ ...DEFAULTS })
+    commitConfig({ ...DEFAULTS }, true, true)
+    setBoardConfig({ ...DEFAULTS })
     setSerStatus('Плата сброшена к стоку (EEPROM очищен).')
+  }
+
+  const handleBbRefresh = useCallback(async () => {
+    const ser = serialRef.current
+    if (!ser?.isConnected) return
+    setBbLoading(true)
+    try {
+      await ser.send('LOG STATUS')
+      const list = await ser.listLogs()
+      setBbFiles(list)
+    } catch {
+      /* ignore */
+    } finally {
+      setBbLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (connected && selected === 'blackbox') {
+      handleBbRefresh()
+    }
+  }, [connected, selected, handleBbRefresh])
+
+  const handleBbToggleRec = async () => {
+    const ser = serialRef.current
+    if (!ser?.isConnected) return
+    await ser.send(bbInfo?.rec ? 'LOG STOP' : 'LOG START')
+    await new Promise((r) => setTimeout(r, 120))
+    await handleBbRefresh()
+  }
+
+  const handleBbLoadFile = async (name: string) => {
+    const ser = serialRef.current
+    if (!ser?.isConnected) return
+    setBbLoading(true)
+    setBbSelectedFile(name)
+    try {
+      const rows = await ser.dumpLog(name)
+      setBbRows(rows)
+    } finally {
+      setBbLoading(false)
+    }
+  }
+
+  const handleBbClearAll = async () => {
+    const ser = serialRef.current
+    if (!ser?.isConnected) return
+    setBbLoading(true)
+    try {
+      await ser.send('LOG CLEAR')
+      setBbFiles([])
+      setBbRows([])
+      setBbSelectedFile(null)
+      await ser.send('LOG STATUS')
+    } finally {
+      setBbLoading(false)
+    }
   }
 
   const handleToggleLayer = (id: SelectionId) => {
@@ -352,6 +484,7 @@ export default function App() {
       speed: 'showSpeed',
       rpm: 'showRpm',
       gear: 'showGear',
+      widget: 'showWidget',
       hb: 'showHb',
       spdArc: 'showSpdArc',
       rpmArc: 'showArc',
@@ -369,8 +502,8 @@ export default function App() {
     setActiveProfile(name)
   }
 
-  const handleSaveProfile = (name: string) => {
-    const next = { ...userProfiles, [name]: { ...config } }
+  const handleSaveProfile = (name: string, cfgOverride?: ClusterConfig) => {
+    const next = { ...userProfiles, [name]: { ...(cfgOverride ?? config) } }
     setUserProfiles(next)
     setActiveProfile(name)
     try {
@@ -394,7 +527,7 @@ export default function App() {
 
   const handleFit = () => {
     const availH = window.innerHeight - 170
-    const availW = window.innerWidth - (window.innerWidth >= 1024 ? 620 : window.innerWidth >= 768 ? 360 : 40)
+    const availW = window.innerWidth - (window.innerWidth >= 1024 ? 630 : window.innerWidth >= 768 ? 360 : 40)
     const s = Math.max(0.5, Math.min(1.6, Math.min(availW, availH) / 400))
     setZoom(Number(s.toFixed(2)))
   }
@@ -406,6 +539,10 @@ export default function App() {
           config={config}
           preview={preview}
           mode={mode}
+          screen={screen}
+          onScreenChange={handleScreenChange}
+          stats={stats}
+          diag={diag}
           zoom={zoom}
           selected={selected}
           onSelect={setSelected}
@@ -427,8 +564,13 @@ export default function App() {
           onRedo={handleRedo}
           rotation={config.rotation}
           onRotateNext={() => commitConfig({ rotation: ((config.rotation + 1) % 4) as 0 | 1 | 2 | 3 })}
+          nightMode={config.nightMode}
+          onToggleNight={() => commitConfig({ nightMode: !config.nightMode })}
           connected={connected}
+          diffCount={diffKeys.length}
+          pulling={pulling}
           onToggleConnect={handleToggleConnect}
+          onPullBoard={handlePullBoard}
           onSaveBoard={handleSaveBoard}
           onOpenExport={() => setExportOpen(true)}
         />
@@ -445,6 +587,10 @@ export default function App() {
           onLoadProfile={handleLoadProfile}
           onSaveProfile={handleSaveProfile}
           onDeleteProfile={handleDeleteProfile}
+          onImportProfileFile={(name, cfg) => {
+            commitConfig(cfg)
+            handleSaveProfile(name, cfg)
+          }}
         />
 
         <RightInspector
@@ -453,6 +599,7 @@ export default function App() {
           onChange={commitConfig}
           onSelect={setSelected}
           connected={connected}
+          diffCount={diffKeys.length}
           serStatus={serStatus}
           serBad={serBad}
           serLog={serLog}
@@ -461,9 +608,25 @@ export default function App() {
           onSendRaw={(cmd) => {
             serialRef.current?.send(cmd).catch(() => {})
           }}
+          onPullBoard={handlePullBoard}
           onSaveBoard={handleSaveBoard}
           onResetBoard={handleResetBoard}
           onClearLog={() => setSerLog('')}
+          diag={diag}
+          stats={stats}
+          bbInfo={bbInfo}
+          bbFiles={bbFiles}
+          bbSelectedFile={bbSelectedFile}
+          bbRows={bbRows}
+          bbLoading={bbLoading}
+          onBbRefresh={handleBbRefresh}
+          onBbToggleRec={handleBbToggleRec}
+          onBbLoadFile={handleBbLoadFile}
+          onBbClearAll={handleBbClearAll}
+          onUploadLogo={async (w, h, color565, bytes, onProgress) => {
+            if (!serialRef.current?.isConnected) throw new Error('Плата не подключена')
+            await serialRef.current.uploadLogo(w, h, color565, bytes, onProgress)
+          }}
         />
 
         <ExportDialog

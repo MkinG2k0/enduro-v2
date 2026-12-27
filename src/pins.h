@@ -22,6 +22,10 @@ static constexpr int PIN_GEAR_6 = 7;
 static constexpr int PIN_GEAR_N = 8;
 static constexpr int PIN_HIGH_BEAM = 9;
 
+/* ---- handlebar menu buttons (active LOW → GND) ---- */
+static constexpr int PIN_BTN_NEXT = 10; /* Screen switch / Long: Day-Night */
+static constexpr int PIN_BTN_MODE = 11; /* Widget switch / Long: Reset/Action */
+
 /* ---- GC9B72 SPI TFT (SPI1) ---- */
 static constexpr int PIN_TFT_CS = 12;
 static constexpr int PIN_TFT_DC = 13;

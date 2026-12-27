@@ -8,7 +8,7 @@ function fLit(n: number): string {
 export function exportCppDefaults(c: ClusterConfig): string {
   const now = new Date().toISOString()
   const b = (v: boolean) => (v ? 'true' : 'false')
-  return `/* Paste into src/ui_config.cpp kUiDefaults (v18) — ${now} */
+  return `/* Paste into src/ui_config.cpp kUiDefaults (v19) — ${now} */
 static const UiCfg kUiDefaults = {
     ${c.rpmMax}, ${c.rpmWarn}, ${c.rpmRed}, ${c.rpmDiv}, ${c.rOut}, ${c.thick},
     ${fLit(c.start)}, ${fLit(c.sweep)}, ${fLit(c.gap)}, ${fLit(c.step)},
@@ -31,6 +31,12 @@ static const UiCfg kUiDefaults = {
     ${formatHex565(c.colOk)} /* colOk */, ${formatHex565(c.colWarn)} /* colWarn */, ${formatHex565(c.colErr)} /* colErr */,
     ${formatHex565(c.colText)} /* colText */, ${formatHex565(c.colDim)} /* colDim */, ${formatHex565(c.colAccent)} /* colAccent */,
     ${formatHex565(c.colHb)} /* colHb */,
+    /* v19: backlight PWM, widget slot, service interval, boot logo, blackbox */
+    ${c.brightDay} /* brightDay */, ${c.brightNight} /* brightNight */, ${b(c.nightMode)} /* nightMode */,
+    ${b(c.nightAutoHb)} /* nightAutoHb */, ${b(c.showWidget)} /* showWidget */, ${c.widgetMode} /* widgetMode */,
+    ${c.widgetX} /* widgetX */, ${c.widgetY} /* widgetY */, ${fLit(c.szWidget)} /* szWidget */,
+    ${c.serviceIntHr} /* serviceIntHr */, ${b(c.bootLogo)} /* bootLogo */, ${b(c.logAuto)} /* logAuto */,
+    ${c.logHz} /* logHz */,
 };
 `
 }
@@ -53,4 +59,16 @@ export function parseJsonConfig(raw: string): ClusterConfig | null {
   } catch {
     return null
   }
+}
+
+export function downloadTextFile(filename: string, content: string, mime = 'application/json') {
+  const blob = new Blob([content], { type: mime })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
 }

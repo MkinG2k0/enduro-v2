@@ -3,6 +3,7 @@
 #include "ui_arc.h"
 #include "ui_colors.h"
 #include "ui_labels.h"
+#include "ui_screens.h"
 
 static constexpr uint16_t kArcWedgesPerFrame = 48;
 /* When labels redraw this frame, keep arc catch-up light — Free fonts +
@@ -10,6 +11,7 @@ static constexpr uint16_t kArcWedgesPerFrame = 48;
 static constexpr uint16_t kArcWedgesWithLabels = 8;
 
 static Tft *g_tft = nullptr;
+static uint8_t g_lastScreen = 255;
 static int g_lastArcW = -1;
 static int g_lastSpdArcW = -1;
 static int g_lastSpeed = -1;
@@ -35,6 +37,7 @@ static void resetState() {
 
 void uiBegin(Tft &tft) {
   g_tft = &tft;
+  g_lastScreen = 255;
   resetState();
 }
 
@@ -44,6 +47,7 @@ void uiReload() {
   }
   g_tft->waitDMA();
   g_tft->setRotation(g_ui.rotation);
+  g_lastScreen = 255;
   resetState();
   uiDrawChrome();
 }
@@ -58,7 +62,12 @@ void uiDrawChrome() {
   g_lastSpdArcW = -1;
 }
 
-bool uiUpdate(int speedKmh, int rpm, int gear, bool hb, bool force) {
+static bool uiUpdateMain(const ClusterSnapshot &snap, bool force) {
+  int speedKmh = snap.speed;
+  int rpm = snap.rpm;
+  const int gear = snap.gear;
+  const bool hb = snap.hb;
+
   if (rpm < 0) {
     rpm = 0;
   }
@@ -121,7 +130,8 @@ bool uiUpdate(int speedKmh, int rpm, int gear, bool hb, bool force) {
   const bool anyDraw = rpmFull || spdFull || cutDraw ||
                        (UI_SHOW_ARC && !cutWant && arcDirty) ||
                        (UI_SHOW_SPD_ARC && spdArcDirty) || rpmDirty ||
-                       spdDirty || gearDirty || hbDirty;
+                       spdDirty || gearDirty || hbDirty || UI_SHOW_WIDGET ||
+                       force;
 
   bool rpmBusy = false;
   bool spdBusy = false;
@@ -169,7 +179,6 @@ bool uiUpdate(int speedKmh, int rpm, int gear, bool hb, bool force) {
         arcDrawGaugeOf(*g_tft, spdSpec, spdQ);
         g_lastSpdArcW = (int)spdArcTarget;
       } else if (spdArcDirty) {
-        /* Share budget with labels / RPM catch-up. */
         const uint16_t budget = (labelsDirty || rpmBusy)
                                     ? kArcWedgesWithLabels
                                     : kArcWedgesPerFrame;
@@ -204,6 +213,11 @@ bool uiUpdate(int speedKmh, int rpm, int gear, bool hb, bool force) {
       uiPaintHb(*g_tft, hb);
       g_lastHb = hb;
     }
+    if (UI_SHOW_WIDGET) {
+      uiPaintWidget(*g_tft, UI_WIDGET_MODE, snap.stats);
+    }
+    uiPaintStatusIcons(*g_tft, snap.stats.svcDue, snap.recActive,
+                       snap.nightActive, force || rpmFull || spdFull);
 
     g_tft->endWrite();
   } else {
@@ -211,4 +225,29 @@ bool uiUpdate(int speedKmh, int rpm, int gear, bool hb, bool force) {
   }
 
   return rpmBusy || spdBusy || cutWant;
+}
+
+bool uiUpdateSnapshot(const ClusterSnapshot &snap, bool force) {
+  if (g_tft == nullptr) {
+    return false;
+  }
+  const bool screenChanged = (snap.screen != g_lastScreen);
+  if (screenChanged) {
+    g_lastScreen = snap.screen;
+    resetState();
+    if (snap.screen == SCREEN_MAIN) {
+      uiDrawChrome();
+    }
+    force = true;
+  }
+
+  if (snap.screen == SCREEN_TRIP) {
+    uiScreenTripDraw(*g_tft, snap, force);
+    return false;
+  }
+  if (snap.screen == SCREEN_DIAG) {
+    uiScreenDiagDraw(*g_tft, snap, force);
+    return false;
+  }
+  return uiUpdateMain(snap, force);
 }

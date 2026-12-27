@@ -1,8 +1,7 @@
 /**
- * Enduro UI config — defaults match tools/ui-constructor.html.
+ * Enduro UI config — defaults match Enduro Studio (tools/).
  * Runtime fields live in g_ui (Serial / Web Serial can update).
- * GENERATED_BY: ui-constructor
- * GENERATED_AT: manual-baseline
+ * Version: v19
  */
 #pragma once
 
@@ -18,7 +17,22 @@ static constexpr int UI_RING_R = 177;
  * 0 Font0 · 1 TomThumb · 2 Mono12 · 3 MonoBold12
  * 4 FreeSans12 · 5 FreeSansBold12
  * 6 FreeSans18 · 7 FreeSansBold18 (default)
+ * 8 Orbitron24 (smooth) · 9 Orbitron32 (smooth)
+ * 10 DejaVu24 (smooth) · 11 DejaVu40 (smooth)
  */
+static constexpr uint8_t UI_FONT_MAX_ID = 11;
+
+/* ---- Widget modes (bottom / custom info slot on main screen) ---- */
+enum WidgetMode : uint8_t {
+  WIDGET_HOURS = 0,
+  WIDGET_TRIP_A = 1,
+  WIDGET_TRIP_B = 2,
+  WIDGET_ODO = 3,
+  WIDGET_MAX_SPD = 4,
+  WIDGET_RIDE_TIME = 5,
+  WIDGET_SERVICE = 6,
+  WIDGET_COUNT = 7,
+};
 
 struct UiCfg {
   int rpmMax;
@@ -40,8 +54,8 @@ struct UiCfg {
   bool showSpeed; /* speed digits */
   bool showGear;  /* gear / N */
   bool showHb;    /* high-beam arc */
-  uint8_t fontId; /* see comment above — runtime face */
-  float szSpeed; /* setTextSize — fractional OK (e.g. 2.5) */
+  uint8_t fontId; /* 0..11 — runtime face */
+  float szSpeed;  /* setTextSize — fractional OK (e.g. 2.5) */
   float szRpm;
   float szGear;
   float szBoot;
@@ -49,21 +63,21 @@ struct UiCfg {
   int gearY;
   float hbCenterDeg;
   float hbSweepDeg;
-  int hbROut; /* outer radius — keeps concentric arc (“height”) */
+  int hbROut; /* outer radius — keeps concentric arc ("height") */
   int hbThickness;
   bool bootAnim;
   bool bootShowVer;
   uint16_t bootHoldMs;
   uint8_t bootStepMs;
-  bool cutOffEn;     /* shift-light flash at rpmCutOff */
-  int rpmCutOff;     /* RPM threshold, e.g. 8000 */
-  uint8_t cutOffMs;  /* half-period of red↔white blink */
+  bool cutOffEn;    /* shift-light flash at rpmCutOff */
+  int rpmCutOff;    /* RPM threshold, e.g. 8000 */
+  uint8_t cutOffMs; /* half-period of red↔white blink */
   /* ---- speed arc (independent of RPM arc) ---- */
   bool showSpdArc;
-  int spdMax;        /* km/h scale max */
+  int spdMax; /* km/h scale max */
   int spdWarn;
   int spdRed;
-  int spdDiv;        /* km/h per section */
+  int spdDiv; /* km/h per section */
   int spdROut;
   int spdThick;
   float spdStartDeg;
@@ -94,6 +108,20 @@ struct UiCfg {
   uint16_t colDim;
   uint16_t colAccent;
   uint16_t colHb;
+  /* ---- v19: backlight PWM, widget slot, service interval, boot logo, blackbox ---- */
+  uint8_t brightDay;    /* 10..100 % */
+  uint8_t brightNight;  /* 5..100 % */
+  bool nightMode;       /* manual night mode */
+  bool nightAutoHb;     /* auto dim when high beam is ON */
+  bool showWidget;      /* bottom / custom telemetry widget on main screen */
+  uint8_t widgetMode;   /* 0..6 (WidgetMode) */
+  int widgetX;          /* 0..360 */
+  int widgetY;          /* 0..360 */
+  float szWidget;       /* 0.25..3.0 */
+  uint16_t serviceIntHr;/* maintenance interval in engine hours (1..500) */
+  bool bootLogo;        /* show custom or built-in emblem during boot */
+  bool logAuto;         /* auto-start blackbox telemetry logger on ride */
+  uint8_t logHz;        /* 1..5 Hz blackbox sample rate */
 };
 
 extern UiCfg g_ui;
@@ -186,3 +214,11 @@ void uiCfgErase();
 #define COL_DIM (g_ui.colDim)
 #define COL_ACCENT (g_ui.colAccent)
 #define COL_HB (g_ui.colHb)
+
+/* ---- v19: widget & boot ---- */
+#define UI_SHOW_WIDGET (g_ui.showWidget)
+#define UI_WIDGET_MODE (g_ui.widgetMode)
+#define UI_WIDGET_X (g_ui.widgetX)
+#define UI_WIDGET_Y (g_ui.widgetY)
+#define UI_FONT_SIZE_WIDGET (g_ui.szWidget)
+#define UI_BOOT_LOGO (g_ui.bootLogo)

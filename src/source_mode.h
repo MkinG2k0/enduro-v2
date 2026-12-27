@@ -1,20 +1,24 @@
 /**
- * Auto source: bike harness → production signals; USB bench → DEMO.
+ * Auto source: bike harness → production signals; USB host → DEMO.
  *
- * Bike = any gear/N line LOW (GP2…GP8, shared GND with M178).
- * USB  = CDC connected (RP2040 TinyUSB) or VBUS heuristic.
+ * Bike = any gear/N/HB line LOW (GP2…GP9, shared GND with M178) or RPM/SPD pulses.
+ * USB  = TinyUSB host actually mounted (tud_mounted()), so bike +12V → LM2596 5V
+ *        NEVER triggers DEMO mode on the motorcycle.
  */
 #pragma once
 
 #include <Arduino.h>
+
+#if defined(ARDUINO_ARCH_RP2040)
+extern "C" bool tud_mounted(void);
+#endif
 
 #include "gear_inputs.h"
 #include "high_beam.h"
 
 inline bool isUsbConnected() {
 #if defined(ARDUINO_ARCH_RP2040)
-  /* Powered from USB-C → treat as bench; bike line wins in applyAuto. */
-  return true;
+  return tud_mounted();
 #elif defined(USBSTA)
   return (USBSTA & (1 << VBUS)) != 0;
 #else

@@ -1,5 +1,6 @@
 #include "serial_ui.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "remote.h"
@@ -41,6 +42,12 @@ static uint16_t parseColor565(const char *v, long iv) {
   return (uint16_t)(uv & 0xFFFFu);
 }
 
+static void printHex565(uint16_t c) {
+  char b[8];
+  snprintf(b, sizeof(b), "0x%04X", (unsigned)c);
+  Serial.print(b);
+}
+
 static bool setKey(const char *k, const char *v) {
   const float fv = parseF(v);
   const long iv = atol(v);
@@ -68,7 +75,7 @@ static bool setKey(const char *k, const char *v) {
     g_ui.rev = iv != 0;
   } else if (!strcmp(k, "sym")) {
     g_ui.sym = iv != 0;
-  } else if (!strcmp(k, "outerRing")) {
+  } else if (!strcmp(k, "outerRing") || !strcmp(k, "showOuterRing")) {
     g_ui.showOuterRing = iv != 0;
   } else if (!strcmp(k, "ticks")) {
     g_ui.showTicks = iv != 0;
@@ -119,8 +126,8 @@ static bool setKey(const char *k, const char *v) {
   } else if (!strcmp(k, "fontId")) {
     if (iv < 0) {
       g_ui.fontId = 0;
-    } else if (iv > 7) {
-      g_ui.fontId = 7;
+    } else if (iv > UI_FONT_MAX_ID) {
+      g_ui.fontId = UI_FONT_MAX_ID;
     } else {
       g_ui.fontId = (uint8_t)iv;
     }
@@ -192,6 +199,32 @@ static bool setKey(const char *k, const char *v) {
     g_ui.colAccent = parseColor565(v, iv);
   } else if (!strcmp(k, "colHb")) {
     g_ui.colHb = parseColor565(v, iv);
+  } else if (!strcmp(k, "brightDay")) {
+    g_ui.brightDay = (uint8_t)iv;
+  } else if (!strcmp(k, "brightNight")) {
+    g_ui.brightNight = (uint8_t)iv;
+  } else if (!strcmp(k, "nightMode")) {
+    g_ui.nightMode = iv != 0;
+  } else if (!strcmp(k, "nightAutoHb")) {
+    g_ui.nightAutoHb = iv != 0;
+  } else if (!strcmp(k, "showWidget")) {
+    g_ui.showWidget = iv != 0;
+  } else if (!strcmp(k, "widgetMode")) {
+    g_ui.widgetMode = (uint8_t)iv;
+  } else if (!strcmp(k, "widgetX")) {
+    g_ui.widgetX = (int)iv;
+  } else if (!strcmp(k, "widgetY")) {
+    g_ui.widgetY = (int)iv;
+  } else if (!strcmp(k, "szWidget")) {
+    g_ui.szWidget = fv;
+  } else if (!strcmp(k, "serviceIntHr")) {
+    g_ui.serviceIntHr = (uint16_t)iv;
+  } else if (!strcmp(k, "bootLogo")) {
+    g_ui.bootLogo = iv != 0;
+  } else if (!strcmp(k, "logAuto")) {
+    g_ui.logAuto = iv != 0;
+  } else if (!strcmp(k, "logHz")) {
+    g_ui.logHz = (uint8_t)iv;
   } else {
     return false;
   }
@@ -214,6 +247,7 @@ bool serialUiApply(char *args) {
   if (changed) {
     uiCfgSanitize(g_ui);
     g_remote.uiDirty = true;
+    g_remote.uiCfgGen++;
   }
   return changed;
 }
@@ -231,4 +265,109 @@ void serialUiPrint() {
   Serial.print(g_ui.rpmY);
   Serial.print(' ');
   Serial.println(g_ui.gearY);
+}
+
+void serialUiDump() {
+  Serial.print(F("UIK rpmMax=")); Serial.print(g_ui.rpmMax);
+  Serial.print(F(" rpmWarn=")); Serial.print(g_ui.rpmWarn);
+  Serial.print(F(" rpmRed=")); Serial.print(g_ui.rpmRed);
+  Serial.print(F(" rpmDiv=")); Serial.print(g_ui.rpmDiv);
+  Serial.print(F(" rOut=")); Serial.print(g_ui.rOut);
+  Serial.print(F(" thick=")); Serial.println(g_ui.thickness);
+
+  Serial.print(F("UIK start=")); Serial.print(g_ui.startDeg, 2);
+  Serial.print(F(" sweep=")); Serial.print(g_ui.sweepDeg, 2);
+  Serial.print(F(" gap=")); Serial.print(g_ui.gapDeg, 2);
+  Serial.print(F(" step=")); Serial.print(g_ui.drawStepDeg, 2);
+  Serial.print(F(" rev=")); Serial.print(g_ui.rev ? 1 : 0);
+  Serial.print(F(" sym=")); Serial.println(g_ui.sym ? 1 : 0);
+
+  Serial.print(F("UIK outerRing=")); Serial.print(g_ui.showOuterRing ? 1 : 0);
+  Serial.print(F(" ticks=")); Serial.print(g_ui.showTicks ? 1 : 0);
+  Serial.print(F(" showArc=")); Serial.print(g_ui.showArc ? 1 : 0);
+  Serial.print(F(" showRpm=")); Serial.print(g_ui.showRpm ? 1 : 0);
+  Serial.print(F(" showSpeed=")); Serial.print(g_ui.showSpeed ? 1 : 0);
+  Serial.print(F(" showGear=")); Serial.println(g_ui.showGear ? 1 : 0);
+
+  Serial.print(F("UIK showHb=")); Serial.print(g_ui.showHb ? 1 : 0);
+  Serial.print(F(" fontId=")); Serial.print(g_ui.fontId);
+  Serial.print(F(" szSpeed=")); Serial.print(g_ui.szSpeed, 2);
+  Serial.print(F(" szRpm=")); Serial.print(g_ui.szRpm, 2);
+  Serial.print(F(" szGear=")); Serial.print(g_ui.szGear, 2);
+  Serial.print(F(" szBoot=")); Serial.println(g_ui.szBoot, 2);
+
+  Serial.print(F("UIK spdX=")); Serial.print(g_ui.spdX);
+  Serial.print(F(" spdY=")); Serial.print(g_ui.spdY);
+  Serial.print(F(" rpmX=")); Serial.print(g_ui.rpmX);
+  Serial.print(F(" rpmY=")); Serial.print(g_ui.rpmY);
+  Serial.print(F(" gearX=")); Serial.print(g_ui.gearX);
+  Serial.print(F(" gearY=")); Serial.println(g_ui.gearY);
+
+  Serial.print(F("UIK hbCenter=")); Serial.print(g_ui.hbCenterDeg, 1);
+  Serial.print(F(" hbSweep=")); Serial.print(g_ui.hbSweepDeg, 1);
+  Serial.print(F(" hbROut=")); Serial.print(g_ui.hbROut);
+  Serial.print(F(" hbThick=")); Serial.print(g_ui.hbThickness);
+  Serial.print(F(" bootAnim=")); Serial.print(g_ui.bootAnim ? 1 : 0);
+  Serial.print(F(" bootShowVer=")); Serial.println(g_ui.bootShowVer ? 1 : 0);
+
+  Serial.print(F("UIK bootHoldMs=")); Serial.print(g_ui.bootHoldMs);
+  Serial.print(F(" bootStepMs=")); Serial.print(g_ui.bootStepMs);
+  Serial.print(F(" cutOffEn=")); Serial.print(g_ui.cutOffEn ? 1 : 0);
+  Serial.print(F(" rpmCutOff=")); Serial.print(g_ui.rpmCutOff);
+  Serial.print(F(" cutOffMs=")); Serial.print(g_ui.cutOffMs);
+  Serial.print(F(" showSpdArc=")); Serial.println(g_ui.showSpdArc ? 1 : 0);
+
+  Serial.print(F("UIK spdMax=")); Serial.print(g_ui.spdMax);
+  Serial.print(F(" spdWarn=")); Serial.print(g_ui.spdWarn);
+  Serial.print(F(" spdRed=")); Serial.print(g_ui.spdRed);
+  Serial.print(F(" spdDiv=")); Serial.print(g_ui.spdDiv);
+  Serial.print(F(" spdROut=")); Serial.print(g_ui.spdROut);
+  Serial.print(F(" spdThick=")); Serial.println(g_ui.spdThick);
+
+  Serial.print(F("UIK spdStart=")); Serial.print(g_ui.spdStartDeg, 2);
+  Serial.print(F(" spdSweep=")); Serial.print(g_ui.spdSweepDeg, 2);
+  Serial.print(F(" spdGap=")); Serial.print(g_ui.spdGapDeg, 2);
+  Serial.print(F(" spdStep=")); Serial.print(g_ui.spdStepDeg, 2);
+  Serial.print(F(" spdRev=")); Serial.print(g_ui.spdRev ? 1 : 0);
+  Serial.print(F(" spdSym=")); Serial.println(g_ui.spdSym ? 1 : 0);
+
+  Serial.print(F("UIK spdTicks=")); Serial.print(g_ui.spdTicks ? 1 : 0);
+  Serial.print(F(" spdMono=")); Serial.print(g_ui.spdMono ? 1 : 0);
+  Serial.print(F(" spdColor=")); printHex565(g_ui.spdColor);
+  Serial.print(F(" rotation=")); Serial.print(g_ui.rotation);
+  Serial.print(F(" wheelRadiusMm=")); Serial.println(g_ui.wheelRadiusMm);
+
+  Serial.print(F("UIK spdPpr=")); Serial.print(g_ui.spdPpr);
+  Serial.print(F(" rpmPpr=")); Serial.print(g_ui.rpmPpr, 3);
+  Serial.print(F(" colBg=")); printHex565(g_ui.colBg);
+  Serial.print(F(" colRing=")); printHex565(g_ui.colRing);
+  Serial.print(F(" colTrack=")); printHex565(g_ui.colTrack);
+  Serial.println();
+
+  Serial.print(F("UIK colOk=")); printHex565(g_ui.colOk);
+  Serial.print(F(" colWarn=")); printHex565(g_ui.colWarn);
+  Serial.print(F(" colErr=")); printHex565(g_ui.colErr);
+  Serial.print(F(" colText=")); printHex565(g_ui.colText);
+  Serial.print(F(" colDim=")); printHex565(g_ui.colDim);
+  Serial.println();
+
+  Serial.print(F("UIK colAccent=")); printHex565(g_ui.colAccent);
+  Serial.print(F(" colHb=")); printHex565(g_ui.colHb);
+  Serial.print(F(" brightDay=")); Serial.print(g_ui.brightDay);
+  Serial.print(F(" brightNight=")); Serial.print(g_ui.brightNight);
+  Serial.print(F(" nightMode=")); Serial.print(g_ui.nightMode ? 1 : 0);
+  Serial.print(F(" nightAutoHb=")); Serial.println(g_ui.nightAutoHb ? 1 : 0);
+
+  Serial.print(F("UIK showWidget=")); Serial.print(g_ui.showWidget ? 1 : 0);
+  Serial.print(F(" widgetMode=")); Serial.print(g_ui.widgetMode);
+  Serial.print(F(" widgetX=")); Serial.print(g_ui.widgetX);
+  Serial.print(F(" widgetY=")); Serial.print(g_ui.widgetY);
+  Serial.print(F(" szWidget=")); Serial.println(g_ui.szWidget, 2);
+
+  Serial.print(F("UIK serviceIntHr=")); Serial.print(g_ui.serviceIntHr);
+  Serial.print(F(" bootLogo=")); Serial.print(g_ui.bootLogo ? 1 : 0);
+  Serial.print(F(" logAuto=")); Serial.print(g_ui.logAuto ? 1 : 0);
+  Serial.print(F(" logHz=")); Serial.println(g_ui.logHz);
+
+  Serial.println(F("UI END"));
 }

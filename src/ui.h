@@ -1,13 +1,15 @@
 /**
- * Production rider UI for GC9B72 360×360 (LovyanGFX).
+ * Production rider UI for GC9B72 360×360 (LovyanGFX, Core 1).
  */
 #pragma once
 
+#include "cluster_ipc.h"
 #include "lgfx_enduro.h"
 
 void uiBegin(Tft &tft);
 void uiReload();
-void uiBootAnim(Tft &tft, uint8_t blkPin);
+void uiBootAnim(Tft &tft, bool serviceDue);
+void uiDrawBootLogoOnly(Tft &tft);
 void uiDrawChrome();
-/** Returns true if the arc still needs more frames to catch target RPM. */
-bool uiUpdate(int speedKmh, int rpm, int gear, bool hb, bool force);
+/** Render active screen from Core 0 snapshot. Returns true if arc still catching up. */
+bool uiUpdateSnapshot(const ClusterSnapshot &snap, bool force);

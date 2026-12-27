@@ -106,8 +106,61 @@ static inline void emitSpanClipped(Tft &tft, int32_t py, int32_t dx0,
   if (x1 >= UI_SIZE) {
     x1 = UI_SIZE - 1;
   }
-  if (x0 <= x1) {
+  if (x0 < x1) {
     tft.writeFastHLine(x0, py, x1 - x0 + 1);
+  } else if (x0 == x1) {
+    tft.drawPixel(x0, py);
+  }
+}
+
+static inline bool sectorContainsPoint(int32_t rOut2, int32_t rIn2,
+                                       int32_t ux0, int32_t uy0,
+                                       int32_t ux1, int32_t uy1,
+                                       int32_t dx, int32_t dy) {
+  const int32_t r2 = dx * dx + dy * dy;
+  if (r2 >= rOut2 || r2 < rIn2) {
+    return false;
+  }
+  if (uy0 * dx > ux0 * dy || uy1 * dx <= ux1 * dy) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Avoid 1x1 writeFastHLine (setWindow 1x1 + 16-bit writeDataRepeat len=1),
+ * which leaves stray rim pixels on RP2040 + GC9B72. Promote 1px horizontal
+ * spans to a 1x2 vertical span inside the same sector, or drawPixel if isolated.
+ */
+static inline void emitSectorSpan(Tft &tft, int32_t py, int32_t dy,
+                                  int32_t dx0, int32_t dx1,
+                                  int32_t rOut2, int32_t rIn2,
+                                  int32_t ux0, int32_t uy0,
+                                  int32_t ux1, int32_t uy1) {
+  int32_t x0 = UI_CX + dx0;
+  int32_t x1 = UI_CX + dx1;
+  if (x0 < 0) {
+    x0 = 0;
+  }
+  if (x1 >= UI_SIZE) {
+    x1 = UI_SIZE - 1;
+  }
+  if (x0 > x1) {
+    return;
+  }
+  if (x0 < x1) {
+    tft.writeFastHLine(x0, py, x1 - x0 + 1);
+    return;
+  }
+  const int32_t dx = x0 - UI_CX;
+  if (py + 1 < UI_SIZE &&
+      sectorContainsPoint(rOut2, rIn2, ux0, uy0, ux1, uy1, dx, dy + 1)) {
+    tft.writeFastVLine(x0, py, 2);
+  } else if (py - 1 >= 0 &&
+             sectorContainsPoint(rOut2, rIn2, ux0, uy0, ux1, uy1, dx, dy - 1)) {
+    tft.writeFastVLine(x0, py - 1, 2);
+  } else {
+    tft.drawPixel(x0, py);
   }
 }
 
@@ -247,16 +300,16 @@ static void fillConvexSector(Tft &tft, int32_t rOut, int32_t rIn,
     const int32_t py = UI_CY + dy;
     const int32_t ci = rIn2 - y2;
     if (ci <= 0) {
-      emitSpanClipped(tft, py, xLo, xHi);
+      emitSectorSpan(tft, py, dy, xLo, xHi, rOut2, rIn2, ux0, uy0, ux1, uy1);
     } else {
       const int32_t xIn = isqrt32(ci - 1) + 1;
       const int32_t l1 = (-xIn < xHi) ? -xIn : xHi;
       if (xLo <= l1) {
-        emitSpanClipped(tft, py, xLo, l1);
+        emitSectorSpan(tft, py, dy, xLo, l1, rOut2, rIn2, ux0, uy0, ux1, uy1);
       }
       const int32_t r0 = (xIn > xLo) ? xIn : xLo;
       if (r0 <= xHi) {
-        emitSpanClipped(tft, py, r0, xHi);
+        emitSectorSpan(tft, py, dy, r0, xHi, rOut2, rIn2, ux0, uy0, ux1, uy1);
       }
     }
   }
@@ -485,18 +538,25 @@ static void paintPhysColored(Tft &tft, const ArcSpec &s, const ArcMetrics &m,
 }
 
 static void paintPhysTrack(Tft &tft, const ArcSpec &s, const ArcMetrics &m,
-                           uint16_t p0, uint16_t p1) {
+                           uint16_t p0, uint16_t p1,
+                           uint16_t lit0, uint16_t lit1) {
   if (p1 <= p0) {
     return;
   }
   uint16_t w = p0;
   while (w < p1) {
     const uint8_t psec = (uint8_t)(w / m.secSteps);
-    uint16_t e = (uint16_t)((uint16_t)(psec + 1) * m.secSteps);
+    const uint16_t secStart = (uint16_t)((uint16_t)psec * m.secSteps);
+    const uint16_t secEnd = (uint16_t)(secStart + m.secSteps);
+    uint16_t e = secEnd;
     if (e > p1) {
       e = p1;
     }
-    paintWedgeRange(tft, s, m, w, e, COL_TRACK);
+    if (lit0 >= lit1 || lit1 <= secStart || lit0 >= secEnd) {
+      paintWedgeRange(tft, s, m, secStart, secEnd, COL_TRACK);
+    } else {
+      paintWedgeRange(tft, s, m, w, e, COL_TRACK);
+    }
     w = e;
   }
 }
@@ -655,8 +715,8 @@ uint16_t arcUpdateWedgesOf(Tft &tft, const ArcSpec &s, uint16_t fromW,
       paintPhysColored(tft, s, m, n0, o0);
       paintPhysColored(tft, s, m, o1, n1);
     } else {
-      paintPhysTrack(tft, s, m, o0, n0);
-      paintPhysTrack(tft, s, m, n1, o1);
+      paintPhysTrack(tft, s, m, o0, n0, n0, n1);
+      paintPhysTrack(tft, s, m, n1, o1, n0, n1);
     }
     tft.endWrite();
     return end;
@@ -693,6 +753,8 @@ uint16_t arcUpdateWedgesOf(Tft &tft, const ArcSpec &s, uint16_t fromW,
   const uint16_t room = (uint16_t)(fromW - toW);
   const uint16_t step = (room > maxWedges) ? maxWedges : room;
   const uint16_t end = (uint16_t)(fromW - step);
+  uint16_t lit0 = 0, lit1 = 0;
+  litSpan(s, end, m.totalW, lit0, lit1);
   uint16_t w = end;
   while (w < fromW) {
     const uint16_t phys =
@@ -707,7 +769,13 @@ uint16_t arcUpdateWedgesOf(Tft &tft, const ArcSpec &s, uint16_t fromW,
       }
       e++;
     }
-    paintFillRange(tft, s, m, w, e, COL_TRACK);
+    const uint16_t secStart = (uint16_t)((uint16_t)psec * m.secSteps);
+    const uint16_t secEnd = (uint16_t)(secStart + m.secSteps);
+    if (lit0 >= lit1 || lit1 <= secStart || lit0 >= secEnd) {
+      paintWedgeRange(tft, s, m, secStart, secEnd, COL_TRACK);
+    } else {
+      paintFillRange(tft, s, m, w, e, COL_TRACK);
+    }
     w = e;
   }
   tft.endWrite();

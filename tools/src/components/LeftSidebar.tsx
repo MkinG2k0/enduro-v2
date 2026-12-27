@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Cpu,
   Palette,
@@ -16,12 +16,19 @@ import {
   SunMedium,
   Bookmark,
   RotateCcw,
+  Wrench,
+  HardDrive,
+  Image as ImageIcon,
+  Timer,
+  Upload,
+  Download,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { ClusterConfig, SelectionId } from '@/lib/types'
+import { downloadTextFile, exportJsonConfig, parseJsonConfig } from '@/lib/exportCpp'
 import { cn } from '@/lib/utils'
 
 interface LeftSidebarProps {
@@ -36,6 +43,7 @@ interface LeftSidebarProps {
   onLoadProfile: (name: string) => void
   onSaveProfile: (name: string) => void
   onDeleteProfile: (name: string) => void
+  onImportProfileFile: (name: string, cfg: ClusterConfig) => void
 }
 
 const LAYER_META: {
@@ -47,6 +55,7 @@ const LAYER_META: {
   { id: 'speed', label: 'Скорость', visKey: 'showSpeed', icon: Hash },
   { id: 'rpm', label: 'Обороты (цифры)', visKey: 'showRpm', icon: Hash },
   { id: 'gear', label: 'Передача', visKey: 'showGear', icon: Activity },
+  { id: 'widget', label: 'Виджет (ч / Trip / ODO)', visKey: 'showWidget', icon: Timer },
   { id: 'hb', label: 'Дальний свет', visKey: 'showHb', icon: SunMedium },
   { id: 'spdArc', label: 'Дуга скорости', visKey: 'showSpdArc', icon: Gauge },
   { id: 'rpmArc', label: 'Дуга оборотов', visKey: 'showArc', icon: Gauge },
@@ -65,10 +74,12 @@ export function LeftSidebar({
   onLoadProfile,
   onSaveProfile,
   onDeleteProfile,
+  onImportProfileFile,
 }: LeftSidebarProps) {
   const [presetsOpen, setPresetsOpen] = useState(true)
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
+  const importFileRef = useRef<HTMLInputElement | null>(null)
 
   const handleSaveNew = () => {
     const trimmed = newName.trim()
@@ -78,13 +89,22 @@ export function LeftSidebar({
     setAdding(false)
   }
 
+  const handleImportJsonFile = async (file: File | undefined) => {
+    if (!file) return
+    const text = await file.text()
+    const parsed = parseJsonConfig(text)
+    if (!parsed) return
+    const baseName = file.name.replace(/\.json$/i, '') || 'Импорт'
+    onImportProfileFile(baseName, parsed)
+  }
+
   return (
     <aside className="studio-panel fixed left-3 top-3 bottom-3 w-[244px] z-20 rounded-2xl flex flex-col overflow-hidden max-lg:hidden">
       {/* Studio Brand Header */}
       <div className="px-3.5 pt-3.5 pb-2.5 flex items-center justify-between">
         <div>
           <div className="text-xs font-semibold text-white tracking-tight">Enduro Studio</div>
-          <div className="text-[10px] text-zinc-500 font-mono">GC9B72 · 360×360 · v18</div>
+          <div className="text-[10px] text-zinc-500 font-mono">GC9B72 · 360×360 · v19</div>
         </div>
         <div className="h-6 w-6 rounded-lg bg-blue-500/15 border border-blue-500/30 flex items-center justify-center">
           <Gauge className="h-3.5 w-3.5 text-blue-400" />
@@ -103,8 +123,26 @@ export function LeftSidebar({
             <NavRow
               active={selected === 'device'}
               icon={Cpu}
-              label="Устройство и датчики"
+              label="Устройство и подсветка"
               onClick={() => onSelect('device')}
+            />
+            <NavRow
+              active={selected === 'diag'}
+              icon={Wrench}
+              label="Диагностика и калибровка"
+              onClick={() => onSelect('diag')}
+            />
+            <NavRow
+              active={selected === 'blackbox'}
+              icon={HardDrive}
+              label="Чёрный ящик (логи)"
+              onClick={() => onSelect('blackbox')}
+            />
+            <NavRow
+              active={selected === 'logo'}
+              icon={ImageIcon}
+              label="Логотип запуска"
+              onClick={() => onSelect('logo')}
             />
             <NavRow
               active={selected === 'colors'}
@@ -133,16 +171,44 @@ export function LeftSidebar({
                 {presetsOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
                 Пресеты
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPresetsOpen(true)
-                  setAdding((v) => !v)
-                }}
-                className="flex items-center gap-0.5 text-[10px] font-medium text-blue-400 hover:text-blue-300 cursor-pointer"
-              >
-                <Plus className="h-3 w-3" /> Новый
-              </button>
+              <div className="flex items-center gap-1.5">
+                <input
+                  ref={importFileRef}
+                  type="file"
+                  accept=".json,application/json"
+                  className="hidden"
+                  onChange={(e) => {
+                    handleImportJsonFile(e.target.files?.[0])
+                    e.target.value = ''
+                  }}
+                />
+                <button
+                  type="button"
+                  title="Импорт пресета из .json файла"
+                  onClick={() => importFileRef.current?.click()}
+                  className="text-zinc-400 hover:text-white cursor-pointer"
+                >
+                  <Upload className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  title="Скачать текущий конфиг как .json"
+                  onClick={() => downloadTextFile(`enduro-${activeProfile ?? 'config'}.json`, exportJsonConfig(config))}
+                  className="text-zinc-400 hover:text-white cursor-pointer"
+                >
+                  <Download className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPresetsOpen(true)
+                    setAdding((v) => !v)
+                  }}
+                  className="flex items-center gap-0.5 text-[10px] font-medium text-blue-400 hover:text-blue-300 cursor-pointer"
+                >
+                  <Plus className="h-3 w-3" /> Новый
+                </button>
+              </div>
             </div>
 
             {adding && (
@@ -215,7 +281,7 @@ export function LeftSidebar({
 
       <Separator />
 
-      {/* LAYERS section pinned at bottom like the reference screenshot */}
+      {/* LAYERS section */}
       <div className="p-2.5 space-y-1.5 bg-[#111317]/80">
         <div className="flex items-center justify-between px-2">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
@@ -239,7 +305,7 @@ export function LeftSidebar({
               <div
                 key={layer.id}
                 className={cn(
-                  'group flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] transition-all border',
+                  'group flex items-center justify-between rounded-lg px-2 py-1 text-[11px] transition-all border',
                   isSel
                     ? 'bg-blue-500/15 border-blue-500/50 text-white shadow-[0_0_0_1px_rgba(59,130,246,0.18)]'
                     : 'border-transparent text-zinc-300 hover:bg-zinc-800/60 hover:text-white',

@@ -14,6 +14,11 @@ import {
   Circle,
   SunMedium,
   AlignCenterHorizontal,
+  Wrench,
+  HardDrive,
+  Image as ImageIcon,
+  Timer,
+  Download,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -30,12 +35,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { DiagPanel } from '@/components/DiagPanel'
+import { BlackboxPanel } from '@/components/BlackboxPanel'
+import { LogoUploaderPanel } from '@/components/LogoUploaderPanel'
 import {
+  BlackboxFile,
+  BlackboxInfo,
+  BlackboxRow,
+  BoardStats,
   ClusterConfig,
+  DiagTelemetry,
   FONT_OPTIONS,
   PALETTE_FIELDS,
   SelectionId,
   TIRE_PRESETS,
+  WIDGET_OPTIONS,
   formatHex565,
   hexToRgb565,
   rgb565ToHex,
@@ -49,26 +63,50 @@ interface RightInspectorProps {
   onChange: (patch: Partial<ClusterConfig>, commit?: boolean) => void
   onSelect: (id: SelectionId) => void
   connected: boolean
+  diffCount: number
   serStatus: string
   serBad: boolean
   serLog: string
   livePush: boolean
   onLivePushChange: (v: boolean) => void
   onSendRaw: (cmd: string) => void
+  onPullBoard: () => void
   onSaveBoard: () => void
   onResetBoard: () => void
   onClearLog: () => void
+  diag: DiagTelemetry | null
+  stats: BoardStats
+  bbInfo: BlackboxInfo | null
+  bbFiles: BlackboxFile[]
+  bbSelectedFile: string | null
+  bbRows: BlackboxRow[]
+  bbLoading: boolean
+  onBbRefresh: () => void
+  onBbToggleRec: () => void
+  onBbLoadFile: (name: string) => void
+  onBbClearAll: () => void
+  onUploadLogo: (
+    w: number,
+    h: number,
+    color565: number,
+    bytes: Uint8Array,
+    onProgress: (pct: number) => void,
+  ) => Promise<void>
 }
 
 const META: Record<SelectionId, { title: string; subtitle: string; icon: typeof Gauge }> = {
   speed: { title: 'Скорость', subtitle: 'Элемент экрана · Цифры', icon: Hash },
   rpm: { title: 'Обороты (цифры)', subtitle: 'Элемент экрана · Цифры', icon: Hash },
   gear: { title: 'Передача', subtitle: 'Элемент экрана · Индикатор', icon: Activity },
+  widget: { title: 'Виджет телеметрии', subtitle: 'Моточасы · Trip · ODO · ТО', icon: Timer },
   hb: { title: 'Дальний свет', subtitle: 'Элемент экрана · Дуга', icon: SunMedium },
   rpmArc: { title: 'Дуга оборотов', subtitle: 'Элемент экрана · Шкала', icon: Gauge },
   spdArc: { title: 'Дуга скорости', subtitle: 'Элемент экрана · Шкала', icon: Gauge },
   outerRing: { title: 'Внешнее кольцо', subtitle: 'Элемент экрана · Рамка', icon: Circle },
-  device: { title: 'Устройство и датчики', subtitle: 'Оборудование · RP2040', icon: Cpu },
+  device: { title: 'Устройство и подсветка', subtitle: 'RP2040 Dual-Core · PWM', icon: Cpu },
+  diag: { title: 'Диагностика и калибровка', subtitle: 'Живые пины GP0–GP11', icon: Wrench },
+  blackbox: { title: 'Чёрный ящик', subtitle: '16 MB Flash · LittleFS логи', icon: HardDrive },
+  logo: { title: 'Логотип запуска', subtitle: 'Boot Splash · /logo.bin', icon: ImageIcon },
   colors: { title: 'Цвета и тема', subtitle: 'Палитра · RGB565', icon: Palette },
   console: { title: 'Консоль Serial', subtitle: 'Web Serial · 115200', icon: Terminal },
 }
@@ -78,15 +116,29 @@ export function RightInspector({
   selected,
   onChange,
   connected,
+  diffCount,
   serStatus,
   serBad,
   serLog,
   livePush,
   onLivePushChange,
   onSendRaw,
+  onPullBoard,
   onSaveBoard,
   onResetBoard,
   onClearLog,
+  diag,
+  stats,
+  bbInfo,
+  bbFiles,
+  bbSelectedFile,
+  bbRows,
+  bbLoading,
+  onBbRefresh,
+  onBbToggleRec,
+  onBbLoadFile,
+  onBbClearAll,
+  onUploadLogo,
 }: RightInspectorProps) {
   const [rawCmd, setRawCmd] = useState('')
   const meta = META[selected]
@@ -100,8 +152,8 @@ export function RightInspector({
   }
 
   return (
-    <aside className="studio-panel fixed right-3 top-3 bottom-3 w-[312px] z-20 rounded-2xl flex flex-col overflow-hidden max-md:hidden">
-      {/* Header matching reference screenshot */}
+    <aside className="studio-panel fixed right-3 top-3 bottom-3 w-[320px] z-20 rounded-2xl flex flex-col overflow-hidden max-md:hidden">
+      {/* Header */}
       <div className="px-3.5 pt-3.5 pb-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="h-8 w-8 rounded-lg bg-zinc-800/90 border border-[var(--border)] flex items-center justify-center shrink-0">
@@ -112,7 +164,11 @@ export function RightInspector({
             <div className="text-[10px] text-zinc-500 truncate">{meta.subtitle}</div>
           </div>
         </div>
-        {connected && <Badge variant="success">USB</Badge>}
+        {connected && (
+          <Badge variant={diffCount > 0 ? 'default' : 'success'}>
+            {diffCount > 0 ? `Δ ${diffCount}` : 'USB'}
+          </Badge>
+        )}
       </div>
 
       <Separator />
@@ -131,7 +187,7 @@ export function RightInspector({
                 y={config.spdY}
                 onChangeX={(v) => onChange({ spdX: v })}
                 onChangeY={(v) => onChange({ spdY: v })}
-                onCenter={() => onChange({ spdX: 180, spdY: 180 })}
+                onCenter={() => onChange({ spdX: 180, spdY: 176 })}
               />
               <Separator />
               <SectionTitle>Типографика</SectionTitle>
@@ -145,11 +201,7 @@ export function RightInspector({
                 unit="×"
                 onChange={(v) => onChange({ szSpeed: v })}
               />
-              <ColorRow
-                label="Цвет текста"
-                value={config.colText}
-                onChange={(v) => onChange({ colText: v })}
-              />
+              <ColorRow label="Цвет текста" value={config.colText} onChange={(v) => onChange({ colText: v })} />
             </>
           )}
 
@@ -179,11 +231,7 @@ export function RightInspector({
                 unit="×"
                 onChange={(v) => onChange({ szRpm: v })}
               />
-              <ColorRow
-                label="Вторичный цвет"
-                value={config.colDim}
-                onChange={(v) => onChange({ colDim: v })}
-              />
+              <ColorRow label="Вторичный цвет" value={config.colDim} onChange={(v) => onChange({ colDim: v })} />
             </>
           )}
 
@@ -199,7 +247,7 @@ export function RightInspector({
                 y={config.gearY}
                 onChangeX={(v) => onChange({ gearX: v })}
                 onChangeY={(v) => onChange({ gearY: v })}
-                onCenter={() => onChange({ gearX: 180, gearY: 260 })}
+                onCenter={() => onChange({ gearX: 180, gearY: 248 })}
               />
               <Separator />
               <SectionTitle>Типографика</SectionTitle>
@@ -216,6 +264,64 @@ export function RightInspector({
               <ColorRow label="Передачи 1–6" value={config.colOk} onChange={(v) => onChange({ colOk: v })} />
               <ColorRow label="Нейтраль (N)" value={config.colAccent} onChange={(v) => onChange({ colAccent: v })} />
               <ColorRow label="Ошибка (-)" value={config.colErr} onChange={(v) => onChange({ colErr: v })} />
+            </>
+          )}
+
+          {selected === 'widget' && (
+            <>
+              <SwitchRow
+                label="Показывать виджет на главном экране"
+                checked={config.showWidget}
+                onChange={(v) => onChange({ showWidget: v })}
+              />
+              <div className="space-y-1">
+                <Label>Активный показатель (переключается кнопкой GP11)</Label>
+                <Select
+                  value={String(config.widgetMode)}
+                  onValueChange={(v) => onChange({ widgetMode: Number(v) })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {WIDGET_OPTIONS.map((w) => (
+                      <SelectItem key={w.id} value={String(w.id)}>
+                        {w.label} ({w.sample})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <PositionSection
+                x={config.widgetX}
+                y={config.widgetY}
+                onChangeX={(v) => onChange({ widgetX: v })}
+                onChangeY={(v) => onChange({ widgetY: v })}
+                onCenter={() => onChange({ widgetX: 180, widgetY: 312 })}
+              />
+              <SliderRow
+                label="Размер виджета"
+                value={config.szWidget}
+                min={0.25}
+                max={2.5}
+                step={0.05}
+                unit="×"
+                onChange={(v) => onChange({ szWidget: v })}
+              />
+              <Separator />
+              <SectionTitle>Сервисные напоминания</SectionTitle>
+              <SliderRow
+                label="Интервал ТО (моточасы)"
+                value={config.serviceIntHr}
+                min={1}
+                max={100}
+                step={1}
+                unit="ч"
+                onChange={(v) => onChange({ serviceIntHr: Math.round(v) })}
+              />
+              <p className="text-[11px] text-zinc-500">
+                По истечении интервала на экране и заставке появится иконка гаечного ключа.
+              </p>
             </>
           )}
 
@@ -313,6 +419,38 @@ export function RightInspector({
 
           {selected === 'device' && (
             <>
+              <SectionTitle>Подсветка PWM (GP18) · День / Ночь</SectionTitle>
+              <SliderRow
+                label="Яркость днём"
+                value={config.brightDay}
+                min={10}
+                max={100}
+                step={5}
+                unit="%"
+                onChange={(v) => onChange({ brightDay: Math.round(v) })}
+              />
+              <SliderRow
+                label="Яркость ночью"
+                value={config.brightNight}
+                min={5}
+                max={100}
+                step={5}
+                unit="%"
+                onChange={(v) => onChange({ brightNight: Math.round(v) })}
+              />
+              <SwitchRow
+                label="Ночной режим (или удержание B1)"
+                checked={config.nightMode}
+                onChange={(v) => onChange({ nightMode: v })}
+              />
+              <SwitchRow
+                label="Авто-ночь при дальнем свете (HB)"
+                checked={config.nightAutoHb}
+                onChange={(v) => onChange({ nightAutoHb: v })}
+              />
+
+              <Separator />
+
               <SectionTitle>Поворот экрана (GC9B72)</SectionTitle>
               <div className="grid grid-cols-4 gap-1.5">
                 {([0, 1, 2, 3] as const).map((rot) => (
@@ -332,9 +470,6 @@ export function RightInspector({
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-zinc-500 leading-relaxed">
-                Соответствует <code>tft.setRotation(0..3)</code> на плате. Шлейф отмечен выступом на рамке.
-              </p>
 
               <Separator />
 
@@ -404,13 +539,11 @@ export function RightInspector({
                 step={0.25}
                 onChange={(v) => onChange({ rpmPpr: v })}
               />
-              <p className="text-[11px] text-zinc-500">
-                1-цил. 4T с искрой на каждый оборот = <code>1.0</code>, без холостой искры = <code>0.5</code>.
-              </p>
 
               <Separator />
 
               <SectionTitle>Заставка при запуске</SectionTitle>
+              <SwitchRow label="Показывать логотип" checked={config.bootLogo} onChange={(v) => onChange({ bootLogo: v })} />
               <SwitchRow label="Анимация шкалы" checked={config.bootAnim} onChange={(v) => onChange({ bootAnim: v })} />
               <SwitchRow label="Показывать версию" checked={config.bootShowVer} onChange={(v) => onChange({ bootShowVer: v })} />
               <SliderRow label="Размер текста" value={config.szBoot} min={0.25} max={4.0} step={0.05} unit="×" onChange={(v) => onChange({ szBoot: v })} />
@@ -419,20 +552,61 @@ export function RightInspector({
 
               <Separator />
 
-              <SectionTitle>Плата (Web Serial)</SectionTitle>
+              <SectionTitle>Плата (Web Serial · двусторонний)</SectionTitle>
               <div className={cn('text-[11px] rounded-md border px-2.5 py-1.5', serBad ? 'border-red-500/40 bg-red-500/10 text-red-300' : 'border-[var(--border)] bg-zinc-900/60 text-zinc-300')}>
                 {serStatus}
               </div>
               <SwitchRow label="Живая отправка изменений" checked={livePush} onChange={onLivePushChange} />
-              <div className="grid grid-cols-2 gap-1.5">
-                <Button size="sm" disabled={!connected} onClick={onSaveBoard}>
-                  <Save className="h-3.5 w-3.5" /> В EEPROM
+              <div className="grid grid-cols-3 gap-1.5">
+                <Button size="xs" variant="secondary" disabled={!connected} onClick={onPullBoard}>
+                  <Download className="h-3 w-3" /> Считать
                 </Button>
-                <Button size="sm" variant="destructive" disabled={!connected} onClick={onResetBoard}>
-                  <RotateCcw className="h-3.5 w-3.5" /> Сброс платы
+                <Button size="xs" disabled={!connected} onClick={onSaveBoard}>
+                  <Save className="h-3 w-3" /> EEPROM
+                </Button>
+                <Button size="xs" variant="destructive" disabled={!connected} onClick={onResetBoard}>
+                  <RotateCcw className="h-3 w-3" /> Сброс
                 </Button>
               </div>
             </>
+          )}
+
+          {selected === 'diag' && (
+            <DiagPanel
+              config={config}
+              connected={connected}
+              diag={diag}
+              stats={stats}
+              onChangeConfig={(p) => onChange(p)}
+              onSendRaw={onSendRaw}
+            />
+          )}
+
+          {selected === 'blackbox' && (
+            <BlackboxPanel
+              config={config}
+              connected={connected}
+              info={bbInfo}
+              files={bbFiles}
+              selectedFile={bbSelectedFile}
+              rows={bbRows}
+              loading={bbLoading}
+              onChangeConfig={(p) => onChange(p)}
+              onRefresh={onBbRefresh}
+              onToggleRec={onBbToggleRec}
+              onLoadFile={onBbLoadFile}
+              onClearAll={onBbClearAll}
+            />
+          )}
+
+          {selected === 'logo' && (
+            <LogoUploaderPanel
+              config={config}
+              connected={connected}
+              onChangeConfig={(p) => onChange(p)}
+              onUploadLogo={onUploadLogo}
+              onSendRaw={onSendRaw}
+            />
           )}
 
           {selected === 'colors' && (
@@ -461,7 +635,7 @@ export function RightInspector({
                 </Button>
               </div>
               <div className="flex flex-wrap gap-1">
-                {['PING', 'VER', 'ST', 'AUTO', 'DEMO 1', 'DEMO 0', 'LIVE 1', 'UI SAVE'].map((c) => (
+                {['PING', 'VER', 'ST', 'UI DUMP', 'STATS', 'DIAG', 'LOG STATUS', 'LOGO INFO', 'AUTO', 'UI SAVE'].map((c) => (
                   <Button key={c} size="xs" variant="secondary" disabled={!connected} onClick={() => onSendRaw(c)}>
                     {c}
                   </Button>
@@ -475,7 +649,7 @@ export function RightInspector({
                   value={rawCmd}
                   onChange={(e) => setRawCmd(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSendRaw()}
-                  placeholder="Команда (напр. ST)..."
+                  placeholder="Команда (напр. STATS)..."
                   disabled={!connected}
                   className="font-mono"
                 />
@@ -526,9 +700,7 @@ function PositionSection({
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div className="relative">
-          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-zinc-500">
-            X
-          </span>
+          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-zinc-500">X</span>
           <Input
             type="number"
             min={0}
@@ -539,9 +711,7 @@ function PositionSection({
           />
         </div>
         <div className="relative">
-          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-zinc-500">
-            Y
-          </span>
+          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-zinc-500">Y</span>
           <Input
             type="number"
             min={0}
@@ -624,7 +794,7 @@ function SwitchRow({
 function FontSelect({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
     <div className="space-y-1">
-      <Label>Шрифт (общий на плате)</Label>
+      <Label>Шрифт (0–7 растр · 8–11 сглаж.)</Label>
       <Select value={String(value)} onValueChange={(v) => onChange(Number(v))}>
         <SelectTrigger>
           <SelectValue />

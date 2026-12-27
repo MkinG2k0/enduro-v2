@@ -1,12 +1,15 @@
 /**
  * Runtime font face from g_ui.fontId (LovyanGFX).
- * Several faces linked — RP2040 16MB has room.
+ * 0..7: Classic bitmap & GFXFF fonts.
+ * 8..11: Smooth anti-aliased fonts (Orbitron & DejaVu).
  */
 #pragma once
 
 #include "lgfx_enduro.h"
 #include "ui_colors.h"
 #include "ui_config.h"
+
+inline bool uiFontIsSmooth(uint8_t fontId) { return fontId >= 8; }
 
 inline const lgfx::IFont *uiFontFace(void) {
   switch (g_ui.fontId) {
@@ -24,9 +27,16 @@ inline const lgfx::IFont *uiFontFace(void) {
     return &fonts::FreeSans18pt7b;
   case 7:
     return &fonts::FreeSansBold18pt7b;
+  case 8:
+    return &fonts::Orbitron_Light_24;
+  case 9:
+    return &fonts::Orbitron_Light_32;
+  case 10:
+    return &fonts::DejaVu24;
+  case 11:
+    return &fonts::DejaVu40;
   case 4:
   default:
-    /* Thin sans — default */
     return &fonts::FreeSans12pt7b;
   }
 }

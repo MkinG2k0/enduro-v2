@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildSetLine,
+  buildUiLines,
+  parseDiagLine,
+  parseLogDumpRow,
+  parseLogStatusLine,
+  parseStatsLine,
+  parseUiDumpLines,
+} from './serial'
+import { DEFAULTS, DEFAULT_STATS, diffConfigKeys } from './types'
+import { exportCppDefaults, exportJsonConfig, parseJsonConfig } from './exportCpp'
+import { formatWidgetPreview } from './renderCluster'
+
+describe('Enduro v19 Serial Protocol & Sync', () => {
+  it('keeps every buildUiLines command strictly under firmware kLineMax (160 chars)', () => {
+    const lines = buildUiLines(DEFAULTS)
+    expect(lines.length).toBeGreaterThan(15)
+    for (const line of lines) {
+      expect(line.length).toBeLessThan(150)
+      expect(line.startsWith('UI ')).toBe(true)
+    }
+  })
+
+  it('roundtrips all v19 config fields through UI DUMP parser', () => {
+    const custom = {
+      ...DEFAULTS,
+      rpmMax: 14000,
+      fontId: 9,
+      brightDay: 85,
+      brightNight: 25,
+      nightMode: true,
+      nightAutoHb: true,
+      showWidget: true,
+      widgetMode: 6,
+      widgetX: 175,
+      widgetY: 305,
+      szWidget: 0.9,
+      serviceIntHr: 20,
+      bootLogo: false,
+      logAuto: false,
+      logHz: 5,
+      colAccent: 0x07e0,
+    }
+    const simulatedDump = buildUiLines(custom).map((l) => l.replace(/^UI /, 'UIK '))
+    const parsed = parseUiDumpLines(simulatedDump)
+    expect(diffConfigKeys(custom, parsed)).toEqual([])
+  })
+
+  it('detects exact diff count between local and board config', () => {
+    const edited = { ...DEFAULTS, brightDay: 70, nightMode: true, widgetMode: 3 }
+    const diff = diffConfigKeys(edited, DEFAULTS)
+    expect(diff.sort()).toEqual(['brightDay', 'nightMode', 'widgetMode'])
+  })
+
+  it('builds SET preview command cleanly', () => {
+    expect(buildSetLine({ prevRpm: 7200, prevSpd: 84, prevGear: 3, prevHb: true })).toBe(
+      'SET S=84 R=7200 G=3 HB=1',
+    )
+  })
+
+  it('parses DIAG live telemetry line', () => {
+    const d = parseDiagLine(
+      'DIAG rpm=3450 rpmHz=57.50 rpmP=1234 spd=48 spdHz=6.12 spdP=89 gMask=4 gear=2 hb=1 btn=3 bike=1 usb=1 scr=2 rec=1 bl=35',
+    )
+    expect(d).not.toBeNull()
+    expect(d?.rpm).toBe(3450)
+    expect(d?.rpmHz).toBeCloseTo(57.5, 2)
+    expect(d?.gMask).toBe(4)
+    expect(d?.hb).toBe(true)
+    expect(d?.btn).toBe(3)
+    expect(d?.rec).toBe(true)
+    expect(d?.bl).toBe(35)
+  })
+
+  it('parses STATS line accurately', () => {
+    const s = parseStatsLine(
+      'STATS engSec=54000 svcInt=15 svcLast=36000 svcRemSec=36000 odoM=1234500 tripAM=42100 tripBM=88000 rideSec=1800 maxSpd=115 maxRpm=9400 avgSpd=42',
+    )
+    expect(s).not.toBeNull()
+    expect(s?.engSec).toBe(54000)
+    expect(s?.odoM).toBe(1234500)
+    expect(s?.maxSpd).toBe(115)
+  })
+
+  it('parses Blackbox status and CSV dump rows', () => {
+    const st = parseLogStatusLine('LOG rec=1 file=r0004.bb recs=240 files=4 usedKB=120 freeKB=7800')
+    expect(st).toEqual({
+      rec: true,
+      file: 'r0004.bb',
+      recs: 240,
+      files: 4,
+      usedKB: 120,
+      freeKB: 7800,
+    })
+
+    expect(parseLogDumpRow('LOGD ms,rpm,spd,gear,hb,tripM,engSec')).toBeNull()
+    const row = parseLogDumpRow('LOGD 1500,6200,54.5,3,1,420,54001')
+    expect(row).toEqual({
+      ms: 1500,
+      rpm: 6200,
+      spd: 54.5,
+      gear: 3,
+      hb: 1,
+      tripM: 420,
+      engSec: 54001,
+    })
+  })
+
+  it('exports valid C++ v19 defaults and parses JSON roundtrip', () => {
+    const cpp = exportCppDefaults(DEFAULTS)
+    expect(cpp).toContain('kUiDefaults')
+    expect(cpp).toContain('brightDay')
+    expect(cpp).toContain('logHz')
+
+    const json = exportJsonConfig({ ...DEFAULTS, serviceIntHr: 25 })
+    const back = parseJsonConfig(json)
+    expect(back?.serviceIntHr).toBe(25)
+  })
+
+  it('formats all 7 widget modes cleanly', () => {
+    for (let m = 0; m < 7; m++) {
+      const out = formatWidgetPreview(m, DEFAULT_STATS, DEFAULTS)
+      expect(out.text.length).toBeGreaterThan(2)
+      expect(out.color.startsWith('#')).toBe(true)
+    }
+  })
+})

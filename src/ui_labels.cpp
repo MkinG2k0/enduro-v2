@@ -1,27 +1,37 @@
 #include "ui_labels.h"
 
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
 
 #include "ui_arc.h"
 #include "ui_colors.h"
 #include "ui_font.h"
+#include "ui_icons.h"
 
 static TextSlot g_spdSlot = {};
 static TextSlot g_rpmSlot = {};
 static TextSlot g_gearSlot = {};
+static TextSlot g_widSlot = {};
+static char g_lastWidText[24] = {0};
+static uint16_t g_lastWidCol = 0;
 
-/* 1-bit palette off-screen buffers — ~16× smaller than 16-bit RGB565 and
- * single SPI blit instead of clearRect + Free-font drawString on the panel. */
+static bool g_lastSvcIcon = false;
+static bool g_lastRecIcon = false;
+static bool g_lastNightIcon = false;
+
 struct LabelSpr {
   LGFX_Sprite spr;
   uint16_t w;
   uint16_t h;
+  uint8_t depth;
   bool ready;
 };
 
 static LabelSpr g_spdSpr = {};
 static LabelSpr g_rpmSpr = {};
 static LabelSpr g_gearSpr = {};
+static LabelSpr g_widSpr = {};
 
 static void releaseLabelSpr(LabelSpr &ls) {
   if (ls.ready) {
@@ -29,6 +39,7 @@ static void releaseLabelSpr(LabelSpr &ls) {
     ls.ready = false;
     ls.w = 0;
     ls.h = 0;
+    ls.depth = 0;
   }
 }
 
@@ -92,12 +103,10 @@ static void paintCentered(Tft &tft, TextSlot &slot, const char *text,
   uint16_t h = 0;
 
   if (g_ui.fontId == 0) {
-    /* GLCD opaque cells — trim only width leftovers (9↔10). */
     uiDrawTextCentered(tft, text, anchorX, anchorY, size, color, vCenter, &x,
                        &y, &w, &h);
     trimSides(tft, slot, x, y, w, h);
   } else {
-    /* Measure → clear only overhang → opaque redraw (no full-slot flash). */
     tft.setFont(uiFontFace());
     const float s = (size < 0.25f) ? 0.25f : size;
     tft.setTextSize(s);
@@ -118,12 +127,16 @@ static void paintCentered(Tft &tft, TextSlot &slot, const char *text,
   slot.valid = (w > 0 && h > 0);
 }
 
-static bool ensureLabelSpr(Tft &tft, LabelSpr &ls, const char *sampleMax,
-                           const char *sampleAlt, float size) {
-  if (ls.ready) {
+static bool ensureLabelSpr(Tft &tft, LabelSpr &ls, const lgfx::IFont *font,
+                           const char *sampleMax, const char *sampleAlt,
+                           float size, bool smooth) {
+  const uint8_t wantDepth = smooth ? 16 : 1;
+  if (ls.ready && ls.depth == wantDepth) {
     return true;
   }
-  tft.setFont(uiFontFace());
+  releaseLabelSpr(ls);
+
+  tft.setFont(font);
   const float s = (size < 0.25f) ? 0.25f : size;
   tft.setTextSize(s);
   uint16_t maxW = (uint16_t)tft.textWidth(sampleMax);
@@ -133,16 +146,28 @@ static bool ensureLabelSpr(Tft &tft, LabelSpr &ls, const char *sampleMax,
       maxW = altW;
     }
   }
-  const uint16_t maxH = (uint16_t)tft.fontHeight();
-  if (maxW == 0 || maxH == 0) {
+  maxW = (uint16_t)(maxW + 6);
+  uint16_t maxH = (uint16_t)(tft.fontHeight() + 4);
+  if (maxW == 0 || maxH == 0 || maxW > UI_SIZE || maxH > UI_SIZE) {
     return false;
   }
   tft.waitDMA();
-  ls.spr.setColorDepth(1);
+  ls.spr.setColorDepth(wantDepth);
   if (!ls.spr.createSprite(maxW, maxH)) {
-    return false;
+    /* Fallback to 1-bit if 16-bit allocation fails for huge scaled text */
+    if (wantDepth == 16) {
+      ls.spr.setColorDepth(1);
+      if (!ls.spr.createSprite(maxW, maxH)) {
+        return false;
+      }
+      ls.depth = 1;
+    } else {
+      return false;
+    }
+  } else {
+    ls.depth = wantDepth;
   }
-  ls.spr.setFont(uiFontFace());
+  ls.spr.setFont(font);
   ls.spr.setTextSize(s);
   ls.w = maxW;
   ls.h = maxH;
@@ -150,29 +175,35 @@ static bool ensureLabelSpr(Tft &tft, LabelSpr &ls, const char *sampleMax,
   return true;
 }
 
-static void paintSpriteLabel(Tft &tft, LabelSpr &ls, TextSlot &slot,
-                             const char *text, const char *sampleMax,
-                             const char *sampleAlt, int anchorX, int anchorY,
-                             float size, uint16_t color, bool vCenter) {
-  /* Fast path: Font0 stays on-panel (cheap opaque cells). */
-  if (g_ui.fontId == 0) {
+static void paintSpriteLabelWithFont(Tft &tft, LabelSpr &ls, TextSlot &slot,
+                                     const lgfx::IFont *font, bool smooth,
+                                     const char *text, const char *sampleMax,
+                                     const char *sampleAlt, int anchorX,
+                                     int anchorY, float size, uint16_t color,
+                                     bool vCenter) {
+  if (g_ui.fontId == 0 && !smooth) {
     paintCentered(tft, slot, text, anchorX, anchorY, size, color, vCenter);
     return;
   }
 
-  if (!ensureLabelSpr(tft, ls, sampleMax, sampleAlt, size)) {
+  if (!ensureLabelSpr(tft, ls, font, sampleMax, sampleAlt, size, smooth)) {
     paintCentered(tft, slot, text, anchorX, anchorY, size, color, vCenter);
     return;
   }
 
   tft.waitDMA();
-  ls.spr.setPaletteColor(0, (uint16_t)COL_BG);
-  ls.spr.setPaletteColor(1, (uint16_t)color);
-  ls.spr.fillSprite(0);
-  ls.spr.setTextColor(1, 0);
+  if (ls.depth == 1) {
+    ls.spr.setPaletteColor(0, (uint16_t)COL_BG);
+    ls.spr.setPaletteColor(1, (uint16_t)color);
+    ls.spr.fillSprite(0);
+    ls.spr.setTextColor(1, 0);
+  } else {
+    ls.spr.fillSprite((uint16_t)COL_BG);
+    ls.spr.setTextColor((uint16_t)color, (uint16_t)COL_BG);
+  }
   ls.spr.setTextDatum(vCenter ? middle_center : top_center);
   ls.spr.drawString(text, (int32_t)(ls.w / 2),
-                    vCenter ? (int32_t)(ls.h / 2) : 0);
+                    vCenter ? (int32_t)(ls.h / 2) : 2);
 
   const int16_t x = (int16_t)(anchorX - (int16_t)ls.w / 2);
   const int16_t y =
@@ -187,6 +218,15 @@ static void paintSpriteLabel(Tft &tft, LabelSpr &ls, TextSlot &slot,
   slot.valid = true;
 }
 
+static void paintSpriteLabel(Tft &tft, LabelSpr &ls, TextSlot &slot,
+                             const char *text, const char *sampleMax,
+                             const char *sampleAlt, int anchorX, int anchorY,
+                             float size, uint16_t color, bool vCenter) {
+  paintSpriteLabelWithFont(tft, ls, slot, uiFontFace(),
+                           uiFontIsSmooth(g_ui.fontId), text, sampleMax,
+                           sampleAlt, anchorX, anchorY, size, color, vCenter);
+}
+
 static bool hbContainsDeg(float degStart, float degEnd, float target) {
   float d = fmodf(target - degEnd, 360.0f);
   if (d < 0.0f) {
@@ -199,9 +239,16 @@ void uiLabelsReset() {
   g_spdSlot.valid = false;
   g_rpmSlot.valid = false;
   g_gearSlot.valid = false;
+  g_widSlot.valid = false;
+  g_lastWidText[0] = 0;
+  g_lastWidCol = 0;
+  g_lastSvcIcon = false;
+  g_lastRecIcon = false;
+  g_lastNightIcon = false;
   releaseLabelSpr(g_spdSpr);
   releaseLabelSpr(g_rpmSpr);
   releaseLabelSpr(g_gearSpr);
+  releaseLabelSpr(g_widSpr);
 }
 
 void uiPaintSpeed(Tft &tft, int speedKmh) {
@@ -253,6 +300,107 @@ void uiPaintGear(Tft &tft, int gear) {
                    UI_GEAR_Y, UI_FONT_SIZE_GEAR, gcol, false);
 }
 
+static void formatWidgetText(uint8_t mode, const StatsView &st, char *out,
+                             size_t cap, uint16_t &col) {
+  col = COL_DIM;
+  switch (mode) {
+  case WIDGET_HOURS: {
+    const uint32_t tenths = st.engineSec / 360u;
+    snprintf(out, cap, "%lu.%lu H", (unsigned long)(tenths / 10u),
+             (unsigned long)(tenths % 10u));
+    col = st.svcDue ? COL_WARN : COL_DIM;
+    break;
+  }
+  case WIDGET_TRIP_A: {
+    const uint32_t hm = st.tripAMeters / 100u;
+    snprintf(out, cap, "A %lu.%lu", (unsigned long)(hm / 10u),
+             (unsigned long)(hm % 10u));
+    col = COL_ACCENT;
+    break;
+  }
+  case WIDGET_TRIP_B: {
+    const uint32_t hm = st.tripBMeters / 100u;
+    snprintf(out, cap, "B %lu.%lu", (unsigned long)(hm / 10u),
+             (unsigned long)(hm % 10u));
+    col = COL_ACCENT;
+    break;
+  }
+  case WIDGET_ODO: {
+    const uint32_t km = st.odoMeters / 1000u;
+    snprintf(out, cap, "ODO %lu", (unsigned long)km);
+    col = COL_DIM;
+    break;
+  }
+  case WIDGET_MAX_SPD: {
+    snprintf(out, cap, "MAX %u", (unsigned)st.maxSpeedKmh);
+    col = COL_WARN;
+    break;
+  }
+  case WIDGET_RIDE_TIME: {
+    const uint32_t mins = st.rideSec / 60u;
+    const uint32_t hrs = mins / 60u;
+    const uint32_t remMin = mins % 60u;
+    snprintf(out, cap, "%02lu:%02lu", (unsigned long)hrs,
+             (unsigned long)remMin);
+    col = COL_DIM;
+    break;
+  }
+  case WIDGET_SERVICE:
+  default: {
+    if (st.svcDue) {
+      snprintf(out, cap, "SVC DUE!");
+      col = COL_ERR;
+    } else {
+      const uint32_t remTenths = (uint32_t)st.svcRemSec / 360u;
+      snprintf(out, cap, "SVC %lu.%lh", (unsigned long)(remTenths / 10u),
+               (unsigned long)(remTenths % 10u));
+      col = (remTenths <= 20u) ? COL_WARN : COL_OK;
+    }
+    break;
+  }
+  }
+}
+
+void uiPaintWidget(Tft &tft, uint8_t widgetMode, const StatsView &st) {
+  if (!UI_SHOW_WIDGET) {
+    return;
+  }
+  char buf[24];
+  uint16_t col = COL_DIM;
+  formatWidgetText(widgetMode, st, buf, sizeof(buf), col);
+  if (g_widSlot.valid && col == g_lastWidCol &&
+      strcmp(buf, g_lastWidText) == 0) {
+    return;
+  }
+  strncpy(g_lastWidText, buf, sizeof(g_lastWidText) - 1);
+  g_lastWidText[sizeof(g_lastWidText) - 1] = 0;
+  g_lastWidCol = col;
+
+  /* Smooth DejaVu24 looks super crisp for compact telemetry badges */
+  const lgfx::IFont *wFont =
+      uiFontIsSmooth(g_ui.fontId) ? &fonts::DejaVu24 : &fonts::FreeSansBold12pt7b;
+  paintSpriteLabelWithFont(tft, g_widSpr, g_widSlot, wFont,
+                           uiFontIsSmooth(g_ui.fontId), buf, "ODO 99999",
+                           "SVC DUE!", UI_WIDGET_X, UI_WIDGET_Y,
+                           UI_FONT_SIZE_WIDGET, col, true);
+}
+
+void uiPaintStatusIcons(Tft &tft, bool svcDue, bool recActive, bool nightActive,
+                        bool force) {
+  if (force || svcDue != g_lastSvcIcon) {
+    g_lastSvcIcon = svcDue;
+    uiDrawIconWrench(tft, 118, 294, svcDue ? COL_WARN : COL_BG, COL_BG);
+  }
+  if (force || recActive != g_lastRecIcon) {
+    g_lastRecIcon = recActive;
+    uiDrawIconRec(tft, 242, 294, recActive, COL_ERR, COL_BG);
+  }
+  if (force || nightActive != g_lastNightIcon) {
+    g_lastNightIcon = nightActive;
+    uiDrawIconMoon(tft, 180, 48, nightActive, COL_ACCENT, COL_BG);
+  }
+}
+
 bool uiGearOverlapsHb() {
   if (!UI_SHOW_HB || !g_gearSlot.valid) {
     return false;
@@ -261,7 +409,8 @@ bool uiGearOverlapsHb() {
   const float deg0 = UI_HB_CENTER_DEG + half;
   const float deg1 = UI_HB_CENTER_DEG - half;
   const int rOut = UI_HB_R_OUT;
-  const int rIn = (UI_HB_R_OUT > UI_HB_THICKNESS) ? (UI_HB_R_OUT - UI_HB_THICKNESS) : 0;
+  const int rIn =
+      (UI_HB_R_OUT > UI_HB_THICKNESS) ? (UI_HB_R_OUT - UI_HB_THICKNESS) : 0;
 
   int16_t xs[8];
   int16_t ys[8];

@@ -2,12 +2,12 @@
 
 #include <EEPROM.h>
 
-/* GC9B72 360×360 — preset from constructor */
+/* GC9B72 360×360 — preset from Enduro Studio (v19) */
 static const UiCfg kUiDefaults = {
     12000, 5000, 8000, 1000, 165, 15, 220.0f, 260.0f, 3.5f, 2.0f,
     false /* rev */, false /* sym */, false, true /* ticks */, true, true, true,
     true, true, 7 /* FreeSansBold18 */,
-    3.05f, 0.8f, 1.8f, 1.0f, 72, 260, -90.0f, 40.0f, 165, 10,
+    3.05f, 0.8f, 1.8f, 1.0f, 72, 248, -90.0f, 40.0f, 165, 10,
     false, true, 400, 12,
     false, 8000, 120,
     /* speed arc — solid, mono white by default */
@@ -16,18 +16,24 @@ static const UiCfg kUiDefaults = {
     true /* spdMono */, 0xFFFF /* white */,
     /* v18: rotation, wheel radius/PPR, XY positions, RGB565 palette */
     0 /* rotation */, 347 /* wheelRadiusMm */, 1 /* spdPpr */, 1.0f /* rpmPpr */,
-    180 /* spdX */, 180 /* spdY */, 180 /* rpmX */, 180 /* gearX */,
+    180 /* spdX */, 176 /* spdY */, 180 /* rpmX */, 180 /* gearX */,
     0x0000 /* colBg */, 0x4208 /* colRing */, 0x2104 /* colTrack */,
     0x07E0 /* colOk */, 0xFFE0 /* colWarn */, 0xF800 /* colErr */,
     0xFFFF /* colText */, 0x7BEF /* colDim */, 0x07FF /* colAccent */,
     0x5CDF /* colHb */,
+    /* v19: backlight PWM, widget slot, service interval, boot logo, blackbox */
+    100 /* brightDay */, 35 /* brightNight */, false /* nightMode */,
+    false /* nightAutoHb */, true /* showWidget */, 0 /* widgetMode: Hours */,
+    180 /* widgetX */, 312 /* widgetY */, 0.72f /* szWidget */,
+    15 /* serviceIntHr */, true /* bootLogo */, true /* logAuto */,
+    2 /* logHz */,
 };
 
 UiCfg g_ui = kUiDefaults;
 
 static constexpr int kEepromBase = 0;
 static constexpr uint16_t kEepromMagic = 0xE201;
-static constexpr uint8_t kEepromVer = 18; /* rotation, wheel radius, XY, palette */
+static constexpr uint8_t kEepromVer = 19; /* v19: PWM, widgets, service, logo, log */
 static constexpr size_t kEepromBytes = 512;
 
 struct EepromUiHdr {
@@ -90,8 +96,8 @@ void uiCfgSanitize(UiCfg &c) {
   c.spdStepDeg = clampFloat(c.spdStepDeg, 0.25f, 30.0f);
   c.gapDeg = clampFloat(c.gapDeg, 0.0f, 30.0f);
   c.spdGapDeg = clampFloat(c.spdGapDeg, 0.0f, 30.0f);
-  if (c.fontId > 7) {
-    c.fontId = 7;
+  if (c.fontId > UI_FONT_MAX_ID) {
+    c.fontId = UI_FONT_MAX_ID;
   }
   c.szSpeed = clampFloat(c.szSpeed, 0.25f, 6.0f);
   c.szRpm = clampFloat(c.szRpm, 0.25f, 6.0f);
@@ -123,6 +129,33 @@ void uiCfgSanitize(UiCfg &c) {
   c.rpmY = clampInt(c.rpmY, 0, UI_SIZE);
   c.gearX = clampInt(c.gearX, 0, UI_SIZE);
   c.gearY = clampInt(c.gearY, 0, UI_SIZE);
+  /* v19 */
+  if (c.brightDay < 10) {
+    c.brightDay = 10;
+  } else if (c.brightDay > 100) {
+    c.brightDay = 100;
+  }
+  if (c.brightNight < 5) {
+    c.brightNight = 5;
+  } else if (c.brightNight > 100) {
+    c.brightNight = 100;
+  }
+  if (c.widgetMode >= WIDGET_COUNT) {
+    c.widgetMode = 0;
+  }
+  c.widgetX = clampInt(c.widgetX, 0, UI_SIZE);
+  c.widgetY = clampInt(c.widgetY, 0, UI_SIZE);
+  c.szWidget = clampFloat(c.szWidget, 0.25f, 3.0f);
+  if (c.serviceIntHr < 1) {
+    c.serviceIntHr = 1;
+  } else if (c.serviceIntHr > 500) {
+    c.serviceIntHr = 500;
+  }
+  if (c.logHz < 1) {
+    c.logHz = 1;
+  } else if (c.logHz > 5) {
+    c.logHz = 5;
+  }
 }
 
 void uiCfgReset() { g_ui = kUiDefaults; }

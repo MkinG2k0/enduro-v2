@@ -10,12 +10,28 @@ export type SelectionId =
   | 'rpm'
   | 'gear'
   | 'hb'
+  | 'widget'
   | 'outerRing'
   | 'device'
+  | 'diag'
+  | 'blackbox'
+  | 'logo'
   | 'colors'
   | 'console'
 
 export type StudioMode = 'edit' | 'live' | 'demo'
+
+export type PreviewScreen = 0 | 1 | 2 /* 0=MAIN, 1=TRIP, 2=DIAG */
+
+export const WIDGET_OPTIONS: { id: number; label: string; sample: string }[] = [
+  { id: 0, label: 'Моточасы', sample: '12.4 H' },
+  { id: 1, label: 'Trip A (км)', sample: 'A 45.2' },
+  { id: 2, label: 'Trip B (км)', sample: 'B 128.0' },
+  { id: 3, label: 'Одометр (ODO)', sample: 'ODO 1420' },
+  { id: 4, label: 'Макс. скорость', sample: 'MAX 112' },
+  { id: 5, label: 'Время поездки', sample: '01:24' },
+  { id: 6, label: 'До ТО (Сервис)', sample: 'SVC 2.6h' },
+]
 
 export interface ClusterConfig {
   /* RPM arc */
@@ -99,6 +115,20 @@ export interface ClusterConfig {
   colDim: number
   colAccent: number
   colHb: number
+  /* v19: backlight PWM, widget slot, service interval, boot logo, blackbox */
+  brightDay: number
+  brightNight: number
+  nightMode: boolean
+  nightAutoHb: boolean
+  showWidget: boolean
+  widgetMode: number
+  widgetX: number
+  widgetY: number
+  szWidget: number
+  serviceIntHr: number
+  bootLogo: boolean
+  logAuto: boolean
+  logHz: number
 }
 
 export interface PreviewState {
@@ -108,11 +138,69 @@ export interface PreviewState {
   prevHb: boolean
 }
 
+export interface DiagTelemetry {
+  rpm: number
+  rpmHz: number
+  rpmP: number
+  spd: number
+  spdHz: number
+  spdP: number
+  gMask: number
+  gear: number
+  hb: boolean
+  btn: number
+  bike: boolean
+  usb: boolean
+  scr: number
+  rec: boolean
+  bl: number
+  updatedAt: number
+}
+
+export interface BoardStats {
+  engSec: number
+  svcInt: number
+  svcLast: number
+  svcRemSec: number
+  odoM: number
+  tripAM: number
+  tripBM: number
+  rideSec: number
+  maxSpd: number
+  maxRpm: number
+  avgSpd: number
+}
+
+export interface BlackboxFile {
+  name: string
+  bytes: number
+}
+
+export interface BlackboxInfo {
+  rec: boolean
+  file: string
+  recs: number
+  files: number
+  usedKB: number
+  freeKB: number
+}
+
+export interface BlackboxRow {
+  ms: number
+  rpm: number
+  spd: number
+  gear: number
+  hb: number
+  tripM: number
+  engSec: number
+}
+
 export interface FontMeta {
   id: number
   name: string
   family: string
   pixel: boolean
+  smooth?: boolean
   base: number
   weight: string
 }
@@ -126,6 +214,10 @@ export const FONT_OPTIONS: FontMeta[] = [
   { id: 5, name: 'FreeSans Bold 12', family: 'Arial, Helvetica, sans-serif', pixel: false, base: 12, weight: '700' },
   { id: 6, name: 'FreeSans 18', family: 'Arial, Helvetica, sans-serif', pixel: false, base: 18, weight: '400' },
   { id: 7, name: 'FreeSans Bold 18', family: 'Arial, Helvetica, sans-serif', pixel: false, base: 18, weight: '700' },
+  { id: 8, name: 'Orbitron 24 (сглаж.)', family: "'Orbitron', 'Segoe UI', sans-serif", pixel: false, smooth: true, base: 20, weight: '500' },
+  { id: 9, name: 'Orbitron 32 (сглаж.)', family: "'Orbitron', 'Segoe UI', sans-serif", pixel: false, smooth: true, base: 26, weight: '600' },
+  { id: 10, name: 'DejaVu 24 (сглаж.)', family: "'DejaVu Sans', system-ui, sans-serif", pixel: false, smooth: true, base: 20, weight: '600' },
+  { id: 11, name: 'DejaVu 40 (сглаж.)', family: "'DejaVu Sans', system-ui, sans-serif", pixel: false, smooth: true, base: 32, weight: '600' },
 ]
 
 export interface TirePreset {
@@ -146,17 +238,17 @@ export const TIRE_PRESETS: TirePreset[] = [
 export const PALETTE_FIELDS: { key: keyof ClusterConfig; label: string; desc: string }[] = [
   { key: 'colBg', label: 'Фон', desc: 'Основной цвет экрана' },
   { key: 'colText', label: 'Текст', desc: 'Скорость и вспышка отсечки' },
-  { key: 'colDim', label: 'Вторичный', desc: 'Цифры оборотов и версия' },
-  { key: 'colAccent', label: 'Акцент / Нейтраль', desc: 'Индикатор нейтрали' },
+  { key: 'colDim', label: 'Вторичный', desc: 'Цифры оборотов, виджет и версия' },
+  { key: 'colAccent', label: 'Акцент / Нейтраль', desc: 'Индикатор нейтрали и Trip' },
   { key: 'colOk', label: 'Норма', desc: 'Зелёная зона и передачи 1–6' },
-  { key: 'colWarn', label: 'Предупреждение', desc: 'Жёлтая зона шкалы' },
-  { key: 'colErr', label: 'Красная зона', desc: 'Красная зона и ошибка передачи' },
+  { key: 'colWarn', label: 'Предупреждение', desc: 'Жёлтая зона шкалы и сервис' },
+  { key: 'colErr', label: 'Красная зона', desc: 'Красная зона, ошибка и REC' },
   { key: 'colHb', label: 'Дальний свет', desc: 'Дуга индикатора дальнего света' },
   { key: 'colTrack', label: 'Фон шкалы', desc: 'Фоновая пустая шкала' },
   { key: 'colRing', label: 'Внешнее кольцо', desc: 'Внешнее декоративное кольцо' },
 ]
 
-/* Exact mirror of src/ui_config.cpp kUiDefaults (v18) */
+/* Exact mirror of src/ui_config.cpp kUiDefaults (v19) */
 export const DEFAULTS: ClusterConfig = {
   rpmMax: 12000,
   rpmWarn: 5000,
@@ -185,9 +277,9 @@ export const DEFAULTS: ClusterConfig = {
   rpmX: 180,
   rpmY: 72,
   spdX: 180,
-  spdY: 180,
+  spdY: 176,
   gearX: 180,
-  gearY: 260,
+  gearY: 248,
   hbCenter: -90,
   hbSweep: 40,
   hbROut: 165,
@@ -229,6 +321,19 @@ export const DEFAULTS: ClusterConfig = {
   colDim: 0x7bef,
   colAccent: 0x07ff,
   colHb: 0x5cdf,
+  brightDay: 100,
+  brightNight: 35,
+  nightMode: false,
+  nightAutoHb: false,
+  showWidget: true,
+  widgetMode: 0,
+  widgetX: 180,
+  widgetY: 312,
+  szWidget: 0.72,
+  serviceIntHr: 15,
+  bootLogo: true,
+  logAuto: true,
+  logHz: 2,
 }
 
 export const DEFAULT_PREVIEW: PreviewState = {
@@ -236,6 +341,20 @@ export const DEFAULT_PREVIEW: PreviewState = {
   prevSpd: 72,
   prevGear: 0,
   prevHb: false,
+}
+
+export const DEFAULT_STATS: BoardStats = {
+  engSec: 44640, /* 12.4 h demo sample */
+  svcInt: 15,
+  svcLast: 0,
+  svcRemSec: 9360, /* 2.6 h left */
+  odoM: 1420300,
+  tripAM: 45200,
+  tripBM: 128000,
+  rideSec: 5040,
+  maxSpd: 112,
+  maxRpm: 9800,
+  avgSpd: 38,
 }
 
 export const BUILTIN_PROFILES: Record<string, ClusterConfig> = {
@@ -246,6 +365,17 @@ export const BUILTIN_PROFILES: Record<string, ClusterConfig> = {
     rpmCutOff: 8000,
     cutOffMs: 120,
     ticks: true,
+  },
+  'Спорт · Orbitron (сглаж.)': {
+    ...DEFAULTS,
+    fontId: 9,
+    szSpeed: 2.2,
+    szRpm: 0.7,
+    szGear: 1.4,
+    cutOffEn: true,
+    rpmCutOff: 8500,
+    colAccent: 0x07ff,
+    showOuterRing: true,
   },
   'Мотард · 17" неон': {
     ...DEFAULTS,
@@ -265,24 +395,21 @@ export const BUILTIN_PROFILES: Record<string, ClusterConfig> = {
     showSpdArc: false,
     showRpm: false,
     szSpeed: 3.4,
-    spdY: 170,
-    gearY: 256,
+    spdY: 168,
+    gearY: 248,
     ticks: false,
     gap: 2,
     showOuterRing: true,
   },
-  'Пустой экран': {
+  'Ночной трейл': {
     ...DEFAULTS,
-    showArc: false,
-    showRpm: false,
-    showSpeed: false,
-    showGear: false,
-    showHb: false,
-    showSpdArc: false,
-    showOuterRing: false,
-    bootAnim: false,
-    bootShowVer: false,
-    cutOffEn: false,
+    nightMode: true,
+    brightNight: 30,
+    colOk: 0x04E0,
+    colWarn: 0xC400,
+    colErr: 0xC000,
+    colText: 0xDEFB,
+    colAccent: 0x05BF,
   },
 }
 
@@ -315,4 +442,19 @@ export function clampNum(v: number, lo: number, hi: number): number {
 
 export function wheelCircumferenceM(radiusMm: number): number {
   return 2 * Math.PI * (radiusMm / 1000)
+}
+
+export function diffConfigKeys(a: ClusterConfig, b: ClusterConfig): (keyof ClusterConfig)[] {
+  const keys = Object.keys(DEFAULTS) as (keyof ClusterConfig)[]
+  const changed: (keyof ClusterConfig)[] = []
+  for (const k of keys) {
+    const va = a[k]
+    const vb = b[k]
+    if (typeof va === 'number' && typeof vb === 'number') {
+      if (Math.abs(va - vb) > 0.005) changed.push(k)
+    } else if (va !== vb) {
+      changed.push(k)
+    }
+  }
+  return changed
 }

@@ -18,7 +18,7 @@ public:
       auto cfg = _bus.config();
       cfg.spi_host = 1; /* SPI1 */
       cfg.spi_mode = 0;
-      cfg.freq_write = 40000000;
+      cfg.freq_write = 24000000;
       cfg.freq_read = 20000000;
       cfg.pin_sclk = PIN_TFT_SCK;
       cfg.pin_mosi = PIN_TFT_MOSI;

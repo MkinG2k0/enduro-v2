@@ -1,6 +1,10 @@
 import {
+  BoardStats,
   ClusterConfig,
+  DEFAULT_STATS,
+  DiagTelemetry,
   FONT_OPTIONS,
+  PreviewScreen,
   PreviewState,
   SelectionId,
   UI_CX,
@@ -260,7 +264,6 @@ function drawGaugeArc(
     if (w1 > o1) drawArcSpan(ctx, s.rOut, rIn, d1, deg0 - secSweep, colTrack)
   }
 
-  /* Ticks matching src/ui_arc.cpp */
   if (s.showTicks) {
     ctx.save()
     ctx.strokeStyle = colBg
@@ -292,18 +295,174 @@ function arcBox(rOut: number, id: SelectionId): LayerBox {
   }
 }
 
+export function formatWidgetPreview(mode: number, st: BoardStats, c: ClusterConfig): { text: string; color: string } {
+  const svcDue = st.svcRemSec <= 0
+  switch (mode) {
+    case 0: {
+      const t = Math.floor(st.engSec / 360)
+      return { text: `${Math.floor(t / 10)}.${t % 10} H`, color: rgb565ToHex(svcDue ? c.colWarn : c.colDim) }
+    }
+    case 1: {
+      const hm = Math.floor(st.tripAM / 100)
+      return { text: `A ${Math.floor(hm / 10)}.${hm % 10}`, color: rgb565ToHex(c.colAccent) }
+    }
+    case 2: {
+      const hm = Math.floor(st.tripBM / 100)
+      return { text: `B ${Math.floor(hm / 10)}.${hm % 10}`, color: rgb565ToHex(c.colAccent) }
+    }
+    case 3:
+      return { text: `ODO ${Math.floor(st.odoM / 1000)}`, color: rgb565ToHex(c.colDim) }
+    case 4:
+      return { text: `MAX ${st.maxSpd}`, color: rgb565ToHex(c.colWarn) }
+    case 5: {
+      const mins = Math.floor(st.rideSec / 60)
+      const hh = String(Math.floor(mins / 60)).padStart(2, '0')
+      const mm = String(mins % 60).padStart(2, '0')
+      return { text: `${hh}:${mm}`, color: rgb565ToHex(c.colDim) }
+    }
+    case 6:
+    default: {
+      if (svcDue) return { text: 'SVC DUE!', color: rgb565ToHex(c.colErr) }
+      const remT = Math.floor(st.svcRemSec / 360)
+      return {
+        text: `SVC ${Math.floor(remT / 10)}.${remT % 10}h`,
+        color: rgb565ToHex(remT <= 20 ? c.colWarn : c.colOk),
+      }
+    }
+  }
+}
+
+function renderTripScreen(ctx: CanvasRenderingContext2D, c: ClusterConfig, st: BoardStats) {
+  ctx.strokeStyle = rgb565ToHex(c.colRing)
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.arc(UI_CX, UI_CY, UI_RING_R, 0, Math.PI * 2)
+  ctx.stroke()
+
+  ctx.font = '600 20px system-ui, sans-serif'
+  ctx.fillStyle = rgb565ToHex(c.colAccent)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('TRIP', UI_CX, 44)
+
+  ctx.strokeStyle = rgb565ToHex(c.colTrack)
+  ctx.beginPath()
+  ctx.moveTo(72, 64)
+  ctx.lineTo(288, 64)
+  ctx.stroke()
+
+  const hT = Math.floor(st.engSec / 360)
+  const svcT = Math.max(0, Math.floor(st.svcRemSec / 360))
+  const ta = Math.floor(st.tripAM / 100)
+  const tb = Math.floor(st.tripBM / 100)
+  const mins = Math.floor(st.rideSec / 60)
+
+  const rows: [string, string, string][] = [
+    ['HOURS', `${Math.floor(hT / 10)}.${hT % 10} h`, rgb565ToHex(c.colText)],
+    ['SERVICE', st.svcRemSec <= 0 ? 'DUE!' : `${Math.floor(svcT / 10)}.${svcT % 10} h`, rgb565ToHex(st.svcRemSec <= 0 ? c.colErr : c.colOk)],
+    ['ODO', `${Math.floor(st.odoM / 1000)} km`, rgb565ToHex(c.colText)],
+    ['TRIP A', `${Math.floor(ta / 10)}.${ta % 10} km`, rgb565ToHex(c.colAccent)],
+    ['TRIP B', `${Math.floor(tb / 10)}.${tb % 10} km`, rgb565ToHex(c.colAccent)],
+    ['MAX S/R', `${st.maxSpd} / ${st.maxRpm}`, rgb565ToHex(c.colWarn)],
+    ['TIME/AVG', `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}  ${st.avgSpd}`, rgb565ToHex(c.colDim)],
+  ]
+
+  rows.forEach(([lbl, val, col], idx) => {
+    const y = 88 + idx * 30
+    ctx.font = '500 13px system-ui, sans-serif'
+    ctx.fillStyle = rgb565ToHex(c.colDim)
+    ctx.textAlign = 'left'
+    ctx.fillText(lbl, 60, y)
+    ctx.font = '600 16px system-ui, sans-serif'
+    ctx.fillStyle = col
+    ctx.textAlign = 'right'
+    ctx.fillText(val, 300, y)
+  })
+
+  ctx.font = '10px ui-monospace, monospace'
+  ctx.fillStyle = rgb565ToHex(c.colDim)
+  ctx.textAlign = 'center'
+  ctx.fillText('B1:SCREEN   B2 HOLD:RESET', UI_CX, 326)
+}
+
+function renderDiagScreen(ctx: CanvasRenderingContext2D, c: ClusterConfig, p: PreviewState, diag: DiagTelemetry | null) {
+  ctx.strokeStyle = rgb565ToHex(c.colRing)
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.arc(UI_CX, UI_CY, UI_RING_R, 0, Math.PI * 2)
+  ctx.stroke()
+
+  ctx.font = '600 20px system-ui, sans-serif'
+  ctx.fillStyle = rgb565ToHex(c.colWarn)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('DIAG', UI_CX, 44)
+
+  const rpm = diag ? diag.rpm : p.prevRpm
+  const rpmHz = diag ? diag.rpmHz : (p.prevRpm * c.rpmPpr) / 60
+  const spd = diag ? diag.spd : p.prevSpd
+  const spdHz = diag ? diag.spdHz : (p.prevSpd * c.spdPpr) / (3.6 * 2 * Math.PI * (c.wheelRadiusMm / 1000))
+  const gMask = diag ? diag.gMask : (p.prevGear >= 0 ? 1 << p.prevGear : 0)
+
+  const rows: [number, string, string, string][] = [
+    [88, 'RPM GP0', `${rpm}  ${rpmHz.toFixed(1)}Hz`, rgb565ToHex(c.colOk)],
+    [118, 'SPD GP1', `${spd}  ${spdHz.toFixed(1)}Hz`, rgb565ToHex(c.colOk)],
+    [148, 'PULSES', `R:${diag?.rpmP ?? 0} S:${diag?.spdP ?? 0}`, rgb565ToHex(c.colText)],
+    [224, 'IN GP9-11', `HB:${(diag ? diag.hb : p.prevHb) ? 1 : 0} B1:${diag ? diag.btn & 1 : 0} B2:${diag ? (diag.btn >> 1) & 1 : 0}`, rgb565ToHex(c.colHb)],
+    [254, 'SOURCE', `${diag?.bike ? 'BIKE' : '-'} ${diag?.usb ? 'USB' : 'SIM'}`, rgb565ToHex(c.colAccent)],
+    [284, 'FLASH', `${diag?.rec ? 'REC' : 'IDLE'} 8MB FS`, rgb565ToHex(diag?.rec ? c.colErr : c.colDim)],
+  ]
+
+  for (const [y, lbl, val, col] of rows) {
+    ctx.font = '500 13px system-ui, sans-serif'
+    ctx.fillStyle = rgb565ToHex(c.colDim)
+    ctx.textAlign = 'left'
+    ctx.fillText(lbl, 60, y)
+    ctx.font = '600 15px ui-monospace, monospace'
+    ctx.fillStyle = col
+    ctx.textAlign = 'right'
+    ctx.fillText(val, 300, y)
+  }
+
+  /* Gear pills N 1..6 */
+  const labels = ['N', '1', '2', '3', '4', '5', '6']
+  const pillW = 32
+  const gap = 4
+  const startX = UI_CX - (7 * pillW + 6 * gap) / 2
+  labels.forEach((lbl, i) => {
+    const active = ((gMask >> i) & 1) !== 0
+    const px = startX + i * (pillW + gap)
+    ctx.fillStyle = active ? rgb565ToHex(i === 0 ? c.colAccent : c.colOk) : rgb565ToHex(c.colTrack)
+    ctx.beginPath()
+    ctx.roundRect(px, 172, pillW, 28, 5)
+    ctx.fill()
+    ctx.font = '700 14px system-ui, sans-serif'
+    ctx.fillStyle = active ? rgb565ToHex(c.colBg) : rgb565ToHex(c.colDim)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(lbl, px + pillW / 2, 186)
+  })
+
+  ctx.font = '10px ui-monospace, monospace'
+  ctx.fillStyle = rgb565ToHex(c.colDim)
+  ctx.textAlign = 'center'
+  ctx.fillText('B1:SCREEN   B2:REC TOGGLE', UI_CX, 326)
+}
+
 export function renderCluster(
   ctx: CanvasRenderingContext2D,
   c: ClusterConfig,
   p: PreviewState,
   cutBright: boolean,
+  screen: PreviewScreen = 0,
+  stats: BoardStats = DEFAULT_STATS,
+  diag: DiagTelemetry | null = null,
 ): RenderResult {
   const boxes: Partial<Record<SelectionId, LayerBox>> = {}
   const colBg = rgb565ToHex(c.colBg)
 
   ctx.clearRect(0, 0, UI_SIZE, UI_SIZE)
   ctx.save()
-  /* Round GC9B72 clip mask */
   ctx.beginPath()
   ctx.arc(UI_CX, UI_CY, UI_SIZE / 2, 0, Math.PI * 2)
   ctx.clip()
@@ -311,171 +470,215 @@ export function renderCluster(
   ctx.fillStyle = colBg
   ctx.fillRect(0, 0, UI_SIZE, UI_SIZE)
 
-  /* Outer ring */
-  if (c.showOuterRing) {
-    ctx.save()
-    ctx.strokeStyle = rgb565ToHex(c.colRing)
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.arc(UI_CX, UI_CY, UI_RING_R - 0.5, 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.restore()
-    boxes.outerRing = arcBox(UI_RING_R, 'outerRing')
-  }
+  if (screen === 1) {
+    renderTripScreen(ctx, c, stats)
+  } else if (screen === 2) {
+    renderDiagScreen(ctx, c, p, diag)
+  } else {
+    /* Outer ring */
+    if (c.showOuterRing) {
+      ctx.save()
+      ctx.strokeStyle = rgb565ToHex(c.colRing)
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.arc(UI_CX, UI_CY, UI_RING_R - 0.5, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.restore()
+      boxes.outerRing = arcBox(UI_RING_R, 'outerRing')
+    }
 
-  /* RPM arc */
-  if (c.showArc) {
-    const cutOn = c.cutOffEn && c.rpmCutOff > 0 && p.prevRpm >= c.rpmCutOff
-    const rpmQ = Math.floor(p.prevRpm / 100) * 100
-    drawGaugeArc(
-      ctx,
-      c,
-      {
-        valueMax: c.rpmMax,
-        valueWarn: c.rpmWarn,
-        valueRed: c.rpmRed,
-        valueDiv: c.rpmDiv,
-        rOut: c.rOut,
-        thick: c.thick,
-        startDeg: c.start,
-        sweepDeg: c.sweep,
-        gapDeg: c.gap,
-        stepDeg: c.step,
-        showTicks: c.ticks,
-        reverse: c.rev,
-        symmetric: c.sym,
-        mono: false,
-        monoColor: rgb565ToHex(c.colOk),
-      },
-      rpmQ,
-      cutOn ? cutBright : undefined,
-    )
-    boxes.rpmArc = arcBox(c.rOut, 'rpmArc')
-  }
+    /* RPM arc */
+    if (c.showArc) {
+      const cutOn = c.cutOffEn && c.rpmCutOff > 0 && p.prevRpm >= c.rpmCutOff
+      const rpmQ = Math.floor(p.prevRpm / 100) * 100
+      drawGaugeArc(
+        ctx,
+        c,
+        {
+          valueMax: c.rpmMax,
+          valueWarn: c.rpmWarn,
+          valueRed: c.rpmRed,
+          valueDiv: c.rpmDiv,
+          rOut: c.rOut,
+          thick: c.thick,
+          startDeg: c.start,
+          sweepDeg: c.sweep,
+          gapDeg: c.gap,
+          stepDeg: c.step,
+          showTicks: c.ticks,
+          reverse: c.rev,
+          symmetric: c.sym,
+          mono: false,
+          monoColor: rgb565ToHex(c.colOk),
+        },
+        rpmQ,
+        cutOn ? cutBright : undefined,
+      )
+      boxes.rpmArc = arcBox(c.rOut, 'rpmArc')
+    }
 
-  /* Speed arc */
-  if (c.showSpdArc) {
-    drawGaugeArc(
-      ctx,
-      c,
-      {
-        valueMax: c.spdMax,
-        valueWarn: c.spdWarn,
-        valueRed: c.spdRed,
-        valueDiv: c.spdDiv,
-        rOut: c.spdROut,
-        thick: c.spdThick,
-        startDeg: c.spdStart,
-        sweepDeg: c.spdSweep,
-        gapDeg: c.spdGap,
-        stepDeg: c.spdStep,
-        showTicks: c.spdTicks,
-        reverse: c.spdRev,
-        symmetric: c.spdSym,
-        mono: c.spdMono,
-        monoColor: rgb565ToHex(c.spdColor),
-      },
-      p.prevSpd,
-    )
-    boxes.spdArc = arcBox(c.spdROut, 'spdArc')
-  }
+    /* Speed arc */
+    if (c.showSpdArc) {
+      drawGaugeArc(
+        ctx,
+        c,
+        {
+          valueMax: c.spdMax,
+          valueWarn: c.spdWarn,
+          valueRed: c.spdRed,
+          valueDiv: c.spdDiv,
+          rOut: c.spdROut,
+          thick: c.spdThick,
+          startDeg: c.spdStart,
+          sweepDeg: c.spdSweep,
+          gapDeg: c.spdGap,
+          stepDeg: c.spdStep,
+          showTicks: c.spdTicks,
+          reverse: c.spdRev,
+          symmetric: c.spdSym,
+          mono: c.spdMono,
+          monoColor: rgb565ToHex(c.spdColor),
+        },
+        p.prevSpd,
+      )
+      boxes.spdArc = arcBox(c.spdROut, 'spdArc')
+    }
 
-  /* High beam concentric arc */
-  if (c.showHb) {
-    const half = c.hbSweep * 0.5
-    const rOut = Math.max(c.hbThick + 1, c.hbROut)
-    const rIn = Math.max(1, rOut - c.hbThick)
-    drawArcSpan(
-      ctx,
-      rOut,
-      rIn,
-      c.hbCenter + half,
-      c.hbCenter - half,
-      p.prevHb ? rgb565ToHex(c.colHb) : rgb565ToHex(c.colTrack),
-    )
-    const rad0 = ((c.hbCenter + half) * Math.PI) / 180
-    const rad1 = ((c.hbCenter - half) * Math.PI) / 180
-    const radMid = (c.hbCenter * Math.PI) / 180
-    const pts = [
-      [UI_CX + Math.cos(rad0) * rOut, UI_CY - Math.sin(rad0) * rOut],
-      [UI_CX + Math.cos(rad1) * rOut, UI_CY - Math.sin(rad1) * rOut],
-      [UI_CX + Math.cos(rad0) * rIn, UI_CY - Math.sin(rad0) * rIn],
-      [UI_CX + Math.cos(rad1) * rIn, UI_CY - Math.sin(rad1) * rIn],
-      [UI_CX + Math.cos(radMid) * rOut, UI_CY - Math.sin(radMid) * rOut],
-      [UI_CX + Math.cos(radMid) * rIn, UI_CY - Math.sin(radMid) * rIn],
-    ]
-    const minX = Math.min(...pts.map((pt) => pt[0])) - 4
-    const maxX = Math.max(...pts.map((pt) => pt[0])) + 4
-    const minY = Math.min(...pts.map((pt) => pt[1])) - 4
-    const maxY = Math.max(...pts.map((pt) => pt[1])) + 4
-    boxes.hb = {
-      id: 'hb',
-      x: minX,
-      y: minY,
-      w: Math.max(16, maxX - minX),
-      h: Math.max(14, maxY - minY),
-      cx: (minX + maxX) / 2,
-      cy: (minY + maxY) / 2,
-      draggable: false,
-      resizable: false,
+    /* High beam concentric arc */
+    if (c.showHb) {
+      const half = c.hbSweep * 0.5
+      const rOut = Math.max(c.hbThick + 1, c.hbROut)
+      const rIn = Math.max(1, rOut - c.hbThick)
+      drawArcSpan(
+        ctx,
+        rOut,
+        rIn,
+        c.hbCenter + half,
+        c.hbCenter - half,
+        p.prevHb ? rgb565ToHex(c.colHb) : rgb565ToHex(c.colTrack),
+      )
+      const rad0 = ((c.hbCenter + half) * Math.PI) / 180
+      const rad1 = ((c.hbCenter - half) * Math.PI) / 180
+      const radMid = (c.hbCenter * Math.PI) / 180
+      const pts = [
+        [UI_CX + Math.cos(rad0) * rOut, UI_CY - Math.sin(rad0) * rOut],
+        [UI_CX + Math.cos(rad1) * rOut, UI_CY - Math.sin(rad1) * rOut],
+        [UI_CX + Math.cos(rad0) * rIn, UI_CY - Math.sin(rad0) * rIn],
+        [UI_CX + Math.cos(rad1) * rIn, UI_CY - Math.sin(rad1) * rIn],
+        [UI_CX + Math.cos(radMid) * rOut, UI_CY - Math.sin(radMid) * rOut],
+        [UI_CX + Math.cos(radMid) * rIn, UI_CY - Math.sin(radMid) * rIn],
+      ]
+      const minX = Math.min(...pts.map((pt) => pt[0])) - 4
+      const maxX = Math.max(...pts.map((pt) => pt[0])) + 4
+      const minY = Math.min(...pts.map((pt) => pt[1])) - 4
+      const maxY = Math.max(...pts.map((pt) => pt[1])) + 4
+      boxes.hb = {
+        id: 'hb',
+        x: minX,
+        y: minY,
+        w: Math.max(16, maxX - minX),
+        h: Math.max(14, maxY - minY),
+        cx: (minX + maxX) / 2,
+        cy: (minY + maxY) / 2,
+        draggable: false,
+        resizable: false,
+      }
+    }
+
+    /* RPM digits */
+    if (c.showRpm) {
+      const rpmShown = Math.floor(Math.max(0, p.prevRpm) / 50) * 50
+      const box = drawTextAnchored(
+        ctx,
+        String(rpmShown),
+        c.rpmX,
+        c.rpmY,
+        c.fontId,
+        c.szRpm,
+        rgb565ToHex(c.colDim),
+        false,
+      )
+      boxes.rpm = { ...box, id: 'rpm' }
+    }
+
+    /* Speed digits */
+    if (c.showSpeed) {
+      const spd = Math.max(0, Math.min(999, Math.round(p.prevSpd)))
+      const box = drawTextAnchored(
+        ctx,
+        String(spd),
+        c.spdX,
+        c.spdY,
+        c.fontId,
+        c.szSpeed,
+        rgb565ToHex(c.colText),
+        true,
+      )
+      boxes.speed = { ...box, id: 'speed' }
+    }
+
+    /* Gear label */
+    if (c.showGear) {
+      const gTxt =
+        p.prevGear < 0 || p.prevGear > 6
+          ? '-'
+          : p.prevGear === 0
+            ? 'N'
+            : String(p.prevGear)
+      const gCol =
+        p.prevGear < 0 || p.prevGear > 6
+          ? rgb565ToHex(c.colErr)
+          : p.prevGear === 0
+            ? rgb565ToHex(c.colAccent)
+            : rgb565ToHex(c.colOk)
+      const box = drawTextAnchored(ctx, gTxt, c.gearX, c.gearY, c.fontId, c.szGear, gCol, false)
+      boxes.gear = { ...box, id: 'gear' }
+    }
+
+    /* v19 Telemetry Widget slot */
+    if (c.showWidget) {
+      const wInfo = formatWidgetPreview(c.widgetMode, stats, c)
+      const wFontId = c.fontId >= 8 ? 10 : 5
+      const box = drawTextAnchored(
+        ctx,
+        wInfo.text,
+        c.widgetX,
+        c.widgetY,
+        wFontId,
+        c.szWidget,
+        wInfo.color,
+        true,
+      )
+      boxes.widget = { ...box, id: 'widget' }
+    }
+
+    /* Night moon mini icon preview */
+    const nightActive = c.nightMode || (c.nightAutoHb && p.prevHb)
+    if (nightActive) {
+      ctx.fillStyle = rgb565ToHex(c.colAccent)
+      ctx.beginPath()
+      ctx.arc(180, 48, 6, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = colBg
+      ctx.beginPath()
+      ctx.arc(183, 46, 5, 0, Math.PI * 2)
+      ctx.fill()
     }
   }
 
-  /* RPM digits */
-  if (c.showRpm) {
-    const rpmShown = Math.floor(Math.max(0, p.prevRpm) / 50) * 50
-    const box = drawTextAnchored(
-      ctx,
-      String(rpmShown),
-      c.rpmX,
-      c.rpmY,
-      c.fontId,
-      c.szRpm,
-      rgb565ToHex(c.colDim),
-      false,
-    )
-    boxes.rpm = { ...box, id: 'rpm' }
-  }
-
-  /* Speed digits */
-  if (c.showSpeed) {
-    const spd = Math.max(0, Math.min(999, Math.round(p.prevSpd)))
-    const box = drawTextAnchored(
-      ctx,
-      String(spd),
-      c.spdX,
-      c.spdY,
-      c.fontId,
-      c.szSpeed,
-      rgb565ToHex(c.colText),
-      true,
-    )
-    boxes.speed = { ...box, id: 'speed' }
-  }
-
-  /* Gear label */
-  if (c.showGear) {
-    const gTxt =
-      p.prevGear < 0 || p.prevGear > 6
-        ? '-'
-        : p.prevGear === 0
-          ? 'N'
-          : String(p.prevGear)
-    const gCol =
-      p.prevGear < 0 || p.prevGear > 6
-        ? rgb565ToHex(c.colErr)
-        : p.prevGear === 0
-          ? rgb565ToHex(c.colAccent)
-          : rgb565ToHex(c.colOk)
-    const box = drawTextAnchored(ctx, gTxt, c.gearX, c.gearY, c.fontId, c.szGear, gCol, false)
-    boxes.gear = { ...box, id: 'gear' }
+  /* PWM Backlight dimming simulation overlay */
+  const nightActive = c.nightMode || (c.nightAutoHb && p.prevHb)
+  const pct = nightActive ? c.brightNight : c.brightDay
+  if (pct < 100) {
+    const dimAlpha = Math.max(0, Math.min(0.78, (100 - pct) * 0.0082))
+    ctx.fillStyle = `rgba(0, 0, 0, ${dimAlpha.toFixed(3)})`
+    ctx.fillRect(0, 0, UI_SIZE, UI_SIZE)
   }
 
   ctx.restore()
   return { boxes }
 }
 
-/* Rotate canvas pointer delta into logical unrotated 360x360 coordinates */
 export function rotateDelta(dx: number, dy: number, rotation: 0 | 1 | 2 | 3): { dx: number; dy: number } {
   switch (rotation) {
     case 1:
@@ -489,7 +692,6 @@ export function rotateDelta(dx: number, dy: number, rotation: 0 | 1 | 2 | 3): { 
   }
 }
 
-/* Map visual screen point (0..360) into logical unrotated point */
 export function unrotatePoint(x: number, y: number, rotation: 0 | 1 | 2 | 3): { x: number; y: number } {
   const rx = x - UI_CX
   const ry = y - UI_CY
