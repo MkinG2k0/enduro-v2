@@ -165,7 +165,30 @@ static void handleLogoCmd(char *args) {
     if (sc) {
       col = (uint16_t)(strtoul(sc, nullptr, 0) & 0xFFFFu);
     }
-    if (bootLogoUploadBegin(w, h, col)) {
+    if (bootLogoUploadBeginMono(w, h, col)) {
+      ok();
+    } else {
+      Serial.println(F("ERR"));
+    }
+  } else if (strcasecmp(sub, "JPG") == 0) {
+    char *slen = strtok(nullptr, " \t");
+    char *sw = strtok(nullptr, " \t");
+    char *sh = strtok(nullptr, " \t");
+    if (!slen) {
+      Serial.println(F("ERR"));
+      return;
+    }
+    const uint32_t len = (uint32_t)strtoul(slen, nullptr, 10);
+    const uint16_t w = sw ? (uint16_t)atoi(sw) : 240;
+    const uint16_t h = sh ? (uint16_t)atoi(sh) : 240;
+    if (bootLogoUploadBeginJpg(len, w, h)) {
+      ok();
+    } else {
+      Serial.println(F("ERR"));
+    }
+  } else if (strcasecmp(sub, "B64") == 0) {
+    char *b64 = strtok(nullptr, "");
+    if (b64 && bootLogoUploadBase64(b64)) {
       ok();
     } else {
       Serial.println(F("ERR"));

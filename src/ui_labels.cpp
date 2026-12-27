@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "smooth_fonts.h"
 #include "ui_arc.h"
 #include "ui_colors.h"
 #include "ui_font.h"
@@ -25,6 +26,7 @@ struct LabelSpr {
   uint16_t w;
   uint16_t h;
   uint8_t depth;
+  bool hasVlw;
   bool ready;
 };
 
@@ -34,13 +36,21 @@ static LabelSpr g_gearSpr = {};
 static LabelSpr g_widSpr = {};
 
 static void releaseLabelSpr(LabelSpr &ls) {
+  if (ls.hasVlw) {
+    ls.spr.unloadFont();
+    ls.hasVlw = false;
+  }
   if (ls.ready) {
     ls.spr.deleteSprite();
     ls.ready = false;
-    ls.w = 0;
-    ls.h = 0;
-    ls.depth = 0;
   }
+  /* CRITICAL: LovyanGFX setColorDepth(16) returns early when buffer==nullptr
+   * without calling deletePalette(). Always clear stale 1-bit palette so
+   * 16-bit sprites never misinterpret RGB565 as RGB888 (cyan/blue shift bug). */
+  ls.spr.deletePalette();
+  ls.w = 0;
+  ls.h = 0;
+  ls.depth = 0;
 }
 
 static void clearOutside(Tft &tft, const TextSlot &old, int16_t x, int16_t y,
@@ -115,7 +125,7 @@ static void paintCentered(Tft &tft, TextSlot &slot, const char *text,
     x = (int16_t)(anchorX - (int16_t)w / 2);
     y = vCenter ? (int16_t)(anchorY - (int16_t)h / 2) : (int16_t)anchorY;
     clearOutside(tft, slot, x, y, w, h);
-    tft.setTextColor(color, COL_BG);
+    tft.setTextColor((uint16_t)color, (uint16_t)COL_BG);
     tft.setTextDatum(vCenter ? middle_center : top_center);
     tft.drawString(text, anchorX, anchorY);
   }
@@ -127,80 +137,68 @@ static void paintCentered(Tft &tft, TextSlot &slot, const char *text,
   slot.valid = (w > 0 && h > 0);
 }
 
-static bool ensureLabelSpr(Tft &tft, LabelSpr &ls, const lgfx::IFont *font,
-                           const char *sampleMax, const char *sampleAlt,
-                           float size, bool smooth) {
-  const uint8_t wantDepth = smooth ? 16 : 1;
-  if (ls.ready && ls.depth == wantDepth) {
+/* ---- Smooth 8-bit anti-aliased VLW sprite renderer (16-bit RGB565, no palette) ---- */
+static bool ensureSmoothSpr(Tft &tft, LabelSpr &ls, const uint8_t *vlwData,
+                            const char *sampleMax, const char *sampleAlt,
+                            float effScale) {
+  if (ls.ready && ls.depth == 16 && ls.hasVlw) {
     return true;
   }
   releaseLabelSpr(ls);
 
-  tft.setFont(font);
-  const float s = (size < 0.25f) ? 0.25f : size;
-  tft.setTextSize(s);
-  uint16_t maxW = (uint16_t)tft.textWidth(sampleMax);
+  const float s = (effScale < 0.30f) ? 0.30f : ((effScale > 3.5f) ? 3.5f : effScale);
+
+  /* Load VLW onto sprite, measure exact bounding box, then allocate 16-bit buffer */
+  ls.spr.deletePalette();
+  ls.spr.setColorDepth(16);
+  if (!ls.spr.loadFont(vlwData)) {
+    return false;
+  }
+  ls.hasVlw = true;
+  ls.spr.setTextSize(s);
+
+  uint16_t maxW = (uint16_t)ls.spr.textWidth(sampleMax);
   if (sampleAlt != nullptr) {
-    const uint16_t altW = (uint16_t)tft.textWidth(sampleAlt);
+    const uint16_t altW = (uint16_t)ls.spr.textWidth(sampleAlt);
     if (altW > maxW) {
       maxW = altW;
     }
   }
-  maxW = (uint16_t)(maxW + 6);
-  uint16_t maxH = (uint16_t)(tft.fontHeight() + 4);
+  maxW = (uint16_t)(maxW + 8);
+  uint16_t maxH = (uint16_t)(ls.spr.fontHeight() + 4);
   if (maxW == 0 || maxH == 0 || maxW > UI_SIZE || maxH > UI_SIZE) {
+    releaseLabelSpr(ls);
     return false;
   }
+
   tft.waitDMA();
-  ls.spr.setColorDepth(wantDepth);
   if (!ls.spr.createSprite(maxW, maxH)) {
-    /* Fallback to 1-bit if 16-bit allocation fails for huge scaled text */
-    if (wantDepth == 16) {
-      ls.spr.setColorDepth(1);
-      if (!ls.spr.createSprite(maxW, maxH)) {
-        return false;
-      }
-      ls.depth = 1;
-    } else {
-      return false;
-    }
-  } else {
-    ls.depth = wantDepth;
+    releaseLabelSpr(ls);
+    return false;
   }
-  ls.spr.setFont(font);
-  ls.spr.setTextSize(s);
+  ls.depth = 16;
   ls.w = maxW;
   ls.h = maxH;
   ls.ready = true;
   return true;
 }
 
-static void paintSpriteLabelWithFont(Tft &tft, LabelSpr &ls, TextSlot &slot,
-                                     const lgfx::IFont *font, bool smooth,
-                                     const char *text, const char *sampleMax,
-                                     const char *sampleAlt, int anchorX,
-                                     int anchorY, float size, uint16_t color,
-                                     bool vCenter) {
-  if (g_ui.fontId == 0 && !smooth) {
-    paintCentered(tft, slot, text, anchorX, anchorY, size, color, vCenter);
-    return;
-  }
-
-  if (!ensureLabelSpr(tft, ls, font, sampleMax, sampleAlt, size, smooth)) {
-    paintCentered(tft, slot, text, anchorX, anchorY, size, color, vCenter);
+static void paintSmoothLabel(Tft &tft, LabelSpr &ls, TextSlot &slot,
+                             const uint8_t *vlwData, const char *text,
+                             const char *sampleMax, const char *sampleAlt,
+                             int anchorX, int anchorY, float effScale,
+                             uint16_t color, bool vCenter) {
+  if (!ensureSmoothSpr(tft, ls, vlwData, sampleMax, sampleAlt, effScale)) {
+    paintCentered(tft, slot, text, anchorX, anchorY, 1.0f, color, vCenter);
     return;
   }
 
   tft.waitDMA();
-  if (ls.depth == 1) {
-    ls.spr.setPaletteColor(0, (uint16_t)COL_BG);
-    ls.spr.setPaletteColor(1, (uint16_t)color);
-    ls.spr.fillSprite(0);
-    ls.spr.setTextColor(1, 0);
-  } else {
-    ls.spr.fillSprite((uint16_t)COL_BG);
-    ls.spr.setTextColor((uint16_t)color, (uint16_t)COL_BG);
-  }
+  /* Explicit RGB565→RGB888 conversion guarantees exact color (white=white, black=black) */
+  const uint32_t bg888 = tft.color16to24((uint16_t)COL_BG);
+  const uint32_t fg888 = tft.color16to24((uint16_t)color);
+  ls.spr.fillSprite(bg888);
+  ls.spr.setTextColor(fg888, bg888);
   ls.spr.setTextDatum(vCenter ? middle_center : top_center);
   ls.spr.drawString(text, (int32_t)(ls.w / 2),
                     vCenter ? (int32_t)(ls.h / 2) : 2);
@@ -218,13 +216,78 @@ static void paintSpriteLabelWithFont(Tft &tft, LabelSpr &ls, TextSlot &slot,
   slot.valid = true;
 }
 
-static void paintSpriteLabel(Tft &tft, LabelSpr &ls, TextSlot &slot,
-                             const char *text, const char *sampleMax,
-                             const char *sampleAlt, int anchorX, int anchorY,
-                             float size, uint16_t color, bool vCenter) {
-  paintSpriteLabelWithFont(tft, ls, slot, uiFontFace(),
-                           uiFontIsSmooth(g_ui.fontId), text, sampleMax,
-                           sampleAlt, anchorX, anchorY, size, color, vCenter);
+/* ---- Classic 1-bit GFXFF sprite renderer (fontId 1..7) ---- */
+static bool ensureBitmapSpr(Tft &tft, LabelSpr &ls, const lgfx::IFont *font,
+                            const char *sampleMax, const char *sampleAlt,
+                            float size) {
+  if (ls.ready && ls.depth == 1 && !ls.hasVlw) {
+    return true;
+  }
+  releaseLabelSpr(ls);
+
+  tft.setFont(font);
+  const float s = (size < 0.25f) ? 0.25f : size;
+  tft.setTextSize(s);
+  uint16_t maxW = (uint16_t)tft.textWidth(sampleMax);
+  if (sampleAlt != nullptr) {
+    const uint16_t altW = (uint16_t)tft.textWidth(sampleAlt);
+    if (altW > maxW) {
+      maxW = altW;
+    }
+  }
+  maxW = (uint16_t)(maxW + 6);
+  const uint16_t maxH = (uint16_t)(tft.fontHeight() + 4);
+  if (maxW == 0 || maxH == 0 || maxW > UI_SIZE || maxH > UI_SIZE) {
+    return false;
+  }
+  tft.waitDMA();
+  ls.spr.setColorDepth(1);
+  if (!ls.spr.createSprite(maxW, maxH)) {
+    return false;
+  }
+  ls.spr.setFont(font);
+  ls.spr.setTextSize(s);
+  ls.depth = 1;
+  ls.w = maxW;
+  ls.h = maxH;
+  ls.ready = true;
+  return true;
+}
+
+static void paintBitmapLabel(Tft &tft, LabelSpr &ls, TextSlot &slot,
+                             const lgfx::IFont *font, const char *text,
+                             const char *sampleMax, const char *sampleAlt,
+                             int anchorX, int anchorY, float size,
+                             uint16_t color, bool vCenter) {
+  if (g_ui.fontId == 0) {
+    paintCentered(tft, slot, text, anchorX, anchorY, size, color, vCenter);
+    return;
+  }
+  if (!ensureBitmapSpr(tft, ls, font, sampleMax, sampleAlt, size)) {
+    paintCentered(tft, slot, text, anchorX, anchorY, size, color, vCenter);
+    return;
+  }
+
+  tft.waitDMA();
+  ls.spr.setPaletteColor(0, (uint16_t)COL_BG);
+  ls.spr.setPaletteColor(1, (uint16_t)color);
+  ls.spr.fillSprite(0);
+  ls.spr.setTextColor(1, 0);
+  ls.spr.setTextDatum(vCenter ? middle_center : top_center);
+  ls.spr.drawString(text, (int32_t)(ls.w / 2),
+                    vCenter ? (int32_t)(ls.h / 2) : 2);
+
+  const int16_t x = (int16_t)(anchorX - (int16_t)ls.w / 2);
+  const int16_t y =
+      vCenter ? (int16_t)(anchorY - (int16_t)ls.h / 2) : (int16_t)anchorY;
+  clearOutside(tft, slot, x, y, ls.w, ls.h);
+  ls.spr.pushSprite(&tft, x, y);
+
+  slot.x = x;
+  slot.y = y;
+  slot.w = ls.w;
+  slot.h = ls.h;
+  slot.valid = true;
 }
 
 static bool hbContainsDeg(float degStart, float degEnd, float target) {
@@ -263,8 +326,18 @@ void uiPaintSpeed(Tft &tft, int speedKmh) {
     speedKmh = 999;
   }
   itoa(speedKmh, buf, 10);
-  paintSpriteLabel(tft, g_spdSpr, g_spdSlot, buf, "999", nullptr, UI_SPD_X,
-                   UI_SPD_Y, UI_FONT_SIZE_SPEED, COL_TEXT, true);
+
+  const SmoothFontPair *sp = getSmoothFontPair(g_ui.fontId);
+  if (sp != nullptr) {
+    /* Native 64px VLW: szSpeed=3.05 → ~1.52× (~97px smooth!), szSpeed=2.0 → 1.0× */
+    paintSmoothLabel(tft, g_spdSpr, g_spdSlot, sp->largeVlw, buf, "888",
+                     nullptr, UI_SPD_X, UI_SPD_Y, UI_FONT_SIZE_SPEED * 0.50f,
+                     COL_TEXT, true);
+  } else {
+    paintBitmapLabel(tft, g_spdSpr, g_spdSlot, uiFontFace(), buf, "999",
+                     nullptr, UI_SPD_X, UI_SPD_Y, UI_FONT_SIZE_SPEED, COL_TEXT,
+                     true);
+  }
 }
 
 void uiPaintRpmNum(Tft &tft, int rpm) {
@@ -273,9 +346,19 @@ void uiPaintRpmNum(Tft &tft, int rpm) {
   }
   char buf[8];
   itoa(rpm, buf, 10);
-  const char *sample = (UI_RPM_MAX >= 10000) ? "99999" : "9999";
-  paintSpriteLabel(tft, g_rpmSpr, g_rpmSlot, buf, sample, nullptr, UI_RPM_X,
-                   UI_RPM_Y, UI_FONT_SIZE_RPM, COL_DIM, false);
+  const char *sample = (UI_RPM_MAX >= 10000) ? "88888" : "8888";
+
+  const SmoothFontPair *sp = getSmoothFontPair(g_ui.fontId);
+  if (sp != nullptr) {
+    /* Native 24px VLW: szRpm=0.8 → ~1.07× (1:1 crisp anti-aliased!) */
+    paintSmoothLabel(tft, g_rpmSpr, g_rpmSlot, sp->smallVlw, buf, sample,
+                     nullptr, UI_RPM_X, UI_RPM_Y, UI_FONT_SIZE_RPM * 1.33f,
+                     COL_DIM, false);
+  } else {
+    paintBitmapLabel(tft, g_rpmSpr, g_rpmSlot, uiFontFace(), buf, sample,
+                     nullptr, UI_RPM_X, UI_RPM_Y, UI_FONT_SIZE_RPM, COL_DIM,
+                     false);
+  }
 }
 
 void uiPaintGear(Tft &tft, int gear) {
@@ -296,8 +379,17 @@ void uiPaintGear(Tft &tft, int gear) {
     gbuf[0] = (char)('0' + gear);
     gbuf[1] = 0;
   }
-  paintSpriteLabel(tft, g_gearSpr, g_gearSlot, gbuf, "N", "8", UI_GEAR_X,
-                   UI_GEAR_Y, UI_FONT_SIZE_GEAR, gcol, false);
+
+  const SmoothFontPair *sp = getSmoothFontPair(g_ui.fontId);
+  if (sp != nullptr) {
+    /* Native 64px VLW: szGear=1.8 → 0.90× (~58px razor-sharp!) */
+    paintSmoothLabel(tft, g_gearSpr, g_gearSlot, sp->largeVlw, gbuf, "N", "8",
+                     UI_GEAR_X, UI_GEAR_Y, UI_FONT_SIZE_GEAR * 0.50f, gcol,
+                     false);
+  } else {
+    paintBitmapLabel(tft, g_gearSpr, g_gearSlot, uiFontFace(), gbuf, "N", "8",
+                     UI_GEAR_X, UI_GEAR_Y, UI_FONT_SIZE_GEAR, gcol, false);
+  }
 }
 
 static void formatWidgetText(uint8_t mode, const StatsView &st, char *out,
@@ -376,28 +468,31 @@ void uiPaintWidget(Tft &tft, uint8_t widgetMode, const StatsView &st) {
   g_lastWidText[sizeof(g_lastWidText) - 1] = 0;
   g_lastWidCol = col;
 
-  /* Smooth DejaVu24 looks super crisp for compact telemetry badges */
-  const lgfx::IFont *wFont =
-      uiFontIsSmooth(g_ui.fontId) ? &fonts::DejaVu24 : &fonts::FreeSansBold12pt7b;
-  paintSpriteLabelWithFont(tft, g_widSpr, g_widSlot, wFont,
-                           uiFontIsSmooth(g_ui.fontId), buf, "ODO 99999",
-                           "SVC DUE!", UI_WIDGET_X, UI_WIDGET_Y,
-                           UI_FONT_SIZE_WIDGET, col, true);
+  /* Always use crisp 8-bit anti-aliased small VLW for telemetry widget! */
+  const SmoothFontPair *sp = getSmoothFontPair(g_ui.fontId);
+  const uint8_t *wVlw = (sp != nullptr) ? sp->smallVlw : getUiSmoothSmallFont();
+  paintSmoothLabel(tft, g_widSpr, g_widSlot, wVlw, buf, "ODO 88888", "SVC DUE!",
+                   UI_WIDGET_X, UI_WIDGET_Y, UI_FONT_SIZE_WIDGET * 1.15f, col,
+                   true);
 }
 
 void uiPaintStatusIcons(Tft &tft, bool svcDue, bool recActive, bool nightActive,
                         bool force) {
-  if (force || svcDue != g_lastSvcIcon) {
+  /* Placed in clean inner pocket (r ~ 94..109px), well inside spdArc (rIn=132)
+   * and clear of RPM, Speed, Gear, Widget, and High-Beam arc.
+   * On full redraw (force), skip clearing boxes for inactive icons so custom
+   * small-radius arcs are never overwritten. */
+  if (svcDue != g_lastSvcIcon || (force && svcDue)) {
     g_lastSvcIcon = svcDue;
-    uiDrawIconWrench(tft, 118, 294, svcDue ? COL_WARN : COL_BG, COL_BG);
+    uiDrawIconWrench(tft, 122, 272, svcDue ? COL_WARN : COL_BG, COL_BG);
   }
-  if (force || recActive != g_lastRecIcon) {
-    g_lastRecIcon = recActive;
-    uiDrawIconRec(tft, 242, 294, recActive, COL_ERR, COL_BG);
-  }
-  if (force || nightActive != g_lastNightIcon) {
+  if (nightActive != g_lastNightIcon || (force && nightActive)) {
     g_lastNightIcon = nightActive;
-    uiDrawIconMoon(tft, 180, 48, nightActive, COL_ACCENT, COL_BG);
+    uiDrawIconMoon(tft, 238, 272, nightActive, COL_ACCENT, COL_BG);
+  }
+  if (recActive != g_lastRecIcon || (force && recActive)) {
+    g_lastRecIcon = recActive;
+    uiDrawIconRec(tft, 238, 106, recActive, COL_ERR, COL_BG);
   }
 }
 

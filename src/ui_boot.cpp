@@ -14,33 +14,6 @@ static void bootDelay(uint32_t ms) {
   }
 }
 
-static void bootClearBox(Tft &tft, int16_t x, int16_t y, uint16_t w,
-                         uint16_t h) {
-  if (w == 0 || h == 0) {
-    return;
-  }
-  int32_t x0 = (int32_t)x - 2;
-  int32_t y0 = (int32_t)y - 2;
-  int32_t x1 = (int32_t)x + (int32_t)w + 2;
-  int32_t y1 = (int32_t)y + (int32_t)h + 2;
-  if (x0 < 0) {
-    x0 = 0;
-  }
-  if (y0 < 0) {
-    y0 = 0;
-  }
-  if (x1 > UI_SIZE) {
-    x1 = UI_SIZE;
-  }
-  if (y1 > UI_SIZE) {
-    y1 = UI_SIZE;
-  }
-  if (x1 > x0 && y1 > y0) {
-    tft.fillRect((int16_t)x0, (int16_t)y0, (int16_t)(x1 - x0),
-                 (int16_t)(y1 - y0), COL_BG);
-  }
-}
-
 static void bootPaintSection(Tft &tft, uint8_t k, uint16_t color) {
   const float sec = arcSectionSweep();
   const float gap = arcGapSweep();
@@ -69,31 +42,37 @@ static void bootSweep(Tft &tft) {
 
 void uiDrawBootLogoOnly(Tft &tft) {
   const BootLogoRam &logo = bootLogoGet();
-  if (logo.valid && logo.w > 0 && logo.h > 0) {
+  if (logo.valid && logo.fmt == LOGO_FMT_JPG && logo.len > 0) {
+    const int cy = (logo.h > 210) ? UI_CY : 146;
+    tft.drawJpg(logo.data, logo.len, UI_CX, cy, 0, 0, 0, 0, 1.0f, 1.0f,
+                lgfx::datum_t::middle_center);
+  } else if (logo.valid && logo.fmt == LOGO_FMT_MONO && logo.w > 0 &&
+             logo.h > 0) {
     const int16_t x0 = (int16_t)(UI_CX - (int)logo.w / 2);
-    const int16_t y0 = (int16_t)(148 - (int)logo.h / 2);
+    const int16_t y0 = (int16_t)(146 - (int)logo.h / 2);
     const uint16_t col = logo.color565 ? logo.color565 : COL_TEXT;
-    tft.drawBitmap(x0, y0, logo.bits, logo.w, logo.h, col, COL_BG);
+    tft.drawBitmap(x0, y0, logo.data, logo.w, logo.h, col, COL_BG);
   } else {
     uiDrawDefaultBootLogo(tft, UI_CX, 140, COL_TEXT, COL_ACCENT, COL_BG);
   }
 }
 
 static void bootShowSplash(Tft &tft, bool serviceDue) {
+  const BootLogoRam &logo = bootLogoGet();
+  const bool fullScreenJpg =
+      UI_BOOT_LOGO && logo.valid && logo.fmt == LOGO_FMT_JPG && logo.h > 210;
+
   if (UI_BOOT_LOGO) {
     uiDrawBootLogoOnly(tft);
   }
 
-  int16_t x1 = 0, y1 = 0, x2 = 0, y2 = 0;
-  uint16_t w1 = 0, h1 = 0, w2 = 0, h2 = 0;
-  if (UI_BOOT_SHOW_VER) {
+  if (UI_BOOT_SHOW_VER && !fullScreenJpg) {
     const int textY = UI_BOOT_LOGO ? 228 : 150;
     const int verY = UI_BOOT_LOGO ? 260 : 192;
     uiDrawTextCentered(tft, "ENDURO", UI_CX, textY, UI_FONT_SIZE_BOOT, COL_TEXT,
-                       false, &x1, &y1, &w1, &h1);
+                       false);
     uiDrawTextCentered(tft, ENDURO_FW_VERSION, UI_CX, verY,
-                       UI_FONT_SIZE_BOOT * 0.8f, COL_DIM, false, &x2, &y2, &w2,
-                       &h2);
+                       UI_FONT_SIZE_BOOT * 0.8f, COL_DIM, false);
   }
 
   if (serviceDue) {
@@ -110,13 +89,11 @@ static void bootShowSplash(Tft &tft, bool serviceDue) {
     bootDelay(hold);
   }
 
-  if (UI_BOOT_LOGO) {
-    tft.fillRect(UI_CX - 82, 56, 164, 170, COL_BG);
-  }
-  bootClearBox(tft, x1, y1, w1, h1);
-  bootClearBox(tft, x2, y2, w2, h2);
-  if (serviceDue) {
-    tft.fillRect(UI_CX - 76, 280, 152, 32, COL_BG);
+  /* Cleanly clear splash area before main UI renders */
+  tft.fillScreen(COL_BG);
+  if (ARC_SHOW_OUTER_RING) {
+    tft.drawCircle(UI_CX, UI_CY, UI_RING_R, COL_RING);
+    tft.drawCircle(UI_CX, UI_CY, UI_RING_R - 1, COL_RING);
   }
 }
 

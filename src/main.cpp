@@ -38,6 +38,8 @@ void serialPrintDiagLine();
 
 /* ---- Dual-core shared IPC ---- */
 #if defined(ARDUINO_ARCH_RP2040)
+/* Give Core 1 a dedicated 8 KB stack for smooth 8-bit VLW anti-aliased fonts. */
+bool core1_separate_stack = true;
 mutex_t g_ipcMutex;
 #endif
 ClusterSnapshot g_ipcSnap = {};

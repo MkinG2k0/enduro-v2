@@ -6,7 +6,7 @@
 static const UiCfg kUiDefaults = {
     12000, 5000, 8000, 1000, 165, 15, 220.0f, 260.0f, 3.5f, 2.0f,
     false /* rev */, false /* sym */, false, true /* ticks */, true, true, true,
-    true, true, 7 /* FreeSansBold18 */,
+    true, true, 8 /* Roboto Bold VLW smooth */,
     3.05f, 0.8f, 1.8f, 1.0f, 72, 248, -90.0f, 40.0f, 165, 10,
     false, true, 400, 12,
     false, 8000, 120,

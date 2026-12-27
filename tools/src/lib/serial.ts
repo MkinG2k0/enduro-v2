@@ -475,7 +475,29 @@ export class EnduroSerial {
       }
       await this.send(`LOGO DATA ${hex}`)
       onProgress?.(Math.min(99, Math.round(((i + slice.length) / bytes.length) * 100)))
-      await new Promise((r) => setTimeout(r, 8))
+      await new Promise((r) => setTimeout(r, 6))
+    }
+    await this.send('LOGO END')
+    onProgress?.(100)
+  }
+
+  async uploadLogoJpg(
+    w: number,
+    h: number,
+    bytes: Uint8Array,
+    onProgress?: (pct: number) => void,
+  ): Promise<void> {
+    await this.send(`LOGO JPG ${bytes.length} ${w} ${h}`)
+    const chunkSize = 90 /* 90 bytes -> 120 base64 chars + 'LOGO B64 ' (9) = 129 < 160 */
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      const slice = bytes.subarray(i, Math.min(bytes.length, i + chunkSize))
+      let bin = ''
+      for (let j = 0; j < slice.length; j++) {
+        bin += String.fromCharCode(slice[j])
+      }
+      await this.send(`LOGO B64 ${btoa(bin)}`)
+      onProgress?.(Math.min(99, Math.round(((i + slice.length) / bytes.length) * 100)))
+      await new Promise((r) => setTimeout(r, 4))
     }
     await this.send('LOGO END')
     onProgress?.(100)

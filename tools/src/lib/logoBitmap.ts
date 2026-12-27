@@ -5,8 +5,81 @@ export interface LogoBitmapResult {
   previewDataUrl: string
 }
 
+export interface LogoJpgResult {
+  w: number
+  h: number
+  bytes: Uint8Array
+  quality: number
+  previewDataUrl: string
+}
+
+export const LOGO_JPG_MAX_BYTES = 49152 /* 48 KB */
+
 /**
- * Convert an HTMLImageElement into a packed 1-bit MSB-first monochrome bitmap
+ * Convert an image (PNG/JPG/WebP/SVG) into a compressed full-color JPEG
+ * sized for GC9B72 (up to 360x360) with optional circular crop on pure black bg.
+ * Automatically lowers quality if needed to stay under 48 KB.
+ */
+export async function convertImageToJpg(
+  img: HTMLImageElement,
+  maxDim: number,
+  qualityPct: number,
+  circleCrop: boolean,
+  bgHex = '#000000',
+): Promise<LogoJpgResult> {
+  const clampedMax = Math.max(48, Math.min(360, Math.round(maxDim)))
+  let w: number
+  let h: number
+  if (circleCrop) {
+    w = clampedMax
+    h = clampedMax
+  } else {
+    const scale = Math.min(clampedMax / Math.max(1, img.width), clampedMax / Math.max(1, img.height))
+    w = Math.max(16, Math.min(360, Math.round(img.width * scale)))
+    h = Math.max(16, Math.min(360, Math.round(img.height * scale)))
+  }
+
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = bgHex
+  ctx.fillRect(0, 0, w, h)
+
+  ctx.save()
+  if (circleCrop) {
+    ctx.beginPath()
+    ctx.arc(w / 2, h / 2, Math.min(w, h) / 2, 0, Math.PI * 2)
+    ctx.clip()
+    /* Cover fit inside circle */
+    const coverScale = Math.max(w / Math.max(1, img.width), h / Math.max(1, img.height))
+    const dw = img.width * coverScale
+    const dh = img.height * coverScale
+    ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh)
+  } else {
+    ctx.drawImage(img, 0, 0, w, h)
+  }
+  ctx.restore()
+
+  const toBlob = (q: number) =>
+    new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('JPEG encode failed'))), 'image/jpeg', q)
+    })
+
+  let q = Math.max(0.25, Math.min(0.96, qualityPct / 100))
+  let blob = await toBlob(q)
+  while (blob.size > LOGO_JPG_MAX_BYTES && q > 0.25) {
+    q = Math.max(0.25, Number((q - 0.08).toFixed(2)))
+    blob = await toBlob(q)
+  }
+
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  const previewDataUrl = canvas.toDataURL('image/jpeg', q)
+  return { w, h, bytes, quality: Math.round(q * 100), previewDataUrl }
+}
+
+/**
+ * Convert an HTMLImageElement into a packed 1-bit MSB-first monochrome/vector stencil
  * compatible with LovyanGFX drawBitmap() and Enduro RP2040 /logo.bin.
  */
 export function convertImageTo1Bit(
@@ -76,12 +149,12 @@ export function convertImageTo1Bit(
   return { w, h, bytes, previewDataUrl: prev.toDataURL('image/png') }
 }
 
-export function exportLogoCpp(w: number, h: number, bytes: Uint8Array): string {
+export function exportLogoCpp(w: number, h: number, bytes: Uint8Array, isJpg = false): string {
   const lines: string[] = [
-    `// Enduro 1-bit Boot Logo (${w}x${h}, ${bytes.length} bytes)`,
+    `// Enduro Boot Logo (${isJpg ? 'Full-color JPEG' : '1-bit Mono'}, ${w}x${h}, ${bytes.length} bytes)`,
     `static constexpr uint16_t kCustomLogoW = ${w};`,
     `static constexpr uint16_t kCustomLogoH = ${h};`,
-    `static const uint8_t kCustomLogoBits[${bytes.length}] = {`,
+    `static const uint8_t kCustomLogoData[${bytes.length}] = {`,
   ]
   for (let i = 0; i < bytes.length; i += 16) {
     const chunk = Array.from(bytes.subarray(i, i + 16))

@@ -15,12 +15,13 @@ static constexpr int UI_RING_R = 177;
 
 /* ---- fontId in g_ui (runtime / constructor / EEPROM) ----
  * 0 Font0 · 1 TomThumb · 2 Mono12 · 3 MonoBold12
- * 4 FreeSans12 · 5 FreeSansBold12
- * 6 FreeSans18 · 7 FreeSansBold18 (default)
- * 8 Orbitron24 (smooth) · 9 Orbitron32 (smooth)
- * 10 DejaVu24 (smooth) · 11 DejaVu40 (smooth)
+ * 4 FreeSans12 · 5 FreeSansBold12 · 6 FreeSans18 · 7 FreeSansBold18
+ * 8 Roboto Bold (VLW smooth, default) · 9 Roboto Medium (VLW)
+ * 10 Exo 2 Bold (VLW) · 11 Chakra Petch Bold (VLW)
+ * 12 Orbitron Bold (VLW) · 13 DIN / Bahnschrift Bold (VLW)
+ * 14 Russo One (VLW) · 15 Montserrat Bold (VLW)
  */
-static constexpr uint8_t UI_FONT_MAX_ID = 11;
+static constexpr uint8_t UI_FONT_MAX_ID = 15;
 
 /* ---- Widget modes (bottom / custom info slot on main screen) ---- */
 enum WidgetMode : uint8_t {

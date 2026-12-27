@@ -638,30 +638,30 @@ export function renderCluster(
     /* v19 Telemetry Widget slot */
     if (c.showWidget) {
       const wInfo = formatWidgetPreview(c.widgetMode, stats, c)
-      const wFontId = c.fontId >= 8 ? 10 : 5
+      const wFontId = c.fontId >= 8 ? c.fontId : 8
       const box = drawTextAnchored(
         ctx,
         wInfo.text,
         c.widgetX,
         c.widgetY,
         wFontId,
-        c.szWidget,
+        c.szWidget * 0.9,
         wInfo.color,
         true,
       )
       boxes.widget = { ...box, id: 'widget' }
     }
 
-    /* Night moon mini icon preview */
+    /* Night moon mini icon preview (inner pocket right of Gear, clear of arcs) */
     const nightActive = c.nightMode || (c.nightAutoHb && p.prevHb)
     if (nightActive) {
       ctx.fillStyle = rgb565ToHex(c.colAccent)
       ctx.beginPath()
-      ctx.arc(180, 48, 6, 0, Math.PI * 2)
+      ctx.arc(238, 272, 6, 0, Math.PI * 2)
       ctx.fill()
       ctx.fillStyle = colBg
       ctx.beginPath()
-      ctx.arc(183, 46, 5, 0, Math.PI * 2)
+      ctx.arc(241, 270, 5, 0, Math.PI * 2)
       ctx.fill()
     }
   }

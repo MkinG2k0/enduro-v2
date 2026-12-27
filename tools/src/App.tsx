@@ -623,9 +623,13 @@ export default function App() {
           onBbToggleRec={handleBbToggleRec}
           onBbLoadFile={handleBbLoadFile}
           onBbClearAll={handleBbClearAll}
-          onUploadLogo={async (w, h, color565, bytes, onProgress) => {
+          onUploadLogoMono={async (w, h, color565, bytes, onProgress) => {
             if (!serialRef.current?.isConnected) throw new Error('Плата не подключена')
             await serialRef.current.uploadLogo(w, h, color565, bytes, onProgress)
+          }}
+          onUploadLogoJpg={async (w, h, bytes, onProgress) => {
+            if (!serialRef.current?.isConnected) throw new Error('Плата не подключена')
+            await serialRef.current.uploadLogoJpg(w, h, bytes, onProgress)
           }}
         />
 

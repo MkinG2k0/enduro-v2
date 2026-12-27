@@ -85,10 +85,16 @@ interface RightInspectorProps {
   onBbToggleRec: () => void
   onBbLoadFile: (name: string) => void
   onBbClearAll: () => void
-  onUploadLogo: (
+  onUploadLogoMono: (
     w: number,
     h: number,
     color565: number,
+    bytes: Uint8Array,
+    onProgress: (pct: number) => void,
+  ) => Promise<void>
+  onUploadLogoJpg: (
+    w: number,
+    h: number,
     bytes: Uint8Array,
     onProgress: (pct: number) => void,
   ) => Promise<void>
@@ -138,7 +144,8 @@ export function RightInspector({
   onBbToggleRec,
   onBbLoadFile,
   onBbClearAll,
-  onUploadLogo,
+  onUploadLogoMono,
+  onUploadLogoJpg,
 }: RightInspectorProps) {
   const [rawCmd, setRawCmd] = useState('')
   const meta = META[selected]
@@ -604,7 +611,8 @@ export function RightInspector({
               config={config}
               connected={connected}
               onChangeConfig={(p) => onChange(p)}
-              onUploadLogo={onUploadLogo}
+              onUploadLogoMono={onUploadLogoMono}
+              onUploadLogoJpg={onUploadLogoJpg}
               onSendRaw={onSendRaw}
             />
           )}
@@ -794,7 +802,7 @@ function SwitchRow({
 function FontSelect({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
     <div className="space-y-1">
-      <Label>Шрифт (0–7 растр · 8–11 сглаж.)</Label>
+      <Label>Шрифт (0–7 растр · 8–15 гладкие VLW)</Label>
       <Select value={String(value)} onValueChange={(v) => onChange(Number(v))}>
         <SelectTrigger>
           <SelectValue />

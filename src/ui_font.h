@@ -1,15 +1,19 @@
 /**
- * Runtime font face from g_ui.fontId (LovyanGFX).
+ * Runtime font selection from g_ui.fontId (LovyanGFX).
  * 0..7: Classic bitmap & GFXFF fonts.
- * 8..11: Smooth anti-aliased fonts (Orbitron & DejaVu).
+ * 8..15: True 8-bit anti-aliased VLW smooth fonts (Roboto, Exo 2, Chakra Petch,
+ *        Orbitron, DIN/Bahnschrift, Russo One, Montserrat).
  */
 #pragma once
 
 #include "lgfx_enduro.h"
+#include "smooth_fonts.h"
 #include "ui_colors.h"
 #include "ui_config.h"
 
-inline bool uiFontIsSmooth(uint8_t fontId) { return fontId >= 8; }
+inline bool uiFontIsSmooth(uint8_t fontId) {
+  return fontId >= SMOOTH_FONT_BASE_ID;
+}
 
 inline const lgfx::IFont *uiFontFace(void) {
   switch (g_ui.fontId) {
@@ -27,14 +31,6 @@ inline const lgfx::IFont *uiFontFace(void) {
     return &fonts::FreeSans18pt7b;
   case 7:
     return &fonts::FreeSansBold18pt7b;
-  case 8:
-    return &fonts::Orbitron_Light_24;
-  case 9:
-    return &fonts::Orbitron_Light_32;
-  case 10:
-    return &fonts::DejaVu24;
-  case 11:
-    return &fonts::DejaVu40;
   case 4:
   default:
     return &fonts::FreeSans12pt7b;
@@ -47,15 +43,28 @@ inline void uiDrawTextCentered(Tft &tft, const char *text, int anchorX,
                                int16_t *outY = nullptr,
                                uint16_t *outW = nullptr,
                                uint16_t *outH = nullptr) {
-  tft.setFont(uiFontFace());
-  const float s = (size < 0.25f) ? 0.25f : size;
+  const SmoothFontPair *sp = getSmoothFontPair(g_ui.fontId);
+  float s = (size < 0.25f) ? 0.25f : size;
+  bool loadedVlw = false;
+  if (sp != nullptr) {
+    tft.loadFont(sp->smallVlw);
+    loadedVlw = true;
+    /* Normalize against ~24px VLW small face so szBoot=1.0 looks natural */
+    s = s * 1.15f;
+  } else {
+    tft.setFont(uiFontFace());
+  }
   tft.setTextSize(s);
-  tft.setTextColor(color, COL_BG);
+  tft.setTextColor((uint16_t)color, (uint16_t)COL_BG);
   tft.setTextDatum(vCenter ? middle_center : top_center);
 
   const int32_t w = tft.textWidth(text);
   const int32_t h = tft.fontHeight();
   tft.drawString(text, anchorX, anchorY);
+
+  if (loadedVlw) {
+    tft.unloadFont();
+  }
 
   if (outX != nullptr) {
     *outX = (int16_t)(anchorX - w / 2);
