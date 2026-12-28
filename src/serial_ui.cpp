@@ -281,6 +281,10 @@ static bool setKey(const char *k, const char *v) {
     decodeFmtStr(v, g_ui.fmtGear, sizeof(g_ui.fmtGear));
   } else if (!strcmp(k, "fmtWid")) {
     decodeFmtStr(v, g_ui.fmtWid, sizeof(g_ui.fmtWid));
+  } else if (!strcmp(k, "showGearLbl")) {
+    g_ui.showGearLbl = iv != 0;
+  } else if (!strcmp(k, "showWidLbl")) {
+    g_ui.showWidLbl = iv != 0;
   } else {
     return false;
   }
@@ -433,7 +437,8 @@ void serialUiDump() {
 
   Serial.print(F("UIK fmtGear=")); printFmtEncoded(g_ui.fmtGear);
   Serial.print(F(" fmtWid=")); printFmtEncoded(g_ui.fmtWid);
-  Serial.println();
+  Serial.print(F(" showGearLbl=")); Serial.print(g_ui.showGearLbl ? 1 : 0);
+  Serial.print(F(" showWidLbl=")); Serial.println(g_ui.showWidLbl ? 1 : 0);
 
   for (uint8_t id = 1; id < THEME_COUNT; id++) {
     const ThemeOverride &ov = g_ui.themeCustom[id - 1];

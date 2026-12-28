@@ -38,6 +38,8 @@ static const UiCfg kUiDefaults = {
     {},
     /* v22: custom text templates */
     "${value_1} RPM", "", "", "",
+    /* v23: optional card header captions */
+    true /* showGearLbl */, true /* showWidLbl */,
 };
 
 UiCfg g_ui = kUiDefaults;
@@ -46,8 +48,9 @@ static constexpr int kEepromBase = 0;
 static constexpr uint16_t kEepromMagic = 0xE201;
 static constexpr uint8_t kEepromVerV19 = 19;
 static constexpr uint8_t kEepromVerV20 = 20;
-static constexpr uint8_t kEepromVerPrev = 21; /* v21 -> v22 migration */
-static constexpr uint8_t kEepromVer = 22;     /* v22: custom text templates */
+static constexpr uint8_t kEepromVerV21 = 21;
+static constexpr uint8_t kEepromVerPrev = 22; /* v22 -> v23 migration */
+static constexpr uint8_t kEepromVer = 23;     /* v23: showGearLbl / showWidLbl */
 static constexpr size_t kEepromBytes = 1024;
 
 struct EepromUiHdr {
@@ -325,8 +328,27 @@ bool uiCfgLoad() {
     return true;
   }
 
-  /* Seamless v21 → v22 migration (keeps all v21 settings + custom themes) */
+  /* Seamless v22 → v23 migration (keeps all v22 settings + templates) */
   if (hdr.ver == kEepromVerPrev) {
+    static constexpr size_t kV22Size = offsetof(UiCfg, showGearLbl);
+    UiCfg cfg = kUiDefaults;
+    uint8_t *dst = reinterpret_cast<uint8_t *>(&cfg);
+    for (size_t i = 0; i < kV22Size; i++) {
+      dst[i] = EEPROM.read(cfgAddr + (int)i);
+    }
+    uint16_t stored = 0;
+    EEPROM.get(cfgAddr + (int)kV22Size, stored);
+    const uint16_t expect = crc16(dst, kV22Size);
+    if (stored != expect) {
+      return false;
+    }
+    uiCfgSanitize(cfg);
+    g_ui = cfg;
+    return true;
+  }
+
+  /* Seamless v21 → v23 migration (keeps all v21 settings + custom themes) */
+  if (hdr.ver == kEepromVerV21) {
     static constexpr size_t kV21Size = offsetof(UiCfg, fmtRpm);
     UiCfg cfg = kUiDefaults;
     uint8_t *dst = reinterpret_cast<uint8_t *>(&cfg);

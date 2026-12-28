@@ -484,6 +484,13 @@ export function RightInspector({
                 checked={config.showGear}
                 onChange={(v) => onChange({ showGear: v })}
               />
+              {config.themeId !== 0 && (
+                <SwitchRow
+                  label="Подпись «GEAR»"
+                  checked={config.showGearLbl}
+                  onChange={(v) => onChange({ showGearLbl: v })}
+                />
+              )}
               {activeCustomId && activeOverride ? (
                 <>
                   {themeBanner}
@@ -580,6 +587,13 @@ export function RightInspector({
                 checked={config.showWidget}
                 onChange={(v) => onChange({ showWidget: v })}
               />
+              {config.themeId !== 0 && (
+                <SwitchRow
+                  label="Подпись «HOURS / TRIP»"
+                  checked={config.showWidLbl}
+                  onChange={(v) => onChange({ showWidLbl: v })}
+                />
+              )}
               <div className="space-y-1">
                 <Label>Активный показатель (переключается кнопкой GP11)</Label>
                 <Select

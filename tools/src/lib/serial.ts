@@ -52,7 +52,7 @@ export function buildUiLines(c: ClusterConfig): string[] {
     `UI widgetY=${c.widgetY} szWidget=${c.szWidget} serviceIntHr=${c.serviceIntHr} bootLogo=${b(c.bootLogo)}`,
     `UI logAuto=${b(c.logAuto)} logHz=${c.logHz} themeId=${c.themeId} smoothAnim=${b(c.smoothAnim)}`,
     `UI fmtRpm=${encodeFmtStr(c.fmtRpm, 19)} fmtSpd=${encodeFmtStr(c.fmtSpd, 19)}`,
-    `UI fmtGear=${encodeFmtStr(c.fmtGear, 15)} fmtWid=${encodeFmtStr(c.fmtWid, 19)}`,
+    `UI fmtGear=${encodeFmtStr(c.fmtGear, 15)} fmtWid=${encodeFmtStr(c.fmtWid, 19)} showGearLbl=${b(c.showGearLbl)} showWidLbl=${b(c.showWidLbl)}`,
   ]
 }
 
@@ -177,6 +177,8 @@ const KEY_MAP: Record<string, keyof ClusterConfig> = {
   fmtSpd: 'fmtSpd',
   fmtGear: 'fmtGear',
   fmtWid: 'fmtWid',
+  showGearLbl: 'showGearLbl',
+  showWidLbl: 'showWidLbl',
 }
 
 export function parseKvTokens(line: string): Record<string, string> {

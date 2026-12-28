@@ -1932,20 +1932,17 @@ function renderNothingGlyph(
   drawNothingCurvedCardCanvas(ctx, 'left', 234, 174, th.cardRadius, 168, th.surface, th.border)
   drawNothingCurvedCardCanvas(ctx, 'right', 234, 186, th.cardRadius, 168, th.surface, th.border)
 
-  /* Left Card: GEAR + accent dot + optically centered Ndot gear digit */
+  /* Left Card: optional GEAR caption (no dot) + optically centered Ndot gear digit */
   if (c.showGear) {
-    const isN = p.prevGear === 0
-    ctx.save()
-    ctx.font = `600 12px ${ff}`
-    ctx.fillStyle = th.dim
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'middle'
-    ctx.fillText('GEAR', 56, 252)
-    ctx.fillStyle = isN ? th.ok : cut && cutBright ? th.text : th.accent
-    ctx.beginPath()
-    ctx.arc(158, 252, 4.2, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
+    if (c.showGearLbl) {
+      ctx.save()
+      ctx.font = `600 12px ${ff}`
+      ctx.fillStyle = th.dim
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('GEAR', 56, 252)
+      ctx.restore()
+    }
 
     let gearCol = th.text
     if (cut && !cutBright) gearCol = th.err
@@ -1955,33 +1952,28 @@ function renderNothingGlyph(
     const gDotR = clamp(Math.round(3 * tl7.gearMul), 2, 5)
     const gw = measureNdotBmpW(gStr, gPitch, gDotR)
     const gh = 6 * gPitch + gDotR * 2
-    drawNdotBmpStr(ctx, Math.round(124 - gw / 2) + tl7.gearDx, Math.round(296 - gh / 2) + tl7.gearDy, gStr, gPitch, gDotR, gearCol)
+    const gearCy = c.showGearLbl ? 296 : 286
+    drawNdotBmpStr(ctx, Math.round(124 - gw / 2) + tl7.gearDx, Math.round(gearCy - gh / 2) + tl7.gearDy, gStr, gPitch, gDotR, gearCol)
   }
 
-  /* Right Card: Widget label + REC (same y=252 row) + Widget value + HB circle (x=198 axis) */
+  /* Right Card: optional HOURS caption (no REC dot) + Widget value + HB circle (x=198 axis) */
   ctx.save()
   if (c.showWidget) {
-    ctx.font = `600 12px ${ff}`
-    ctx.fillStyle = th.dim
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(wBase7.label === 'MOTO HRS' ? 'HOURS' : wBase7.label, 198 + tl7.widDx, 252 + tl7.widDy)
+    if (c.showWidLbl) {
+      ctx.font = `600 12px ${ff}`
+      ctx.fillStyle = th.dim
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(wBase7.label === 'MOTO HRS' ? 'HOURS' : wBase7.label, 198 + tl7.widDx, 252 + tl7.widDy)
+    }
 
+    const widCy = c.showWidLbl ? 285 : c.showHb ? 273 : 287
     ctx.font = `700 ${Math.round(21 * tl7.widMul)}px ${ff}`
     ctx.fillStyle = wBase7.color === th.err ? th.err : th.text
-    ctx.fillText(fmtWidText(c, wBase7.text, rpmShown7, spdInt7, p.prevGear, stats), 198 + tl7.widDx, 285 + tl7.widDy)
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(fmtWidText(c, wBase7.text, rpmShown7, spdInt7, p.prevGear, stats), 198 + tl7.widDx, widCy + tl7.widDy)
   }
-
-  const recBlink = Math.sin(anim.timeSec * 4) >= 0
-  ctx.fillStyle = c.logAuto ? (recBlink ? th.err : lerpColor(th.surface, th.err, 0.45)) : th.track
-  ctx.beginPath()
-  ctx.arc(270, 252, 4.2, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.font = `600 10px ${ff}`
-  ctx.fillStyle = c.logAuto ? th.text : th.dim
-  ctx.textAlign = 'left'
-  ctx.textBaseline = 'middle'
-  ctx.fillText('REC', 278, 252.5)
 
   if (c.showHb) {
     drawHeadlightIcon(ctx, 206 + tl7.hbDx, 319 + tl7.hbDy, 1.0, p.prevHb ? th.hb : lerpColor(th.surface, th.dim, 0.32))

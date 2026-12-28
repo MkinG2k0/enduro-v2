@@ -58,6 +58,7 @@ ${([1, 2, 3, 4, 5, 6, 7] as CustomThemeId[])
     },
     /* v22: custom text templates */
     ${cStrLit(c.fmtRpm, 19)}, ${cStrLit(c.fmtSpd, 19)}, ${cStrLit(c.fmtGear, 15)}, ${cStrLit(c.fmtWid, 19)},
+    ${b(c.showGearLbl)}, ${b(c.showWidLbl)},
 };
 `
 }

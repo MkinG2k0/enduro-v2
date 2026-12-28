@@ -317,6 +317,9 @@ export interface ClusterConfig {
   fmtSpd: string
   fmtGear: string
   fmtWid: string
+  /* v23: optional card header captions (GEAR / HOURS) */
+  showGearLbl: boolean
+  showWidLbl: boolean
 }
 
 export interface PreviewState {
@@ -533,6 +536,8 @@ export const DEFAULTS: ClusterConfig = {
   fmtSpd: '',
   fmtGear: '',
   fmtWid: '',
+  showGearLbl: true,
+  showWidLbl: true,
 }
 
 export const DEFAULT_PREVIEW: PreviewState = {

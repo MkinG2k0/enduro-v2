@@ -171,6 +171,9 @@ struct UiCfg {
   char fmtSpd[20];
   char fmtGear[16];
   char fmtWid[20];
+  /* ---- v23: optional card header captions (GEAR / HOURS) ---- */
+  bool showGearLbl;
+  bool showWidLbl;
 };
 
 struct StatsView;

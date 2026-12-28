@@ -2710,8 +2710,8 @@ static void drawNothingChrome(Tft &tft) {
   drawNothingCurvedCard(tft, 186, 234, 346, 354, cardR, 168.0f, th.surface,
                         th.border, th.bg);
 
-  /* Static GEAR label inside left card (exact same y=252 baseline & size as HOURS) */
-  if (g_ui.showGear) {
+  /* Static GEAR label inside left card (optional via showGearLbl) */
+  if (g_ui.showGear && g_ui.showGearLbl) {
     tft.loadFont(getUiSmoothSmallFont());
     tft.setTextSize(0.62f);
     tft.setTextColor((uint16_t)th.dim, (uint16_t)th.surface);
@@ -2746,12 +2746,6 @@ static void drawNothingGearNdot(Tft &tft, int gear, bool cut, uint8_t cutPhase,
                                 uint8_t animTick) {
   const ThemeStyle th = uiThemeStyle(THEME_NOTHING_GLYPH);
   const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
-  const bool isN = (gear == 0);
-
-  /* Accent dot at top-right of left card (same y=252 row as GEAR / HOURS / REC) */
-  const uint16_t dotCol =
-      isN ? th.ok : (cut && cutPhase == 0 ? th.text : th.accent);
-  tft.fillCircle(158, 252, 4, dotCol);
 
   uint16_t glyphCol = th.text;
   if (cut && cutPhase != 0) {
@@ -2779,8 +2773,9 @@ static void drawNothingGearNdot(Tft &tft, int gear, bool cut, uint8_t cutPhase,
   const int16_t gh = 6 * gPitch + gDotR * 2;
   drawNdotBmpStr(spr, ((int16_t)gwBox - gw) / 2, ((int16_t)ghBox - gh) / 2,
                  gbuf, gPitch, gDotR, kCol);
+  const int16_t gearCy = g_ui.showGearLbl ? 296 : 286;
   spr.pushSprite(&tft, clampPos(124 - (int16_t)(gwBox / 2) + tl.gearDx, gwBox),
-                 clampPos(296 - (int16_t)(ghBox / 2) + tl.gearDy, ghBox));
+                 clampPos(gearCy - (int16_t)(ghBox / 2) + tl.gearDy, ghBox));
 }
 
 static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
@@ -2900,43 +2895,28 @@ static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
     const uint16_t valCol = (wcol == th.err) ? th.err : th.text;
     if (force || valCol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
       const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
-      const char *shortLbl =
-          (strcmp(wlbl, "MOTO HRS") == 0) ? "HOURS" : wlbl;
-      const int16_t lx = clampPos(198 + tl.widDx, 64);
-      const int16_t ly = clampPos(243 + tl.widDy, 18);
-      tft.fillRect(lx, ly, 64, 18, th.surface);
-      tft.loadFont(getUiSmoothSmallFont());
-      tft.setTextSize(0.62f);
-      tft.setTextColor((uint16_t)th.dim, (uint16_t)th.surface);
-      tft.setTextDatum(lgfx::middle_left);
-      tft.drawString(shortLbl, lx, ly + 9);
-      tft.unloadFont();
+      if (g_ui.showWidLbl) {
+        const char *shortLbl =
+            (strcmp(wlbl, "MOTO HRS") == 0) ? "HOURS" : wlbl;
+        const int16_t lx = clampPos(198 + tl.widDx, 80);
+        const int16_t ly = clampPos(243 + tl.widDy, 18);
+        tft.fillRect(lx, ly, 80, 18, th.surface);
+        tft.loadFont(getUiSmoothSmallFont());
+        tft.setTextSize(0.62f);
+        tft.setTextColor((uint16_t)th.dim, (uint16_t)th.surface);
+        tft.setTextDatum(lgfx::middle_left);
+        tft.drawString(shortLbl, lx, ly + 9);
+        tft.unloadFont();
+      }
 
+      const int16_t widTop = g_ui.showWidLbl ? 272 : (g_ui.showHb ? 260 : 274);
       paintSprText(tft, g_widSpr, clampPos(198 + tl.widDx, 102),
-                   clampPos(272 + tl.widDy, 26), 102, 26, sp->smallVlw,
+                   clampPos(widTop + tl.widDy, 26), 102, 26, sp->smallVlw,
                    0.94f * tl.widMul, wbuf, valCol, th.surface,
                    lgfx::middle_left, 0);
       strncpy(g_lastWid, wbuf, sizeof(g_lastWid) - 1);
       g_lastWidCol = valCol;
     }
-  }
-
-  /* REC indicator inside right card (smooth font aligned on y=252 with HOURS/GEAR) */
-  if (force || snap.recActive != g_lastRec ||
-      (snap.recActive && recPulse != g_lastRecPulse)) {
-    const uint16_t rDot =
-        snap.recActive
-            ? ((recPulse < 2) ? th.err : uiColorLerp565(th.surface, th.err, 120))
-            : th.track;
-    const uint16_t rTxt = snap.recActive ? th.text : th.dim;
-    tft.fillRect(264, 243, 48, 18, th.surface);
-    tft.fillCircle(270, 252, 4, rDot);
-    tft.loadFont(getUiSmoothSmallFont());
-    tft.setTextSize(0.50f);
-    tft.setTextColor((uint16_t)rTxt, (uint16_t)th.surface);
-    tft.setTextDatum(lgfx::middle_left);
-    tft.drawString("REC", 278, 252);
-    tft.unloadFont();
   }
 
   /* HB circle indicator aligned on the x=198 content axis inside right card */
