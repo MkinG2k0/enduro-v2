@@ -360,6 +360,7 @@ export class EnduroSerial {
   private lineBuf = ''
   private cb: SerialCallbacks
   private collector: LineCollector | null = null
+  private boardCustomThemes = new Set<CustomThemeId>()
 
   constructor(cb: SerialCallbacks) {
     this.cb = cb
@@ -420,6 +421,7 @@ export class EnduroSerial {
     this.reader = null
     this.writer = null
     this.port = null
+    this.boardCustomThemes.clear()
     this.cb.onStatus(false, 'Отключено')
   }
 
@@ -518,7 +520,14 @@ export class EnduroSerial {
       (l) => l === 'UI END',
       3500,
     )
-    return parseUiDumpLines(lines)
+    const parsed = parseUiDumpLines(lines)
+    this.boardCustomThemes.clear()
+    for (const id of [1, 2, 3, 4, 5, 6, 7] as CustomThemeId[]) {
+      if (parsed.themeCustom?.[id]?.enabled) {
+        this.boardCustomThemes.add(id)
+      }
+    }
+    return parsed
   }
 
   async listLogs(): Promise<BlackboxFile[]> {
@@ -600,6 +609,15 @@ export class EnduroSerial {
   async pushAll(c: ClusterConfig, p: PreviewState, sendSet: boolean): Promise<void> {
     for (const line of buildUiLines(c)) {
       await this.send(line)
+    }
+    for (const id of [1, 2, 3, 4, 5, 6, 7] as CustomThemeId[]) {
+      const enabled = Boolean(c.themeCustom?.[id]?.enabled)
+      if (!enabled && this.boardCustomThemes.has(id)) {
+        await this.send(buildThemeResetLine(id))
+        this.boardCustomThemes.delete(id)
+      } else if (enabled) {
+        this.boardCustomThemes.add(id)
+      }
     }
     for (const line of buildThemeLines(c)) {
       await this.send(line)

@@ -1,7 +1,7 @@
 /**
  * Enduro UI config — defaults match Enduro Studio (tools/).
  * Runtime fields live in g_ui (Serial / Web Serial can update).
- * Version: v20
+ * Version: v21
  */
 #pragma once
 

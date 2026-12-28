@@ -7,6 +7,21 @@ static bool g_blReady = false;
 static bool g_nightActive = false;
 static float g_currentLevel = 0.0f;
 static uint32_t g_lastTickMs = 0;
+static int16_t g_lastAppliedPwm = -1;
+
+static void applyBlPwm(uint8_t pwm) {
+  if ((int16_t)pwm == g_lastAppliedPwm) {
+    return;
+  }
+  g_lastAppliedPwm = pwm;
+  if (pwm == 0) {
+    digitalWrite(PIN_TFT_BLK, LOW);
+  } else if (pwm >= 255) {
+    digitalWrite(PIN_TFT_BLK, HIGH);
+  } else {
+    analogWrite(PIN_TFT_BLK, pwm);
+  }
+}
 
 static uint8_t pctToPwm(uint8_t pct) {
   if (pct == 0) {
@@ -29,23 +44,31 @@ static uint8_t pctToPwm(uint8_t pct) {
 }
 
 void backlightBegin() {
-  pinMode(PIN_TFT_BLK, OUTPUT);
 #if defined(ARDUINO_ARCH_RP2040)
+  pinMode(PIN_TFT_BLK, OUTPUT_12MA);
   analogWriteFreq(1000);
   analogWriteRange(255);
+#else
+  pinMode(PIN_TFT_BLK, OUTPUT);
 #endif
   g_nightActive = g_ui.nightMode;
   /* Start dark (0%) so Core 1 finishes TFT init/first frame before smooth fade-in. */
   g_currentLevel = 0.0f;
-  analogWrite(PIN_TFT_BLK, 0);
+  g_lastAppliedPwm = -1;
+  applyBlPwm(0);
   g_lastTickMs = millis();
   g_blReady = true;
 }
 
 void backlightForceOff() {
+#if defined(ARDUINO_ARCH_RP2040)
+  pinMode(PIN_TFT_BLK, OUTPUT_12MA);
+#else
   pinMode(PIN_TFT_BLK, OUTPUT);
-  analogWrite(PIN_TFT_BLK, 0);
+#endif
   g_currentLevel = 0.0f;
+  g_lastAppliedPwm = -1;
+  applyBlPwm(0);
 }
 
 void backlightSetNightOverride(bool night) {
@@ -88,5 +111,5 @@ void backlightTick(bool highBeamOn) {
   } else {
     g_currentLevel = (float)targetPct;
   }
-  analogWrite(PIN_TFT_BLK, pctToPwm((uint8_t)(g_currentLevel + 0.5f)));
+  applyBlPwm(pctToPwm((uint8_t)(g_currentLevel + 0.5f)));
 }

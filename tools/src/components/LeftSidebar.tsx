@@ -106,7 +106,7 @@ export function LeftSidebar({
       <div className="px-3.5 pt-3.5 pb-2.5 flex items-center justify-between">
         <div>
           <div className="text-xs font-semibold text-white tracking-tight">Enduro Studio</div>
-          <div className="text-[10px] text-zinc-500 font-mono">GC9B72 · 360×360 · v20</div>
+          <div className="text-[10px] text-zinc-500 font-mono">GC9B72 · 360×360 · v21</div>
         </div>
         <div className="h-6 w-6 rounded-lg bg-blue-500/15 border border-blue-500/30 flex items-center justify-center">
           <Gauge className="h-3.5 w-3.5 text-blue-400" />
@@ -141,15 +141,16 @@ export function LeftSidebar({
                     )}
                   >
                     <div className="flex items-center justify-between w-full gap-1">
-                      <span className="text-[11px] font-semibold truncate flex items-center gap-1">
-                        {t.name}
-                        {t.id !== 0 && config.themeCustom?.[t.id]?.enabled && (
-                          <span
-                            className="h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0"
-                            title="Тема изменена"
-                          />
-                        )}
-                      </span>
+                      <span className="text-[10.5px] font-semibold truncate">{t.name}</span>
+                      {t.id !== 0 && config.themeCustom?.[t.id]?.enabled && (
+                        <span
+                          className="h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0"
+                          title="Тема изменена"
+                        />
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between w-full gap-1">
+                      <span className="text-[9.5px] text-zinc-500 truncate">{t.short}</span>
                       <span className="flex items-center gap-0.5 shrink-0">
                         {t.swatches.map((hex, i) => (
                           <span
@@ -160,7 +161,6 @@ export function LeftSidebar({
                         ))}
                       </span>
                     </div>
-                    <span className="text-[9.5px] text-zinc-500 truncate w-full">{t.short}</span>
                   </button>
                 )
               })}

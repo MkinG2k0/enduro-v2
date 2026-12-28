@@ -47,6 +47,9 @@ type DragState =
       startY: number
       origX: number
       origY: number
+      zeroCx: number
+      zeroCy: number
+      moved: boolean
     }
   | {
       kind: 'resize'
@@ -55,6 +58,9 @@ type DragState =
       startY: number
       origSize: number
       boxH: number
+      sx: -1 | 1
+      sy: -1 | 1
+      moved: boolean
     }
 
 const SCREEN_LABELS: Record<0 | 1 | 2 | 3, string> = {
@@ -90,8 +96,8 @@ export function ClusterCanvas({
   const boxesRef = useRef<Partial<Record<SelectionId, LayerBox>>>({})
   const [boxes, setBoxes] = useState<Partial<Record<SelectionId, LayerBox>>>({})
   const [cutBright, setCutBright] = useState(false)
-  const [snapX, setSnapX] = useState(false)
-  const [snapY, setSnapY] = useState(false)
+  const [snapLineX, setSnapLineX] = useState<number | null>(null)
+  const [snapLineY, setSnapLineY] = useState<number | null>(null)
   const dragRef = useRef<DragState | null>(null)
   const animRef = useRef<ThemeAnimState>({
     rpm: preview.prevRpm,
@@ -185,6 +191,10 @@ export function ClusterCanvas({
     const onMove = (e: PointerEvent) => {
       const d = dragRef.current
       if (!d) return
+      if (!d.moved) {
+        if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 2) return
+        d.moved = true
+      }
       const dx = (e.clientX - d.startX) / zoom
       const dy = (e.clientY - d.startY) / zoom
 
@@ -200,8 +210,8 @@ export function ClusterCanvas({
           const nearY = Math.abs(ny) <= 4
           if (nearX) nx = 0
           if (nearY) ny = 0
-          setSnapX(nearX)
-          setSnapY(nearY)
+          setSnapLineX(nearX ? d.zeroCx : null)
+          setSnapLineY(nearY ? d.zeroCy : null)
           const bStyle = getBaseThemeStyle(tid)
           const patchOv = {
             ...(baseOv ?? {
@@ -262,8 +272,8 @@ export function ClusterCanvas({
         const nearY = Math.abs(ny - UI_CY) <= 4
         if (nearX) nx = UI_CX
         if (nearY) ny = UI_CY
-        setSnapX(nearX)
-        setSnapY(nearY)
+        setSnapLineX(nearX ? UI_CX : null)
+        setSnapLineY(nearY ? UI_CY : null)
 
         if (d.id === 'speed') onChangeConfig({ spdX: nx, spdY: ny }, false)
         else if (d.id === 'rpm') onChangeConfig({ rpmX: nx, rpmY: ny }, false)
@@ -271,8 +281,8 @@ export function ClusterCanvas({
         else if (d.id === 'widget') onChangeConfig({ widgetX: nx, widgetY: ny }, false)
       } else {
         const curCfg = latestRef.current.config
-        const delta = Math.max(-180, Math.min(180, dx * 0.5 + dy * 0.5))
-        const scaleFactor = 1 + delta / Math.max(40, d.boxH * 1.4)
+        const delta = Math.max(-180, Math.min(180, dx * d.sx * 0.5 + dy * d.sy * 0.5))
+        const scaleFactor = 1 + delta / Math.max(40, d.boxH * 1.1)
         if (curCfg.themeId !== 0) {
           const tid = curCfg.themeId
           const existing = curCfg.themeCustom?.[tid]
@@ -330,27 +340,106 @@ export function ClusterCanvas({
     }
 
     const onUp = () => {
-      if (!dragRef.current) return
+      const d = dragRef.current
+      if (!d) return
       dragRef.current = null
-      setSnapX(false)
-      setSnapY(false)
-      onChangeConfig({}, true)
+      setSnapLineX(null)
+      setSnapLineY(null)
+      if (d.moved) {
+        onChangeConfig({}, true)
+      }
     }
 
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
     }
   }, [zoom, onChangeConfig])
 
+  const beginMoveLayer = (id: DraggableLayerId, b: LayerBox, e: React.PointerEvent) => {
+    let origX = 0
+    let origY = 0
+    if (config.themeId !== 0) {
+      const tl = getThemeLayout(config.themeId, config)
+      origX =
+        id === 'speed'
+          ? tl.spdDx
+          : id === 'rpm'
+            ? tl.rpmDx
+            : id === 'gear'
+              ? tl.gearDx
+              : id === 'widget'
+                ? tl.widDx
+                : tl.hbDx
+      origY =
+        id === 'speed'
+          ? tl.spdDy
+          : id === 'rpm'
+            ? tl.rpmDy
+            : id === 'gear'
+              ? tl.gearDy
+              : id === 'widget'
+                ? tl.widDy
+                : tl.hbDy
+    } else if (id !== 'hb') {
+      origX =
+        id === 'speed'
+          ? config.spdX
+          : id === 'rpm'
+            ? config.rpmX
+            : id === 'gear'
+              ? config.gearX
+              : config.widgetX
+      origY =
+        id === 'speed'
+          ? config.spdY
+          : id === 'rpm'
+            ? config.rpmY
+            : id === 'gear'
+              ? config.gearY
+              : config.widgetY
+    } else {
+      return
+    }
+    dragRef.current = {
+      kind: 'move',
+      id,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX,
+      origY,
+      zeroCx: config.themeId !== 0 ? b.cx - origX : UI_CX,
+      zeroCy: config.themeId !== 0 ? b.cy - origY : UI_CY,
+      moved: false,
+    }
+  }
+
   const handleCanvasPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (mode !== 'edit' || screen !== 0) return
+    e.preventDefault()
     const rect = e.currentTarget.getBoundingClientRect()
     const pt = {
       x: ((e.clientX - rect.left) / rect.width) * UI_SIZE,
       y: ((e.clientY - rect.top) / rect.height) * UI_SIZE,
+    }
+
+    /* Prefer dragging the currently selected draggable layer if clicking inside its box */
+    const selBox = boxesRef.current[selected]
+    if (
+      selBox &&
+      selBox.draggable &&
+      (selected === 'speed' || selected === 'rpm' || selected === 'gear' || selected === 'widget' || selected === 'hb') &&
+      pt.x >= selBox.x - 4 &&
+      pt.x <= selBox.x + selBox.w + 4 &&
+      pt.y >= selBox.y - 4 &&
+      pt.y <= selBox.y + selBox.h + 4
+    ) {
+      beginMoveLayer(selected, selBox, e)
+      return
     }
 
     const order: SelectionId[] = ['hb', 'widget', 'gear', 'speed', 'rpm', 'spdArc', 'rpmArc', 'outerRing']
@@ -367,77 +456,27 @@ export function ClusterCanvas({
         }
         continue
       }
-      if (config.themeId !== 0 && (id === 'rpmArc' || id === 'spdArc' || id === 'outerRing')) {
-        if (id === 'outerRing') {
-          const dist = Math.hypot(pt.x - UI_CX, pt.y - UI_CY)
-          if (dist >= 164 && dist <= 182) {
-            onSelect(id)
-            return
-          }
-          continue
+      if (config.themeId !== 0 && id === 'outerRing') {
+        const dist = Math.hypot(pt.x - UI_CX, pt.y - UI_CY)
+        if (dist >= 164 && dist <= 182) {
+          onSelect(id)
+          return
         }
+        continue
       }
       if (pt.x >= b.x - 4 && pt.x <= b.x + b.w + 4 && pt.y >= b.y - 4 && pt.y <= b.y + b.h + 4) {
         onSelect(id)
         if (b.draggable && (id === 'speed' || id === 'rpm' || id === 'gear' || id === 'widget' || id === 'hb')) {
-          let origX = 0
-          let origY = 0
-          if (config.themeId !== 0) {
-            const tl = getThemeLayout(config.themeId, config)
-            origX =
-              id === 'speed'
-                ? tl.spdDx
-                : id === 'rpm'
-                  ? tl.rpmDx
-                  : id === 'gear'
-                    ? tl.gearDx
-                    : id === 'widget'
-                      ? tl.widDx
-                      : tl.hbDx
-            origY =
-              id === 'speed'
-                ? tl.spdDy
-                : id === 'rpm'
-                  ? tl.rpmDy
-                  : id === 'gear'
-                    ? tl.gearDy
-                    : id === 'widget'
-                      ? tl.widDy
-                      : tl.hbDy
-          } else if (id !== 'hb') {
-            origX =
-              id === 'speed'
-                ? config.spdX
-                : id === 'rpm'
-                  ? config.rpmX
-                  : id === 'gear'
-                    ? config.gearX
-                    : config.widgetX
-            origY =
-              id === 'speed'
-                ? config.spdY
-                : id === 'rpm'
-                  ? config.rpmY
-                  : id === 'gear'
-                    ? config.gearY
-                    : config.widgetY
-          }
-          dragRef.current = {
-            kind: 'move',
-            id,
-            startX: e.clientX,
-            startY: e.clientY,
-            origX,
-            origY,
-          }
+          beginMoveLayer(id, b, e)
         }
         return
       }
     }
   }
 
-  const startResize = (id: DraggableLayerId, e: React.PointerEvent) => {
+  const startResize = (id: DraggableLayerId, sx: -1 | 1, sy: -1 | 1, e: React.PointerEvent) => {
     e.stopPropagation()
+    e.preventDefault()
     const b = boxesRef.current[id]
     if (!b) return
     let origSize = 100
@@ -468,6 +507,9 @@ export function ClusterCanvas({
       startY: e.clientY,
       origSize,
       boxH: b.h,
+      sx,
+      sy,
+      moved: false,
     }
   }
 
@@ -559,18 +601,18 @@ export function ClusterCanvas({
             <svg
               viewBox={`0 0 ${UI_SIZE} ${UI_SIZE}`}
               className={cn(
-                'absolute inset-0 w-full h-full',
-                mode === 'edit' && screen === 0 && config.themeId === 0
-                  ? 'cursor-crosshair'
+                'absolute inset-0 w-full h-full select-none',
+                mode === 'edit' && screen === 0
+                  ? 'cursor-crosshair touch-none'
                   : 'pointer-events-none',
               )}
               onPointerDown={handleCanvasPointerDown}
             >
-              {snapX && (
-                <line x1={UI_CX} y1={0} x2={UI_CX} y2={UI_SIZE} stroke="#3b82f6" strokeWidth={0.8} strokeDasharray="3 3" opacity={0.85} />
+              {snapLineX !== null && (
+                <line x1={snapLineX} y1={0} x2={snapLineX} y2={UI_SIZE} stroke="#3b82f6" strokeWidth={0.8} strokeDasharray="3 3" opacity={0.85} />
               )}
-              {snapY && (
-                <line x1={0} y1={UI_CY} x2={UI_SIZE} y2={UI_CY} stroke="#3b82f6" strokeWidth={0.8} strokeDasharray="3 3" opacity={0.85} />
+              {snapLineY !== null && (
+                <line x1={0} y1={snapLineY} x2={UI_SIZE} y2={snapLineY} stroke="#3b82f6" strokeWidth={0.8} strokeDasharray="3 3" opacity={0.85} />
               )}
 
               {activeBox && (
@@ -611,25 +653,37 @@ export function ClusterCanvas({
 
               {activeBox && isTextSelected && activeBox.resizable && (
                 <>
-                  {[
-                    [activeBox.x, activeBox.y],
-                    [activeBox.x + activeBox.w, activeBox.y],
-                    [activeBox.x, activeBox.y + activeBox.h],
-                    [activeBox.x + activeBox.w, activeBox.y + activeBox.h],
-                  ].map(([hx, hy], idx) => (
-                    <rect
+                  {(
+                    [
+                      [activeBox.x, activeBox.y, -1, -1, 'cursor-nwse-resize'],
+                      [activeBox.x + activeBox.w, activeBox.y, 1, -1, 'cursor-nesw-resize'],
+                      [activeBox.x, activeBox.y + activeBox.h, -1, 1, 'cursor-nesw-resize'],
+                      [activeBox.x + activeBox.w, activeBox.y + activeBox.h, 1, 1, 'cursor-nwse-resize'],
+                    ] as const
+                  ).map(([hx, hy, sx, sy, cursorCls], idx) => (
+                    <g
                       key={idx}
-                      x={hx - 3.5}
-                      y={hy - 3.5}
-                      width={7}
-                      height={7}
-                      rx={1}
-                      fill="#ffffff"
-                      stroke="#3b82f6"
-                      strokeWidth={1.5}
-                      className="cursor-nwse-resize"
-                      onPointerDown={(e) => startResize(selected, e)}
-                    />
+                      className={cursorCls}
+                      onPointerDown={(e) => startResize(selected, sx, sy, e)}
+                    >
+                      <rect
+                        x={hx - 8}
+                        y={hy - 8}
+                        width={16}
+                        height={16}
+                        fill="transparent"
+                      />
+                      <rect
+                        x={hx - 3.5}
+                        y={hy - 3.5}
+                        width={7}
+                        height={7}
+                        rx={1}
+                        fill="#ffffff"
+                        stroke="#3b82f6"
+                        strokeWidth={1.5}
+                      />
+                    </g>
                   ))}
                 </>
               )}

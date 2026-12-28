@@ -51,7 +51,6 @@ void uiReload() {
   g_tft->setRotation(g_ui.rotation);
   g_lastScreen = 255;
   resetState();
-  uiDrawChrome();
 }
 
 void uiDrawChrome() {

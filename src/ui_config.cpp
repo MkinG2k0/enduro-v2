@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <string.h>
 
-/* GC9B72 360×360 — preset from Enduro Studio (v20) */
+/* GC9B72 360×360 — preset from Enduro Studio (v21) */
 static const UiCfg kUiDefaults = {
     12000, 5000, 8000, 1000, 165, 15, 220.0f, 260.0f, 3.5f, 2.0f,
     false /* rev */, false /* sym */, false, true /* ticks */, true, true, true,

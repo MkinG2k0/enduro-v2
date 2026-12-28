@@ -12,7 +12,7 @@ import {
 import { DEFAULTS, DEFAULT_STATS, THEME_OPTIONS, diffConfigKeys } from './types'
 import { exportCppDefaults, exportJsonConfig, parseJsonConfig } from './exportCpp'
 import { formatWidgetPreview } from './renderCluster'
-import { getThemeStyle } from './renderThemes'
+import { getThemeBoxes, getThemeStyle } from './renderThemes'
 
 describe('Enduro v20 Serial Protocol, Themes & Sync', () => {
   it('keeps every buildUiLines command strictly under firmware kLineMax (160 chars)', () => {
@@ -202,5 +202,43 @@ describe('Enduro v20 Serial Protocol, Themes & Sync', () => {
       expect(out.text.length).toBeGreaterThan(2)
       expect(out.color.startsWith('#')).toBe(true)
     }
+  })
+
+  it('scales theme hitboxes with pct and omits hidden layers', () => {
+    const base = getThemeBoxes(7, { ...DEFAULTS, themeId: 7 })
+    expect(base.speed?.draggable).toBe(true)
+    expect(base.speed?.resizable).toBe(true)
+
+    const scaled = getThemeBoxes(7, {
+      ...DEFAULTS,
+      themeId: 7,
+      showRpm: false,
+      themeCustom: {
+        7: {
+          enabled: true,
+          bg: 0,
+          surface: 0x10a2,
+          border: 0x3186,
+          ring: 0x2104,
+          track: 0x18c3,
+          text: 0xffff,
+          dim: 0x9cd3,
+          accent: 0xd0c4,
+          ok: 0xffff,
+          warn: 0xffff,
+          err: 0xd0c4,
+          hb: 0xd0c4,
+          cardRadius: 12,
+          spdDx: -20,
+          spdDy: 15,
+          spdPct: 140,
+        },
+      },
+    })
+    expect(scaled.rpm).toBeUndefined()
+    expect(scaled.speed?.cx).toBeCloseTo((base.speed?.cx ?? 0) - 20, 2)
+    expect(scaled.speed?.cy).toBeCloseTo((base.speed?.cy ?? 0) + 15, 2)
+    expect(scaled.speed?.w).toBeCloseTo((base.speed?.w ?? 0) * 1.4, 2)
+    expect(scaled.speed?.h).toBeCloseTo((base.speed?.h ?? 0) * 1.4, 2)
   })
 })

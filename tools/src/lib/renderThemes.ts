@@ -337,6 +337,15 @@ export function getThemeLayout(themeId: ThemeId, config?: ClusterConfig): ThemeL
 /** Accurate clickable & draggable hitboxes for every theme (#1..#7) on the 360×360 canvas. */
 export function getThemeBoxes(themeId: ThemeId, config?: ClusterConfig): Partial<Record<SelectionId, LayerBox>> {
   const tl = getThemeLayout(themeId, config)
+  const showSpeed = config ? config.showSpeed : true
+  const showRpm = config ? config.showRpm : true
+  const showGear = config ? config.showGear : true
+  const showWidget = config ? config.showWidget : true
+  const showHb = config ? config.showHb : true
+  const showArc = config ? config.showArc : true
+  const showSpdArc = config ? config.showSpdArc : true
+  const showOuterRing = config ? config.showOuterRing : true
+
   const mk = (
     id: SelectionId,
     x: number,
@@ -347,92 +356,89 @@ export function getThemeBoxes(themeId: ThemeId, config?: ClusterConfig): Partial
     dy = 0,
     draggable = false,
     resizable = false,
-  ): LayerBox => ({
-    id,
-    x: x + dx,
-    y: y + dy,
-    w,
-    h,
-    cx: x + dx + w / 2,
-    cy: y + dy + h / 2,
-    draggable,
-    resizable,
-  })
-  const ring = mk('outerRing', 3, 3, 354, 354)
+    mul = 1,
+  ): LayerBox => {
+    const cx = x + dx + w / 2
+    const cy = y + dy + h / 2
+    const sw = Math.max(16, w * mul)
+    const sh = Math.max(14, h * mul)
+    return {
+      id,
+      x: cx - sw / 2,
+      y: cy - sh / 2,
+      w: sw,
+      h: sh,
+      cx,
+      cy,
+      draggable,
+      resizable,
+    }
+  }
+  const out: Partial<Record<SelectionId, LayerBox>> = {}
+  const add = (cond: boolean, box: LayerBox) => {
+    if (cond) out[box.id] = box
+  }
+  add(showOuterRing, mk('outerRing', 3, 3, 354, 354))
   switch (themeId) {
     case 1: /* Apex Halo */
-      return {
-        outerRing: ring,
-        rpmArc: mk('rpmArc', 18, 18, 324, 324),
-        rpm: mk('rpm', 126, 72, 108, 42, tl.rpmDx, tl.rpmDy, true, true),
-        speed: mk('speed', 96, 126, 168, 104, tl.spdDx, tl.spdDy, true, true),
-        gear: mk('gear', 150, 244, 60, 60, tl.gearDx, tl.gearDy, true, true),
-        hb: mk('hb', 230, 258, 32, 32, tl.hbDx, tl.hbDy, true, false),
-        widget: mk('widget', 120, 308, 120, 28, tl.widDx, tl.widDy, true, true),
-      }
+      add(showArc, mk('rpmArc', 18, 18, 324, 324))
+      add(showRpm, mk('rpm', 126, 72, 108, 42, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
+      add(showSpeed, mk('speed', 96, 126, 168, 104, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
+      add(showGear, mk('gear', 150, 244, 60, 60, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
+      add(showHb, mk('hb', 230, 258, 32, 32, tl.hbDx, tl.hbDy, true, false))
+      add(showWidget, mk('widget', 120, 308, 120, 28, tl.widDx, tl.widDy, true, true, tl.widMul))
+      return out
     case 2: /* Tactical Pill */
-      return {
-        outerRing: ring,
-        rpmArc: mk('rpmArc', 16, 60, 68, 240),
-        spdArc: mk('spdArc', 276, 60, 68, 240),
-        gear: mk('gear', 152, 56, 56, 56, tl.gearDx, tl.gearDy, true, true),
-        hb: mk('hb', 214, 66, 36, 34, tl.hbDx, tl.hbDy, true, false),
-        speed: mk('speed', 62, 128, 236, 102, tl.spdDx, tl.spdDy, true, true),
-        rpm: mk('rpm', 86, 248, 94, 42, tl.rpmDx, tl.rpmDy, true, true),
-        widget: mk('widget', 184, 248, 94, 42, tl.widDx, tl.widDy, true, true),
-      }
+      add(showArc, mk('rpmArc', 16, 60, 68, 240))
+      add(showSpdArc, mk('spdArc', 276, 60, 68, 240))
+      add(showGear, mk('gear', 152, 56, 56, 56, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
+      add(showHb, mk('hb', 214, 66, 36, 34, tl.hbDx, tl.hbDy, true, false))
+      add(showSpeed, mk('speed', 114, 138, 168, 82, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
+      add(showRpm, mk('rpm', 86, 248, 94, 42, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
+      add(showWidget, mk('widget', 184, 248, 94, 42, tl.widDx, tl.widDy, true, true, tl.widMul))
+      return out
     case 3: /* Pixel Pods */
-      return {
-        outerRing: ring,
-        rpmArc: mk('rpmArc', 16, 16, 328, 140),
-        spdArc: mk('spdArc', 64, 280, 232, 72),
-        rpm: mk('rpm', 112, 52, 136, 36, tl.rpmDx, tl.rpmDy, true, true),
-        speed: mk('speed', 36, 128, 174, 96, tl.spdDx, tl.spdDy, true, true),
-        gear: mk('gear', 222, 128, 96, 96, tl.gearDx, tl.gearDy, true, true),
-        widget: mk('widget', 96, 256, 116, 38, tl.widDx, tl.widDy, true, true),
-        hb: mk('hb', 219, 256, 38, 38, tl.hbDx, tl.hbDy, true, false),
-      }
+      add(showArc, mk('rpmArc', 16, 16, 328, 140))
+      add(showSpdArc, mk('spdArc', 64, 280, 232, 72))
+      add(showRpm, mk('rpm', 112, 52, 136, 36, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
+      add(showSpeed, mk('speed', 36, 128, 174, 96, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
+      add(showGear, mk('gear', 222, 128, 96, 96, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
+      add(showWidget, mk('widget', 96, 256, 116, 38, tl.widDx, tl.widDy, true, true, tl.widMul))
+      add(showHb, mk('hb', 219, 256, 38, 38, tl.hbDx, tl.hbDy, true, false))
+      return out
     case 4: /* Rally Horizon */
-      return {
-        outerRing: ring,
-        rpmArc: mk('rpmArc', 16, 16, 328, 164),
-        speed: mk('speed', 48, 140, 168, 88, tl.spdDx, tl.spdDy, true, true),
-        gear: mk('gear', 232, 140, 60, 88, tl.gearDx, tl.gearDy, true, true),
-        widget: mk('widget', 78, 266, 100, 44, tl.widDx, tl.widDy, true, true),
-        rpm: mk('rpm', 186, 266, 92, 44, tl.rpmDx, tl.rpmDy, true, true),
-        hb: mk('hb', 158, 306, 44, 24, tl.hbDx, tl.hbDy, true, false),
-      }
+      add(showArc, mk('rpmArc', 16, 16, 328, 164))
+      add(showSpeed, mk('speed', 48, 140, 168, 88, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
+      add(showGear, mk('gear', 232, 140, 60, 88, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
+      add(showWidget, mk('widget', 78, 266, 100, 44, tl.widDx, tl.widDy, true, true, tl.widMul))
+      add(showRpm, mk('rpm', 186, 266, 92, 44, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
+      add(showHb, mk('hb', 158, 306, 44, 24, tl.hbDx, tl.hbDy, true, false))
+      return out
     case 5: /* Neon Split */
-      return {
-        outerRing: ring,
-        rpmArc: mk('rpmArc', 16, 16, 328, 180),
-        spdArc: mk('spdArc', 64, 280, 232, 72),
-        rpm: mk('rpm', 124, 74, 112, 42, tl.rpmDx, tl.rpmDy, true, true),
-        speed: mk('speed', 94, 132, 172, 84, tl.spdDx, tl.spdDy, true, true),
-        gear: mk('gear', 86, 228, 66, 66, tl.gearDx, tl.gearDy, true, true),
-        widget: mk('widget', 170, 236, 116, 24, tl.widDx, tl.widDy, true, true),
-        hb: mk('hb', 170, 260, 112, 18, tl.hbDx, tl.hbDy, true, false),
-      }
+      add(showArc, mk('rpmArc', 16, 16, 328, 180))
+      add(showSpdArc, mk('spdArc', 64, 280, 232, 72))
+      add(showRpm, mk('rpm', 124, 74, 112, 42, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
+      add(showSpeed, mk('speed', 94, 132, 172, 84, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
+      add(showGear, mk('gear', 100, 224, 64, 64, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
+      add(showWidget, mk('widget', 170, 236, 116, 24, tl.widDx, tl.widDy, true, true, tl.widMul))
+      add(showHb, mk('hb', 170, 260, 112, 18, tl.hbDx, tl.hbDy, true, false))
+      return out
     case 6: /* Pixel 8-Bit */
-      return {
-        outerRing: ring,
-        rpm: mk('rpm', 70, 40, 220, 32, tl.rpmDx, tl.rpmDy, true, true),
-        rpmArc: mk('rpmArc', 46, 78, 268, 38),
-        speed: mk('speed', 38, 126, 168, 116, tl.spdDx, tl.spdDy, true, true),
-        gear: mk('gear', 216, 126, 96, 116, tl.gearDx, tl.gearDy, true, true),
-        widget: mk('widget', 64, 274, 144, 34, tl.widDx, tl.widDy, true, true),
-        hb: mk('hb', 216, 270, 62, 42, tl.hbDx, tl.hbDy, true, false),
-      }
+      add(showRpm, mk('rpm', 70, 40, 220, 32, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
+      add(showArc, mk('rpmArc', 46, 78, 268, 38))
+      add(showSpeed, mk('speed', 38, 126, 168, 116, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
+      add(showGear, mk('gear', 216, 126, 96, 116, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
+      add(showWidget, mk('widget', 64, 274, 144, 34, tl.widDx, tl.widDy, true, true, tl.widMul))
+      add(showHb, mk('hb', 216, 270, 62, 42, tl.hbDx, tl.hbDy, true, false))
+      return out
     case 7: /* Nothing Glyph */
-      return {
-        outerRing: ring,
-        rpmArc: mk('rpmArc', 10, 10, 340, 168),
-        rpm: mk('rpm', 92, 92, 176, 26, tl.rpmDx, tl.rpmDy, true, true),
-        speed: mk('speed', 66, 120, 230, 94, tl.spdDx, tl.spdDy, true, true),
-        gear: mk('gear', 32, 236, 142, 112, tl.gearDx, tl.gearDy, true, true),
-        widget: mk('widget', 186, 236, 142, 66, tl.widDx, tl.widDy, true, true),
-        hb: mk('hb', 198, 304, 34, 24, tl.hbDx, tl.hbDy, true, false),
-      }
+      add(showArc, mk('rpmArc', 10, 10, 340, 168))
+      add(showRpm, mk('rpm', 92, 92, 176, 26, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
+      add(showSpeed, mk('speed', 66, 120, 230, 94, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
+      add(showGear, mk('gear', 96, 260, 72, 72, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
+      add(showWidget, mk('widget', 186, 236, 142, 66, tl.widDx, tl.widDy, true, true, tl.widMul))
+      add(showHb, mk('hb', 198, 304, 34, 24, tl.hbDx, tl.hbDy, true, false))
+      return out
     default:
       return {}
   }
@@ -634,24 +640,35 @@ function renderApexHalo(
   ctx.fillRect(0, 0, UI_SIZE, UI_SIZE)
 
   const rArc = 154
-  drawRoundedArc(ctx, rArc, 16, 220, 260, th.track)
-
-  ctx.save()
-  for (let i = 0; i <= 12; i++) {
-    const deg = 220 - (i / 12) * 260
-    const maj = i % 2 === 0
-    const [x0, y0] = polar(138, deg)
-    const [x1, y1] = polar(maj ? 131 : 134, deg)
-    const lit = i / 12 <= rpmFrac + 0.01
-    ctx.strokeStyle = lit ? (i >= 10 ? '#ff4d4f' : i >= 8 ? '#fbbf24' : '#34d399') : '#2a303d'
-    ctx.lineWidth = maj ? 2.2 : 1.4
-    ctx.lineCap = 'round'
+  if (c.showOuterRing) {
+    ctx.save()
+    ctx.strokeStyle = th.ring
+    ctx.lineWidth = 1.5
     ctx.beginPath()
-    ctx.moveTo(x0, y0)
-    ctx.lineTo(x1, y1)
+    ctx.arc(UI_CX, UI_CY, UI_RING_R, 0, Math.PI * 2)
     ctx.stroke()
+    ctx.restore()
   }
-  ctx.restore()
+  if (c.showArc) {
+    drawRoundedArc(ctx, rArc, 16, 220, 260, th.track)
+
+    ctx.save()
+    for (let i = 0; i <= 12; i++) {
+      const deg = 220 - (i / 12) * 260
+      const maj = i % 2 === 0
+      const [x0, y0] = polar(138, deg)
+      const [x1, y1] = polar(maj ? 131 : 134, deg)
+      const lit = i / 12 <= rpmFrac + 0.01
+      ctx.strokeStyle = lit ? (i >= 10 ? th.err : i >= 8 ? th.warn : th.ok) : th.border
+      ctx.lineWidth = maj ? 2.2 : 1.4
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(x0, y0)
+      ctx.lineTo(x1, y1)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
 
   const stops: [number, string][] = cut
     ? [
@@ -931,7 +948,7 @@ function renderTacticalPill(
     ctx.textAlign = 'left'
     ctx.fillText(w.text, 192 + tl2.widDx, 258 + tl2.widDy)
     ctx.font = `600 10px ${ff}`
-    ctx.fillStyle = '#6c7589'
+    ctx.fillStyle = th.dim
     ctx.fillText(w.label, 192 + tl2.widDx, 277 + tl2.widDy)
   }
 
@@ -961,37 +978,51 @@ function renderPixelPods(
   const redThresh = c.cutOffEn && c.rpmCutOff > 0 ? c.rpmCutOff : c.rpmRed
   const cut = redThresh > 0 && anim.rpm >= redThresh
   const accent = cut ? th.err : rpmFrac > 0.72 ? th.warn : th.ok
-  const tintBg = cut ? '#261114' : th.surface
-  const trackCol = cut ? '#3a1a1f' : th.track
+  const tintBg = cut ? lerpColor(th.bg, th.err, 0.2) : th.surface
+  const trackCol = cut ? lerpColor(th.bg, th.err, 0.3) : th.track
+
+  if (c.showOuterRing) {
+    ctx.save()
+    ctx.strokeStyle = th.ring
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.arc(UI_CX, UI_CY, UI_RING_R, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+  }
 
   /* Top RPM arc + bead */
-  drawRoundedArc(ctx, 160, 8, 162, 144, trackCol)
-  drawRoundedArc(ctx, 160, 8, 162, 144 * rpmFrac, accent)
-  if (rpmFrac > 0.01) {
-    const [tx, ty] = polar(160, 162 - 144 * rpmFrac)
-    ctx.fillStyle = '#ffffff'
-    ctx.beginPath()
-    ctx.arc(tx, ty, 4.5, 0, Math.PI * 2)
-    ctx.fill()
+  if (c.showArc) {
+    drawRoundedArc(ctx, 160, 8, 162, 144, trackCol)
+    drawRoundedArc(ctx, 160, 8, 162, 144 * rpmFrac, accent)
+    if (rpmFrac > 0.01) {
+      const [tx, ty] = polar(160, 162 - 144 * rpmFrac)
+      ctx.fillStyle = th.text
+      ctx.beginPath()
+      ctx.arc(tx, ty, 4.5, 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
 
   /* Bottom Speed arc + bead */
-  drawRoundedArc(ctx, 160, 6, -45, 90, '#183024')
-  if (spdFrac > 0.01) {
-    const sw = 90 * spdFrac
-    ctx.save()
-    ctx.strokeStyle = '#6ee7b7'
-    ctx.lineWidth = 6
-    ctx.lineCap = 'round'
-    ctx.beginPath()
-    ctx.arc(UI_CX, UI_CY, 160, toCanvasRad(-135 + sw), toCanvasRad(-135), false)
-    ctx.stroke()
-    const [bx, by] = polar(160, -135 + sw)
-    ctx.fillStyle = '#ffffff'
-    ctx.beginPath()
-    ctx.arc(bx, by, 3.6, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
+  if (c.showSpdArc) {
+    drawRoundedArc(ctx, 160, 6, -45, 90, th.track)
+    if (spdFrac > 0.01) {
+      const sw = 90 * spdFrac
+      ctx.save()
+      ctx.strokeStyle = th.ok
+      ctx.lineWidth = 6
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.arc(UI_CX, UI_CY, 160, toCanvasRad(-135 + sw), toCanvasRad(-135), false)
+      ctx.stroke()
+      const [bx, by] = polar(160, -135 + sw)
+      ctx.fillStyle = th.text
+      ctx.beginPath()
+      ctx.arc(bx, by, 3.6, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
   }
 
   /* Top RPM */
@@ -1007,27 +1038,27 @@ function renderPixelPods(
   }
 
   /* Main Speed Pill Pod */
-  ctx.save()
-  ctx.fillStyle = tintBg
-  ctx.beginPath()
-  ctx.roundRect(36 + tl3.spdDx, 128 + tl3.spdDy, 174, 96, 46)
-  ctx.fill()
-  if (cut) {
-    ctx.strokeStyle = cutBright ? '#ffffff' : th.err
-    ctx.lineWidth = 2.2
-    ctx.stroke()
-  }
   if (c.showSpeed) {
+    ctx.save()
+    ctx.fillStyle = tintBg
+    ctx.beginPath()
+    ctx.roundRect(36 + tl3.spdDx, 128 + tl3.spdDy, 174, 96, 46)
+    ctx.fill()
+    if (cut) {
+      ctx.strokeStyle = cutBright ? th.text : th.err
+      ctx.lineWidth = 2.2
+      ctx.stroke()
+    }
     ctx.font = `800 ${Math.round(66 * tl3.spdMul)}px ${ff}`
-    ctx.fillStyle = cut ? '#fecaca' : th.text
+    ctx.fillStyle = cut ? lerpColor(th.err, th.text, 0.55) : th.text
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(String(Math.round(anim.spd)), 123 + tl3.spdDx, 174 + tl3.spdDy)
     ctx.font = `700 11px ${ff}`
-    ctx.fillStyle = cut ? '#f87171' : '#6ee7b7'
+    ctx.fillStyle = cut ? th.err : th.ok
     ctx.fillText('KM/H', 123 + tl3.spdDx, 210 + tl3.spdDy)
+    ctx.restore()
   }
-  ctx.restore()
 
   /* Right Circular Gear Pod */
   const gx = 266 + tl3.gearDx
@@ -1039,12 +1070,12 @@ function renderPixelPods(
     ctx.save()
     ctx.translate(gx, gy)
     ctx.scale(gScale, gScale)
-    ctx.fillStyle = isN ? '#0d222e' : tintBg
+    ctx.fillStyle = isN ? lerpColor(th.bg, th.accent, 0.16) : tintBg
     ctx.beginPath()
     ctx.arc(0, 0, gr, 0, Math.PI * 2)
     ctx.fill()
 
-    ctx.strokeStyle = isN ? '#16384a' : trackCol
+    ctx.strokeStyle = isN ? lerpColor(th.bg, th.accent, 0.3) : trackCol
     ctx.lineWidth = 7
     ctx.lineCap = 'round'
     ctx.beginPath()
@@ -1052,20 +1083,20 @@ function renderPixelPods(
     ctx.stroke()
 
     const gFrac = isN ? 1 : clamp(p.prevGear / 6, 0, 1)
-    const gCol = isN ? '#38bdf8' : accent
-    ctx.strokeStyle = anim.gearAnim > 0.2 ? lerpColor(gCol, '#ffffff', anim.gearAnim * 0.6) : gCol
+    const gCol = isN ? th.accent : accent
+    ctx.strokeStyle = anim.gearAnim > 0.2 ? lerpColor(gCol, th.text, anim.gearAnim * 0.6) : gCol
     ctx.beginPath()
     ctx.arc(0, 0, gr - 4, toCanvasRad(220), toCanvasRad(220 - 260 * gFrac), false)
     ctx.stroke()
 
     const beadRad = (220 - 260 * gFrac) * D2R
-    ctx.fillStyle = '#ffffff'
+    ctx.fillStyle = th.text
     ctx.beginPath()
     ctx.arc(Math.cos(beadRad) * (gr - 4), -Math.sin(beadRad) * (gr - 4), 3.6, 0, Math.PI * 2)
     ctx.fill()
 
     ctx.font = `800 34px ${ff}`
-    ctx.fillStyle = isN ? '#7dd3fc' : '#ecfccb'
+    ctx.fillStyle = isN ? th.accent : th.text
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(gearText(p.prevGear), 0, -3)
@@ -1114,48 +1145,60 @@ function renderRallyHorizon(
   const redThresh = c.cutOffEn && c.rpmCutOff > 0 ? c.rpmCutOff : c.rpmRed
   const cut = redThresh > 0 && anim.rpm >= redThresh
 
-  /* Top 180° segmented rally tach */
-  const segCount = 24
-  const gap = 2.2
-  const segSweep = (180 - (segCount - 1) * gap) / segCount
-  ctx.save()
-  for (let i = 0; i < segCount; i++) {
-    const t = (i + 1) / segCount
-    const a0 = 180 - i * (segSweep + gap)
-    const a1 = a0 - segSweep
-    const lit = i / segCount < rpmFrac
-    let col = th.track
-    if (lit) {
-      if (cut) col = cutBright ? '#ffffff' : th.err
-      else if (t > 0.83) col = th.err
-      else if (t > 0.65) col = '#ff7b00'
-      else col = lerpColor('#f59e0b', '#ff6b00', t / 0.65)
-    }
-    const extraR = (i / segCount) * 5
-    ctx.strokeStyle = col
-    ctx.lineWidth = 24 + extraR * 0.45
-    ctx.lineCap = 'butt'
+  if (c.showOuterRing) {
+    ctx.save()
+    ctx.strokeStyle = th.ring
+    ctx.lineWidth = 1.5
     ctx.beginPath()
-    ctx.arc(UI_CX, UI_CY, 148 + extraR * 0.2, toCanvasRad(a0), toCanvasRad(a1), false)
+    ctx.arc(UI_CX, UI_CY, UI_RING_R, 0, Math.PI * 2)
     ctx.stroke()
+    ctx.restore()
   }
-  ctx.restore()
 
-  /* Scale numbers 2..10 */
-  ctx.save()
-  ctx.font = `700 11px ${ff}`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  for (let k = 2; k <= 10; k += 2) {
-    const [tx, ty] = polar(118, 180 - (k / 12) * 180)
-    ctx.fillStyle = k >= 10 ? th.err : '#7a8496'
-    ctx.fillText(String(k), tx, ty)
-  }
-  ctx.restore()
+  /* Top 180° segmented rally tach */
+  if (c.showArc) {
+    const segCount = 24
+    const gap = 2.2
+    const segSweep = (180 - (segCount - 1) * gap) / segCount
+    ctx.save()
+    for (let i = 0; i < segCount; i++) {
+      const t = (i + 1) / segCount
+      const a0 = 180 - i * (segSweep + gap)
+      const a1 = a0 - segSweep
+      const lit = i / segCount < rpmFrac
+      let col = th.track
+      if (lit) {
+        if (cut) col = cutBright ? th.text : th.err
+        else if (t > 0.83) col = th.err
+        else if (t > 0.65) col = lerpColor(th.accent, th.err, 0.32)
+        else col = lerpColor(th.warn, th.accent, t / 0.65)
+      }
+      const extraR = (i / segCount) * 5
+      ctx.strokeStyle = col
+      ctx.lineWidth = 24 + extraR * 0.45
+      ctx.lineCap = 'butt'
+      ctx.beginPath()
+      ctx.arc(UI_CX, UI_CY, 148 + extraR * 0.2, toCanvasRad(a0), toCanvasRad(a1), false)
+      ctx.stroke()
+    }
+    ctx.restore()
 
-  /* Top shift-light halo */
-  if (rpmFrac > 0.82 || cut) {
-    drawRoundedArc(ctx, 172, 4, 120, 60, cut ? (cutBright ? '#ffffff' : th.err) : th.accent)
+    /* Scale numbers 2..10 */
+    ctx.save()
+    ctx.font = `700 11px ${ff}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    for (let k = 2; k <= 10; k += 2) {
+      const [tx, ty] = polar(118, 180 - (k / 12) * 180)
+      ctx.fillStyle = k >= 10 ? th.err : th.dim
+      ctx.fillText(String(k), tx, ty)
+    }
+    ctx.restore()
+
+    /* Top shift-light halo */
+    if (rpmFrac > 0.82 || cut) {
+      drawRoundedArc(ctx, 172, 4, 120, 60, cut ? (cutBright ? th.text : th.err) : th.accent)
+    }
   }
 
   /* Left giant Speed + Right vertical KTM Gear Badge */
@@ -1168,15 +1211,15 @@ function renderRallyHorizon(
     ctx.textBaseline = 'middle'
     ctx.fillText(String(Math.round(anim.spd)), 212 + tl4.spdDx, 184 + tl4.spdDy)
     ctx.font = `700 11px ${ff}`
-    ctx.fillStyle = '#787e8c'
+    ctx.fillStyle = th.dim
     ctx.fillText('KM/H', 208 + tl4.spdDx, 232 + tl4.spdDy)
   }
 
   if (c.showGear) {
     const gScale = (1 + anim.gearAnim * 0.1) * tl4.gearMul
     const isN = p.prevGear === 0
-    const baseBadge = isN ? '#0ea5e9' : cut ? th.err : th.accent
-    const gCol = anim.gearAnim > 0.2 ? lerpColor(baseBadge, '#ffffff', anim.gearAnim * 0.45) : baseBadge
+    const baseBadge = isN ? lerpColor(th.hb, th.accent, 0.24) : cut ? th.err : th.accent
+    const gCol = anim.gearAnim > 0.2 ? lerpColor(baseBadge, th.text, anim.gearAnim * 0.45) : baseBadge
     ctx.translate(262 + tl4.gearDx, 184 + tl4.gearDy)
     ctx.scale(gScale, gScale)
     ctx.fillStyle = gCol
@@ -1184,19 +1227,21 @@ function renderRallyHorizon(
     ctx.roundRect(-30, -44, 60, 88, Math.min(20, th.cardRadius + 4))
     ctx.fill()
     ctx.font = `900 48px ${ff}`
-    ctx.fillStyle = '#09090b'
+    ctx.fillStyle = th.bg
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(gearText(p.prevGear), 0, -4)
     ctx.font = `800 9px ${ff}`
-    ctx.fillStyle = 'rgba(0,0,0,0.68)'
+    ctx.fillStyle = th.bg
+    ctx.globalAlpha = 0.72
     ctx.fillText(isN ? 'NEUT' : 'GEAR', 0, 31)
+    ctx.globalAlpha = 1
   }
   ctx.restore()
 
   /* Horizon line */
   ctx.save()
-  ctx.strokeStyle = '#3f3f46'
+  ctx.strokeStyle = th.border
   ctx.lineWidth = 1.5
   ctx.beginPath()
   ctx.moveTo(54, 254)
@@ -1217,7 +1262,7 @@ function renderRallyHorizon(
 
   if (c.showRpm) {
     ctx.font = `700 ${Math.round(17 * tl4.rpmMul)}px ${ff}`
-    ctx.fillStyle = cut ? th.err : '#ff8c38'
+    ctx.fillStyle = cut ? th.err : th.ok
     ctx.textAlign = 'right'
     ctx.textBaseline = 'middle'
     ctx.fillText(String(Math.round(anim.rpm / 50) * 50), 274 + tl4.rpmDx, 282 + tl4.rpmDy)
@@ -1355,10 +1400,12 @@ function renderNeonSplit(
     ctx.textBaseline = 'middle'
     ctx.fillText(w.text, 172 + tl5.widDx, 248 + tl5.widDy)
   }
-  ctx.font = `600 10px ${ff}`
-  ctx.fillStyle = p.prevHb ? th.hb : c.logAuto ? th.err : '#475569'
-  ctx.textAlign = 'left'
-  ctx.fillText(p.prevHb ? 'HIGH BEAM ON' : c.logAuto ? 'REC TELEMETRY' : 'ENDURO READY', 172 + tl5.hbDx, 268 + tl5.hbDy)
+  if (c.showHb) {
+    ctx.font = `600 10px ${ff}`
+    ctx.fillStyle = p.prevHb ? th.hb : c.logAuto ? th.err : th.dim
+    ctx.textAlign = 'left'
+    ctx.fillText(p.prevHb ? 'HIGH BEAM ON' : c.logAuto ? 'REC TELEMETRY' : 'ENDURO READY', 172 + tl5.hbDx, 268 + tl5.hbDy)
+  }
   ctx.restore()
 }
 
@@ -1525,21 +1572,26 @@ function renderPixelRetro(
   const redThresh = c.cutOffEn && c.rpmCutOff > 0 ? c.rpmCutOff : c.rpmRed
   const cut = redThresh > 0 && anim.rpm >= redThresh
 
+  drawBezelDecor(ctx, c, 6)
+
   /* Top numeric RPM + stepped-pixel REC dot */
   const tl6 = getThemeLayout(6, c)
   if (c.showRpm) {
     const rpmStr = String(Math.round(anim.rpm / 50) * 50)
-    const numW = measurePixelBmpW(rpmStr, 4)
-    const lblW = measurePixelBmpW('RPM', 3)
-    const totalW = numW + 10 + lblW + 10 + 12
-    const topX0 = Math.round(70 + (220 - totalW) / 2) + tl6.rpmDx
-    const topY = 42 + tl6.rpmDy
-    drawPixelBmpStr(ctx, topX0, topY, rpmStr, 4, cut ? th.err : th.text)
-    drawPixelBmpStr(ctx, topX0 + numW + 10, topY + 7, 'RPM', 3, th.dim)
+    const numSc = clamp(Math.round(4 * tl6.rpmMul), 2, 6)
+    const lblSc = clamp(Math.round(3 * tl6.rpmMul), 2, 5)
+    const dotSz = clamp(Math.round(12 * tl6.rpmMul), 6, 18)
+    const numW = measurePixelBmpW(rpmStr, numSc)
+    const lblW = measurePixelBmpW('RPM', lblSc)
+    const totalW = numW + 10 + lblW + 10 + dotSz
+    const topX0 = Math.round(180 - totalW / 2) + tl6.rpmDx
+    const topY = Math.round(56 - (7 * numSc) / 2) + tl6.rpmDy
+    drawPixelBmpStr(ctx, topX0, topY, rpmStr, numSc, cut ? th.err : th.text)
+    drawPixelBmpStr(ctx, topX0 + numW + 10, topY + Math.max(0, 7 * (numSc - lblSc)), 'RPM', lblSc, th.dim)
 
     const recBlink = Math.sin(anim.timeSec * 4) >= 0
     const recCol = c.logAuto ? (recBlink ? th.err : lerpColor(th.bg, th.err, 0.5)) : th.track
-    fillSteppedBox(ctx, topX0 + numW + 10 + lblW + 10, topY + 10, 12, 12, 3, recCol)
+    fillSteppedBox(ctx, topX0 + numW + 10 + lblW + 10, Math.round(56 - dotSz / 2) + tl6.rpmDy, dotSz, dotSz, Math.max(2, Math.round(dotSz / 4)), recCol)
   }
 
   /* Top 14-segment horizontal square-pixel RPM bar (NO ARCS) */
@@ -1565,13 +1617,16 @@ function renderPixelRetro(
   if (c.showSpeed) {
     const spdInt = Math.round(clamp(anim.spd, 0, 999))
     const spdStr = String(spdInt)
-    const spdScale = spdInt >= 100 ? 9 : 12
+    const baseSc = spdInt >= 100 ? 9 : 12
+    const spdScale = clamp(Math.round(baseSc * tl6.spdMul), 5, 18)
     const sw = measurePixelBmpW(spdStr, spdScale)
     const sh = 7 * spdScale
-    const sx = Math.max(40, 200 - sw) + tl6.spdDx
-    const sy = Math.round(126 + (92 - sh) / 2) + tl6.spdDy
+    const sx = Math.round(122 - sw / 2) + tl6.spdDx
+    const sy = Math.round(172 - sh / 2) + tl6.spdDy
     drawPixelBmpStr(ctx, sx, sy, spdStr, spdScale, th.text, lerpColor(th.bg, th.ok, 0.24))
-    drawPixelBmpStr(ctx, 132 + tl6.spdDx, 222 + tl6.spdDy, 'KM/H', 3, th.ok)
+    const kmhSc = clamp(Math.round(3 * tl6.spdMul), 2, 5)
+    const kmhW = measurePixelBmpW('KM/H', kmhSc)
+    drawPixelBmpStr(ctx, Math.round(166 - kmhW / 2) + tl6.spdDx, sy + sh + Math.max(4, Math.round(8 * tl6.spdMul)), 'KM/H', kmhSc, th.ok)
   }
 
   /* Center-right giant stepped-corner Gear block */
@@ -1580,14 +1635,21 @@ function renderPixelRetro(
     let gearBg = isN ? th.accent : cut ? th.err : th.ok
     if (cut && cutBright) gearBg = th.text
     else if (anim.gearAnim > 0.15) gearBg = lerpColor(gearBg, th.text, anim.gearAnim * 0.55)
-    fillSteppedBox(ctx, 216 + tl6.gearDx, 126 + tl6.gearDy, 96, 116, 6, gearBg)
+    const bw = Math.round(96 * tl6.gearMul)
+    const bh = Math.round(116 * tl6.gearMul)
+    const bx = Math.round(264 - bw / 2) + tl6.gearDx
+    const by = Math.round(184 - bh / 2) + tl6.gearDy
+    const step = clamp(Math.round(6 * tl6.gearMul), 3, 10)
+    fillSteppedBox(ctx, bx, by, bw, bh, step, gearBg)
 
     const gStr = gearText(p.prevGear)
-    const gw = measurePixelBmpW(gStr, 10)
-    drawPixelBmpStr(ctx, Math.round(216 + (96 - gw) / 2) + tl6.gearDx, 140 + tl6.gearDy, gStr, 10, th.bg)
+    const gSc = clamp(Math.round(10 * tl6.gearMul), 5, 16)
+    const gw = measurePixelBmpW(gStr, gSc)
+    drawPixelBmpStr(ctx, Math.round(bx + (bw - gw) / 2), Math.round(by + bh * 0.12), gStr, gSc, th.bg)
     const gLbl = isN ? 'NEUT' : 'GEAR'
-    const glw = measurePixelBmpW(gLbl, 2)
-    drawPixelBmpStr(ctx, Math.round(216 + (96 - glw) / 2) + tl6.gearDx, 220 + tl6.gearDy, gLbl, 2, th.bg)
+    const glSc = clamp(Math.round(2 * tl6.gearMul), 1, 4)
+    const glw = measurePixelBmpW(gLbl, glSc)
+    drawPixelBmpStr(ctx, Math.round(bx + (bw - glw) / 2), Math.round(by + bh - 7 * glSc - bh * 0.08), gLbl, glSc, th.bg)
   }
 
   /* Horizontal square-pixel divider */
@@ -1599,11 +1661,12 @@ function renderPixelRetro(
   /* Bottom-left 8-bit Widget */
   if (c.showWidget) {
     const w = formatThemeWidget(c.widgetMode, stats, th)
-    const wScale = w.text.length <= 7 ? 3 : 2
+    const baseWSc = w.text.length <= 7 ? 3 : 2
+    const wScale = clamp(Math.round(baseWSc * tl6.widMul), 1, 5)
     const ww = measurePixelBmpW(w.text, wScale)
     const wh = 7 * wScale
-    const wx = Math.max(66, 204 - ww) + tl6.widDx
-    drawPixelBmpStr(ctx, wx, Math.round(274 + (34 - wh) / 2) + tl6.widDy, w.text, wScale, w.color)
+    const wx = Math.round(136 - ww / 2) + tl6.widDx
+    drawPixelBmpStr(ctx, wx, Math.round(291 - wh / 2) + tl6.widDy, w.text, wScale, w.color)
   }
 
   /* Bottom-right sharp pixel High-Beam badge */
@@ -1673,6 +1736,8 @@ function renderNothingGlyph(
   const redThresh = c.cutOffEn && c.rpmCutOff > 0 ? c.rpmCutOff : c.rpmRed
   const cut = redThresh > 0 && anim.rpm >= redThresh
 
+  drawBezelDecor(ctx, c, 7)
+
   /* Top 3-row Glyph LED dot-matrix RPM arch */
   if (c.showArc) {
     const cols = 36
@@ -1707,7 +1772,7 @@ function renderNothingGlyph(
     ctx.fillText(`${Math.round(anim.rpm / 50) * 50} RPM`, 170 + tl7.rpmDx, 105 + tl7.rpmDy)
     ctx.fillStyle = th.accent
     ctx.beginPath()
-    ctx.arc(238 + tl7.rpmDx, 105 + tl7.rpmDy, 5, 0, Math.PI * 2)
+    ctx.arc(238 + tl7.rpmDx, 105 + tl7.rpmDy, clamp(5 * tl7.rpmMul, 3, 8), 0, Math.PI * 2)
     ctx.fill()
     ctx.restore()
   }
@@ -1716,20 +1781,22 @@ function renderNothingGlyph(
   if (c.showSpeed) {
     const spdInt = Math.round(clamp(anim.spd, 0, 999))
     const spdStr = String(spdInt)
-    const pitch = spdInt >= 100 ? 10 : 13
-    const dotR = spdInt >= 100 ? 4 : 5
+    const basePitch = spdInt >= 100 ? 10 : 13
+    const baseDotR = spdInt >= 100 ? 4 : 5
+    const pitch = clamp(Math.round(basePitch * tl7.spdMul), 6, 20)
+    const dotR = clamp(Math.round(baseDotR * tl7.spdMul), 2, 8)
     const sw = measureNdotBmpW(spdStr, pitch, dotR)
     const sh = 6 * pitch + dotR * 2
-    const sx = Math.max(68, 236 - sw) + tl7.spdDx
-    const sy = 120 + (94 - sh) / 2 + tl7.spdDy
+    const sx = Math.round(154 - sw / 2) + tl7.spdDx
+    const sy = Math.round(167 - sh / 2) + tl7.spdDy
     drawNdotBmpStr(ctx, sx, sy, spdStr, pitch, dotR, th.text)
 
     ctx.save()
-    ctx.font = `500 16px ${ff}`
+    ctx.font = `500 ${Math.round(16 * tl7.spdMul)}px ${ff}`
     ctx.fillStyle = th.dim
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
-    ctx.fillText('KM/H', 244 + tl7.spdDx, 200 + tl7.spdDy)
+    ctx.fillText('KM/H', sx + sw + Math.max(6, Math.round(8 * tl7.spdMul)), sy + sh - Math.round(10 * tl7.spdMul))
     ctx.restore()
   }
 
@@ -1764,8 +1831,11 @@ function renderNothingGlyph(
     if (cut && !cutBright) gearCol = th.err
     else if (anim.gearAnim > 0.15) gearCol = lerpColor(th.text, th.accent, anim.gearAnim * 0.65)
     const gStr = gearText(p.prevGear)
-    const gw = measureNdotBmpW(gStr, 8, 3)
-    drawNdotBmpStr(ctx, 108 + (48 - gw) / 2 + tl7.gearDx, 271 + tl7.gearDy, gStr, 8, 3, gearCol)
+    const gPitch = clamp(Math.round(8 * tl7.gearMul), 4, 13)
+    const gDotR = clamp(Math.round(3 * tl7.gearMul), 2, 5)
+    const gw = measureNdotBmpW(gStr, gPitch, gDotR)
+    const gh = 6 * gPitch + gDotR * 2
+    drawNdotBmpStr(ctx, Math.round(132 - gw / 2) + tl7.gearDx, Math.round(298 - gh / 2) + tl7.gearDy, gStr, gPitch, gDotR, gearCol)
   }
 
   /* Right Card: Widget label + REC + Widget value + HB icon */

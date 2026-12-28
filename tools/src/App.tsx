@@ -28,8 +28,8 @@ import {
 } from '@/lib/types'
 import { getBaseThemeStyle } from '@/lib/renderThemes'
 
-const STORAGE_PROFILES_KEY = 'enduro-studio-profiles-v20'
-const STORAGE_CURRENT_KEY = 'enduro-studio-current-v20'
+const STORAGE_PROFILES_KEY = 'enduro-studio-profiles-v21'
+const STORAGE_CURRENT_KEY = 'enduro-studio-current-v21'
 
 const DEMO_KEYS = [
   { ms: 0, rpm: 1200, spd: 0, gear: 0, hb: false },
@@ -46,6 +46,7 @@ function loadStoredConfig(): ClusterConfig {
   try {
     const raw =
       localStorage.getItem(STORAGE_CURRENT_KEY) ??
+      localStorage.getItem('enduro-studio-current-v20') ??
       localStorage.getItem('enduro-studio-current-v19') ??
       localStorage.getItem('enduro-studio-current-v18')
     if (!raw) return { ...DEFAULTS }
@@ -59,6 +60,7 @@ function loadUserProfiles(): Record<string, ClusterConfig> {
   try {
     const raw =
       localStorage.getItem(STORAGE_PROFILES_KEY) ??
+      localStorage.getItem('enduro-studio-profiles-v20') ??
       localStorage.getItem('enduro-studio-profiles-v19') ??
       localStorage.getItem('enduro-studio-profiles-v18')
     if (!raw) return {}

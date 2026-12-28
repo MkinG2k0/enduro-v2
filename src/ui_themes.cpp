@@ -946,7 +946,7 @@ static void drawGradArcRange(Tft &tft, const GradArcCfg &g, int prevFilled,
 
   ctx.trackSw = toSwap565(g.trackCol);
   ctx.whiteSw = toSwap565(C565(255, 255, 255));
-  ctx.bgSw = toSwap565(0x0000);
+  ctx.bgSw = toSwap565(uiThemeStyle(g_ui.themeId).bg);
   if (!g_lutValid || g_lutCut != cut || (cut && g_lutCutPhase != cutPhase) ||
       (!cut && (g_lutC0 != g.c0 || g_lutC1 != g.c1 || g_lutC2 != g.c2 ||
                 g_lutC3 != g.c3))) {
@@ -1021,8 +1021,9 @@ static void drawGradArcDelta(Tft &tft, const GradArcCfg &g, int prevFilled,
 }
 
 /* Atomic 92x4 rounded speed micro-bar (1 DMA transfer, zero flicker). */
-static void drawHaloSpeedBar(Tft &tft, int barFill, uint16_t fillCol,
-                             uint16_t trackCol, uint16_t bgCol) {
+static void drawHaloSpeedBar(Tft &tft, int16_t bx, int16_t by, int barFill,
+                             uint16_t fillCol, uint16_t trackCol,
+                             uint16_t bgCol) {
   static constexpr int kW = 92;
   static constexpr int kH = 4;
   static lgfx::swap565_t barBuf[kW * kH];
@@ -1041,7 +1042,7 @@ static void drawHaloSpeedBar(Tft &tft, int barFill, uint16_t fillCol,
       }
     }
   }
-  tft.pushImageDMA(UI_CX - 46, 224, kW, kH, barBuf);
+  tft.pushImageDMA(clampPos(bx, kW), clampPos(by, kH), kW, kH, barBuf);
   tft.waitDMA();
 }
 
@@ -1144,63 +1145,78 @@ void uiThemeDrawBezelDecor(Tft &tft, uint8_t themeId) {
 /* ==================== THEME 1: APEX HALO ==================== */
 static void drawHaloChrome(Tft &tft) {
   const ThemeStyle th = uiThemeStyle(THEME_APEX_HALO);
+  const ThemeLayout tl = themeLayout(THEME_APEX_HALO);
   tft.fillScreen(th.bg);
+  if (g_ui.showOuterRing) {
+    tft.drawCircle(UI_CX, UI_CY, UI_RING_R, th.ring);
+  }
   /* Subtle 12 inner ticks */
-  for (int i = 0; i <= 12; i++) {
-    const float deg = 220.0f - ((float)i / 12.0f) * 260.0f;
-    const bool maj = (i % 2) == 0;
-    int16_t x0, y0, x1, y1;
-    polarPt(138.0f, deg, x0, y0);
-    polarPt(maj ? 131.0f : 134.0f, deg, x1, y1);
-    const uint16_t col = (i >= 10) ? C565(80, 32, 40) : C565(42, 48, 61);
-    if (maj) {
-      tft.drawWideLine(x0, y0, x1, y1, 1.8f, col);
-    } else {
-      tft.drawLine(x0, y0, x1, y1, col);
+  if (g_ui.showArc) {
+    for (int i = 0; i <= 12; i++) {
+      const float deg = 220.0f - ((float)i / 12.0f) * 260.0f;
+      const bool maj = (i % 2) == 0;
+      int16_t x0, y0, x1, y1;
+      polarPt(138.0f, deg, x0, y0);
+      polarPt(maj ? 131.0f : 134.0f, deg, x1, y1);
+      const uint16_t col =
+          (i >= 10) ? uiColorLerp565(th.bg, th.err, 85) : th.border;
+      if (maj) {
+        tft.drawWideLine(x0, y0, x1, y1, 1.8f, col);
+      } else {
+        tft.drawLine(x0, y0, x1, y1, col);
+      }
     }
   }
-  drawTinyLabel(tft, UI_CX, 105, "RPM", C565(80, 90, 110), th.bg);
+  if (g_ui.showRpm) {
+    drawTinyLabel(tft, clampPos(UI_CX + tl.rpmDx - 12, 24) + 12,
+                  clampPos(105 + tl.rpmDy - 5, 10) + 5, "RPM", th.dim, th.bg);
+  }
   /* Speed micro-bar track */
-  tft.fillRoundRect(UI_CX - 46, 224, 92, 4, 2, C565(27, 32, 42));
+  if (g_ui.showSpeed) {
+    tft.fillRoundRect(clampPos(UI_CX - 46 + tl.spdDx, 92),
+                      clampPos(224 + tl.spdDy, 4), 92, 4, 2, th.track);
+  }
 }
 
 static void drawHaloGearPod(Tft &tft, int gear, bool cut, uint8_t animTick) {
+  const ThemeStyle th = uiThemeStyle(THEME_APEX_HALO);
+  const ThemeLayout tl = themeLayout(THEME_APEX_HALO);
   const SmoothFontPair *sp = themeSmoothFonts();
   const bool isN = (gear == 0);
-  const uint16_t bgCol = isN ? C565(12, 34, 48) : C565(10, 34, 26);
-  const uint16_t baseRing =
-      isN ? C565(56, 189, 248) : (cut ? C565(255, 59, 92) : C565(16, 185, 129));
+  const uint16_t baseRing = isN ? th.accent : (cut ? th.err : th.ok);
+  const uint16_t bgCol = uiColorLerp565(th.bg, baseRing, 46);
   const uint16_t ringCol =
       (animTick > 0)
-          ? uiColorLerp565(baseRing, C565(255, 255, 255),
-                           (uint8_t)(animTick * 28u))
+          ? uiColorLerp565(baseRing, th.text, (uint8_t)(animTick * 28u))
           : baseRing;
-  const uint16_t txtCol = isN ? C565(125, 211, 252) : C565(255, 255, 255);
+  const uint16_t txtCol = isN ? th.accent : th.text;
 
-  if (!ensureThemeSpr(tft, g_gearSpr, 62, 62, sp->largeVlw)) {
+  const uint16_t sz = (uint16_t)constrain((int)lroundf(62.0f * tl.gearMul), 36, 98);
+  const int c = (int)(sz / 2);
+  if (!ensureThemeSpr(tft, g_gearSpr, sz, sz, sp->largeVlw)) {
     return;
   }
   tft.waitDMA();
-  const uint32_t kBlk = tft.color16to24(0x0000);
+  const uint32_t kBlk = tft.color16to24(th.bg);
   const uint32_t kFill = tft.color16to24(bgCol);
   const uint32_t kRing = tft.color16to24(ringCol);
   const uint32_t kTxt = tft.color16to24(txtCol);
 
   LGFX_Sprite &spr = g_gearSpr.spr;
   spr.fillSprite(kBlk);
-  const int r = 27 + ((animTick > 4) ? 2 : (animTick > 0 ? 1 : 0));
-  spr.fillCircle(31, 31, r, kRing);
-  spr.fillCircle(31, 31, r - (animTick > 0 ? 3 : 2), kFill);
+  const int baseR = max(12, c - 4);
+  const int r = min(c - 1, baseR + ((animTick > 4) ? 2 : (animTick > 0 ? 1 : 0)));
+  spr.fillCircle(c, c, r, kRing);
+  spr.fillCircle(c, c, max(4, r - (animTick > 0 ? 3 : 2)), kFill);
 
   char gbuf[2];
   formatGearStr(gear, gbuf);
-  spr.setTextSize(0.56f);
+  spr.setTextSize(0.56f * tl.gearMul);
   spr.setTextColor(kTxt, kFill);
   spr.setTextDatum(lgfx::middle_center);
-  spr.drawString(gbuf, 31, 32);
-  const ThemeLayout tl = themeLayout(THEME_APEX_HALO);
-  spr.pushSprite(&tft, clampPos(UI_CX - 31 + tl.gearDx, 62),
-                 clampPos(274 - 31 + tl.gearDy, 62));
+  spr.drawString(gbuf, c, c + 1);
+  spr.pushSprite(&tft, clampPos(UI_CX - c + tl.gearDx, sz),
+                 clampPos(274 - c + tl.gearDy, sz));
 }
 
 static bool updateHalo(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
@@ -1230,13 +1246,17 @@ static bool updateHalo(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
       const ThemeLayout tl = themeLayout(THEME_APEX_HALO);
       char sbuf[8];
       snprintf(sbuf, sizeof(sbuf), "%d", spdInt);
-      paintSprText(tft, g_spdSpr, clampPos(UI_CX - 82 + tl.spdDx, 164),
-                   clampPos(172 - 42 + tl.spdDy, 84), 164, 84, sp->largeVlw,
+      const uint16_t sw = (uint16_t)constrain((int)lroundf(164.0f * max(1.0f, tl.spdMul)), 164, 224);
+      const uint16_t sh = (uint16_t)constrain((int)lroundf(84.0f * max(1.0f, tl.spdMul)), 84, 118);
+      paintSprText(tft, g_spdSpr, clampPos(UI_CX - (int16_t)(sw / 2) + tl.spdDx, sw),
+                   clampPos(172 - (int16_t)(sh / 2) + tl.spdDy, sh), sw, sh, sp->largeVlw,
                    1.35f * tl.spdMul, sbuf, th.text, th.bg);
       g_lastSpdNum = spdInt;
     }
     if (force || barFill != g_lastSpdW) {
-      drawHaloSpeedBar(tft, barFill, th.accent, th.track, th.bg);
+      const ThemeLayout tl = themeLayout(THEME_APEX_HALO);
+      drawHaloSpeedBar(tft, UI_CX - 46 + tl.spdDx, 224 + tl.spdDy, barFill,
+                       th.accent, th.track, th.bg);
       g_lastSpdW = barFill;
     }
   }
@@ -1256,14 +1276,17 @@ static bool updateHalo(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
   }
 
   /* REC breathing dot */
-  if (force || snap.recActive != g_lastRec ||
-      (snap.recActive && recPulse != g_lastRecPulse)) {
+  if (g_ui.showRpm &&
+      (force || snap.recActive != g_lastRec ||
+       (snap.recActive && recPulse != g_lastRecPulse))) {
+    const ThemeLayout tl = themeLayout(THEME_APEX_HALO);
     const uint16_t recCol =
         snap.recActive
             ? uiColorLerp565(uiColorLerp565(th.bg, th.err, 90), th.err,
                              (uint8_t)(recPulse * 85u))
             : th.bg;
-    tft.fillCircle(UI_CX + 56, 87, 4, recCol);
+    tft.fillCircle(clampPos(UI_CX + 56 + tl.rpmDx - 4, 8) + 4,
+                   clampPos(87 + tl.rpmDy - 4, 8) + 4, 4, recCol);
   }
 
   /* Gear pod with pop animation */
@@ -1307,17 +1330,25 @@ static bool updateHalo(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
 /* ==================== THEME 2: TACTICAL PILL ==================== */
 static void drawTacticalChrome(Tft &tft) {
   const ThemeStyle th = uiThemeStyle(THEME_TACTICAL_PILL);
+  const ThemeLayout tl = themeLayout(THEME_TACTICAL_PILL);
   tft.fillScreen(th.bg);
   uiThemeDrawBezelDecor(tft, THEME_TACTICAL_PILL);
 
+  const uint8_t rTop = th.cardRadius;
+  const uint8_t rCtr = (th.cardRadius + 4 > 24) ? 24 : (uint8_t)(th.cardRadius + 4);
+
   /* Top capsule */
-  tft.fillRoundRect(104, 62, 152, 42, 14, th.surface);
-  tft.drawRoundRect(104, 62, 152, 42, 14, th.border);
-  drawTinyLabel(tft, 128, 83, "GEAR", th.dim, th.surface);
+  tft.fillRoundRect(104, 62, 152, 42, rTop, th.surface);
+  tft.drawRoundRect(104, 62, 152, 42, rTop, th.border);
+  if (g_ui.showGear) {
+    drawTinyLabel(tft, clampPos(128 + tl.gearDx - 14, 28) + 14,
+                  clampPos(83 + tl.gearDy - 5, 10) + 5, "GEAR", th.dim,
+                  th.surface);
+  }
 
   /* Center dark speed capsule */
-  tft.fillRoundRect(62, 128, 236, 102, 18, th.surface);
-  tft.drawRoundRect(62, 128, 236, 102, 18, th.border);
+  tft.fillRoundRect(62, 128, 236, 102, rCtr, th.surface);
+  tft.drawRoundRect(62, 128, 236, 102, rCtr, th.border);
 
   /* KM/H static white micro badge */
   tft.fillRoundRect(74, 144, 34, 18, 5, th.text);
@@ -1325,8 +1356,11 @@ static void drawTacticalChrome(Tft &tft) {
 
   /* Bottom divider + micro labels */
   tft.drawFastVLine(UI_CX, 248, 34, th.border);
-  drawTinyLabel(tft, 166, 278, "RPM", C565(108, 117, 137), th.bg,
-                lgfx::middle_right);
+  if (g_ui.showRpm) {
+    drawTinyLabel(tft, clampPos(166 + tl.rpmDx - 24, 24) + 24,
+                  clampPos(278 + tl.rpmDy - 5, 10) + 5, "RPM", th.dim, th.bg,
+                  lgfx::middle_right);
+  }
 
   /* Bottom ENDURO pill */
   tft.fillRoundRect(142, 300, 76, 22, 11, th.surface);
@@ -1335,41 +1369,41 @@ static void drawTacticalChrome(Tft &tft) {
 
 static void drawTacticalGearPod(Tft &tft, int gear, bool cut,
                                 uint8_t animTick) {
+  const ThemeStyle th = uiThemeStyle(THEME_TACTICAL_PILL);
+  const ThemeLayout tl = themeLayout(THEME_TACTICAL_PILL);
   const SmoothFontPair *sp = themeSmoothFonts();
   const bool isN = (gear == 0);
-  const uint16_t fill = isN ? C565(22, 40, 56) : C565(29, 34, 48);
-  const uint16_t baseBdr =
-      isN ? C565(56, 189, 248) : (cut ? C565(239, 68, 68) : C565(58, 66, 86));
+  const uint16_t fill =
+      isN ? uiColorLerp565(th.surface, th.accent, 46) : th.surfaceAlt;
+  const uint16_t baseBdr = isN ? th.accent : (cut ? th.err : th.border);
   const uint16_t bdr =
       (animTick > 0)
-          ? uiColorLerp565(baseBdr, C565(255, 255, 255),
-                           (uint8_t)(animTick * 28u))
+          ? uiColorLerp565(baseBdr, th.text, (uint8_t)(animTick * 28u))
           : baseBdr;
-  const uint16_t txt = isN ? C565(125, 211, 252) : C565(255, 255, 255);
+  const uint16_t txt = isN ? th.accent : th.text;
 
   if (!ensureThemeSpr(tft, g_gearSpr, 56, 54, sp->largeVlw)) {
     return;
   }
   tft.waitDMA();
-  const uint32_t kBlk = tft.color16to24(0x0000);
+  const uint32_t kBlk = tft.color16to24(th.bg);
   const uint32_t kFill = tft.color16to24(fill);
   const uint32_t kBdr = tft.color16to24(bdr);
   const uint32_t kTxt = tft.color16to24(txt);
 
   LGFX_Sprite &spr = g_gearSpr.spr;
   spr.fillSprite(kBlk);
-  spr.fillRoundRect(0, 0, 56, 54, 14, kFill);
-  spr.drawRoundRect(0, 0, 56, 54, 14, kBdr);
-  if (animTick > 0) {
-    spr.drawRoundRect(1, 1, 54, 52, 13, kBdr);
+  spr.fillRoundRect(0, 0, 56, 54, th.cardRadius, kFill);
+  spr.drawRoundRect(0, 0, 56, 54, th.cardRadius, kBdr);
+  if (animTick > 0 && th.cardRadius > 0) {
+    spr.drawRoundRect(1, 1, 54, 52, th.cardRadius - 1, kBdr);
   }
   char gbuf[2];
   formatGearStr(gear, gbuf);
-  spr.setTextSize(0.58f);
+  spr.setTextSize(0.58f * tl.gearMul);
   spr.setTextColor(kTxt, kFill);
   spr.setTextDatum(lgfx::middle_center);
   spr.drawString(gbuf, 28, 28);
-  const ThemeLayout tl = themeLayout(THEME_TACTICAL_PILL);
   spr.pushSprite(&tft, clampPos(152 + tl.gearDx, 56),
                  clampPos(54 + tl.gearDy, 54));
 }
@@ -1459,7 +1493,7 @@ static bool updateTactical(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
 
   /* Bottom RPM (left) + Widget (right) */
   const int rpmShown = ((int)lroundf(rpmAnim) / 50) * 50;
-  if (force || rpmShown != g_lastRpmNum) {
+  if (g_ui.showRpm && (force || rpmShown != g_lastRpmNum || cut != g_lastCut)) {
     char rbuf[12];
     snprintf(rbuf, sizeof(rbuf), "%d", rpmShown);
     const ThemeLayout tl = themeLayout(THEME_TACTICAL_PILL);
@@ -1477,11 +1511,13 @@ static bool updateTactical(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
                         wlbl, sizeof(wlbl), wcol);
     if (force || wcol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
       const ThemeLayout tl = themeLayout(THEME_TACTICAL_PILL);
-      paintSprText(tft, g_widSpr, clampPos(190 + tl.widDx, 104),
-                   clampPos(246 + tl.widDy, 24), 104, 24, sp->smallVlw,
+      const int16_t wx = clampPos(190 + tl.widDx, 104);
+      const int16_t wy = clampPos(246 + tl.widDy, 24);
+      paintSprText(tft, g_widSpr, wx, wy, 104, 24, sp->smallVlw,
                    0.80f * tl.widMul, wbuf, wcol, th.bg, lgfx::middle_left, 2);
-      tft.fillRect(190, 272, 92, 12, th.bg);
-      drawTinyLabel(tft, 192, 278, wlbl, C565(108, 117, 137), th.bg,
+      const int16_t ly = clampPos(272 + tl.widDy, 12);
+      tft.fillRect(wx, ly, 92, 12, th.bg);
+      drawTinyLabel(tft, wx + 2, ly + 6, wlbl, th.dim, th.bg,
                     lgfx::middle_left);
       strncpy(g_lastWid, wbuf, sizeof(g_lastWid) - 1);
       g_lastWidCol = wcol;
@@ -1493,27 +1529,42 @@ static bool updateTactical(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
 /* ==================== THEME 3: PIXEL PODS ==================== */
 static void drawPodsChrome(Tft &tft) {
   const ThemeStyle th = uiThemeStyle(THEME_PIXEL_PODS);
+  const ThemeLayout tl = themeLayout(THEME_PIXEL_PODS);
   tft.fillScreen(th.bg);
+  if (g_ui.showOuterRing) {
+    tft.drawCircle(UI_CX, UI_CY, UI_RING_R, th.ring);
+  }
   /* Left-center main Speed pill capsule */
-  tft.fillRoundRect(36, 128, 174, 96, 46, th.surface);
-  drawTinyLabel(tft, 123, 210, "KM/H", C565(110, 231, 183), th.surface);
+  if (g_ui.showSpeed) {
+    const int16_t sx = clampPos(36 + tl.spdDx, 174);
+    const int16_t sy = clampPos(128 + tl.spdDy, 96);
+    tft.fillRoundRect(sx, sy, 174, 96, 46, th.surface);
+    drawTinyLabel(tft, sx + 87, sy + 82, "KM/H", th.ok, th.surface);
+  }
   /* Bottom widget pill */
-  tft.fillRoundRect(96, 256, 116, 38, 19, th.surface);
+  if (g_ui.showWidget) {
+    tft.fillRoundRect(clampPos(96 + tl.widDx, 116),
+                      clampPos(256 + tl.widDy, 38), 116, 38, 19, th.surface);
+  }
 }
 
 static void drawPodsGearRing(Tft &tft, int gear, bool cut, uint8_t animTick) {
   const SmoothFontPair *sp = themeSmoothFonts();
   const ThemeStyle th = uiThemeStyle(THEME_PIXEL_PODS);
+  const ThemeLayout tl = themeLayout(THEME_PIXEL_PODS);
   const bool isN = (gear == 0);
-  const uint16_t podBg = isN ? C565(13, 34, 46) : (cut ? C565(38, 17, 20) : th.surface);
-  const uint16_t trackCol = isN ? C565(22, 56, 74) : (cut ? C565(58, 26, 31) : th.track);
-  const uint16_t baseCol = isN ? C565(56, 189, 248) : (cut ? th.err : th.ok);
+  const uint16_t podBg =
+      isN ? uiColorLerp565(th.bg, th.accent, 40)
+          : (cut ? uiColorLerp565(th.bg, th.err, 50) : th.surface);
+  const uint16_t trackCol =
+      isN ? uiColorLerp565(th.bg, th.accent, 76)
+          : (cut ? uiColorLerp565(th.bg, th.err, 76) : th.track);
+  const uint16_t baseCol = isN ? th.accent : (cut ? th.err : th.ok);
   const uint16_t actCol =
       (animTick > 0)
-          ? uiColorLerp565(baseCol, C565(255, 255, 255),
-                           (uint8_t)(animTick * 26u))
+          ? uiColorLerp565(baseCol, th.text, (uint8_t)(animTick * 26u))
           : baseCol;
-  const uint16_t txtCol = isN ? C565(125, 211, 252) : C565(236, 252, 203);
+  const uint16_t txtCol = isN ? th.accent : th.text;
 
   /* Atomic 94×94 sprite (~17 KB) draws the entire Pixel Watch circular gear pod */
   if (!ensureThemeSpr(tft, g_gearSpr, 94, 94, sp->largeVlw)) {
@@ -1521,12 +1572,12 @@ static void drawPodsGearRing(Tft &tft, int gear, bool cut, uint8_t animTick) {
   }
   tft.waitDMA();
   const int c = 47;
-  const uint32_t kBlk = tft.color16to24(0x0000);
+  const uint32_t kBlk = tft.color16to24(th.bg);
   const uint32_t kBg = tft.color16to24(podBg);
   const uint32_t kTrk = tft.color16to24(trackCol);
   const uint32_t kAct = tft.color16to24(actCol);
   const uint32_t kTxt = tft.color16to24(txtCol);
-  const uint32_t kWht = tft.color16to24(C565(255, 255, 255));
+  const uint32_t kWht = tft.color16to24(th.text);
 
   LGFX_Sprite &spr = g_gearSpr.spr;
   spr.fillSprite(kBlk);
@@ -1547,7 +1598,7 @@ static void drawPodsGearRing(Tft &tft, int gear, bool cut, uint8_t animTick) {
 
   char gbuf[2];
   formatGearStr(gear, gbuf);
-  spr.setTextSize(0.62f);
+  spr.setTextSize(0.62f * tl.gearMul);
   spr.setTextColor(kTxt, kBg);
   spr.setTextDatum(lgfx::middle_center);
   spr.drawString(gbuf, c, c - 4);
@@ -1559,7 +1610,6 @@ static void drawPodsGearRing(Tft &tft, int gear, bool cut, uint8_t animTick) {
   spr.drawString("GEAR", c, c + 24);
   spr.loadFont(sp->largeVlw);
 
-  const ThemeLayout tl = themeLayout(THEME_PIXEL_PODS);
   spr.pushSprite(&tft, clampPos(266 - c + tl.gearDx, 94),
                  clampPos(176 - c + tl.gearDy, 94));
 }
@@ -1596,29 +1646,31 @@ static bool updatePods(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
   }
 
   /* Main Speed capsule tint + speed digits */
-  const uint16_t spdBg = cut ? C565(38, 17, 20) : th.surface;
-  if (cut != g_lastCut) {
-    tft.fillRoundRect(36, 128, 174, 96, 46, spdBg);
-    drawTinyLabel(tft, 123, 210, "KM/H", cut ? th.err : C565(110, 231, 183),
-                  spdBg);
-  }
-  if (cutChanged) {
-    const uint16_t bCol =
-        cut ? uiColorLerp565(th.err, C565(255, 255, 255),
-                             (uint8_t)(cutPhase == 0 ? 160 : 0))
-            : th.bg;
-    tft.drawRoundRect(36, 128, 174, 96, 46, cut ? bCol : spdBg);
-  }
-  const int spdInt = (int)lroundf(constrain(spdAnim, 0.0f, 999.0f));
-  if (g_ui.showSpeed && (force || spdInt != g_lastSpdNum || cut != g_lastCut)) {
-    char sbuf[8];
-    snprintf(sbuf, sizeof(sbuf), "%d", spdInt);
-    const ThemeLayout tl = themeLayout(THEME_PIXEL_PODS);
-    paintSprText(tft, g_spdSpr, clampPos(58 + tl.spdDx, 130),
-                 clampPos(140 + tl.spdDy, 62), 130, 62, sp->largeVlw,
-                 1.02f * tl.spdMul, sbuf,
-                 cut ? uiColorLerp565(th.err, th.text, 140) : th.text, spdBg);
-    g_lastSpdNum = spdInt;
+  const ThemeLayout tlPods = themeLayout(THEME_PIXEL_PODS);
+  const uint16_t spdBg = cut ? uiColorLerp565(th.bg, th.err, 50) : th.surface;
+  if (g_ui.showSpeed) {
+    const int16_t sx = clampPos(36 + tlPods.spdDx, 174);
+    const int16_t sy = clampPos(128 + tlPods.spdDy, 96);
+    if (cut != g_lastCut) {
+      tft.fillRoundRect(sx, sy, 174, 96, 46, spdBg);
+      drawTinyLabel(tft, sx + 87, sy + 82, "KM/H", cut ? th.err : th.ok, spdBg);
+    }
+    if (cutChanged) {
+      const uint16_t bCol =
+          cut ? uiColorLerp565(th.err, th.text,
+                               (uint8_t)(cutPhase == 0 ? 160 : 0))
+              : th.bg;
+      tft.drawRoundRect(sx, sy, 174, 96, 46, cut ? bCol : spdBg);
+    }
+    const int spdInt = (int)lroundf(constrain(spdAnim, 0.0f, 999.0f));
+    if (force || spdInt != g_lastSpdNum || cut != g_lastCut) {
+      char sbuf[8];
+      snprintf(sbuf, sizeof(sbuf), "%d", spdInt);
+      paintSprText(tft, g_spdSpr, clampPos(sx + 22, 130), clampPos(sy + 12, 62),
+                   130, 62, sp->largeVlw, 1.02f * tlPods.spdMul, sbuf,
+                   cut ? uiColorLerp565(th.err, th.text, 140) : th.text, spdBg);
+      g_lastSpdNum = spdInt;
+    }
   }
 
   /* Top RPM readout */
@@ -1673,24 +1725,36 @@ static bool updatePods(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
 /* ==================== THEME 4: RALLY HORIZON ==================== */
 static void drawRallyChrome(Tft &tft) {
   const ThemeStyle th = uiThemeStyle(THEME_RALLY_HORIZON);
+  const ThemeLayout tl = themeLayout(THEME_RALLY_HORIZON);
   tft.fillScreen(th.bg);
+  if (g_ui.showOuterRing) {
+    tft.drawCircle(UI_CX, UI_CY, UI_RING_R, th.ring);
+  }
 
   /* Scale numbers 2, 4, 6, 8, 10 */
-  for (int k = 2; k <= 10; k += 2) {
-    const float deg = 180.0f - ((float)k / 12.0f) * 180.0f;
-    int16_t tx, ty;
-    polarPt(118.0f, deg, tx, ty);
-    char kbuf[4];
-    snprintf(kbuf, sizeof(kbuf), "%d", k);
-    drawTinyLabel(tft, tx, ty, kbuf, (k >= 10) ? th.err : C565(122, 132, 150),
-                  th.bg);
+  if (g_ui.showArc) {
+    for (int k = 2; k <= 10; k += 2) {
+      const float deg = 180.0f - ((float)k / 12.0f) * 180.0f;
+      int16_t tx, ty;
+      polarPt(118.0f, deg, tx, ty);
+      char kbuf[4];
+      snprintf(kbuf, sizeof(kbuf), "%d", k);
+      drawTinyLabel(tft, tx, ty, kbuf, (k >= 10) ? th.err : th.dim, th.bg);
+    }
   }
-  drawTinyLabel(tft, 198, 232, "KM/H", C565(120, 126, 140), th.bg,
-                lgfx::middle_right);
+  if (g_ui.showSpeed) {
+    drawTinyLabel(tft, clampPos(198 + tl.spdDx - 28, 28) + 28,
+                  clampPos(232 + tl.spdDy - 5, 10) + 5, "KM/H", th.dim, th.bg,
+                  lgfx::middle_right);
+  }
 
   /* Crisp horizon line */
-  tft.drawFastHLine(54, 254, 252, C565(63, 63, 70));
-  drawTinyLabel(tft, 274, 302, "RPM", th.dim, th.bg, lgfx::middle_right);
+  tft.drawFastHLine(54, 254, 252, th.border);
+  if (g_ui.showRpm) {
+    drawTinyLabel(tft, clampPos(274 + tl.rpmDx - 24, 24) + 24,
+                  clampPos(302 + tl.rpmDy - 5, 10) + 5, "RPM", th.dim, th.bg,
+                  lgfx::middle_right);
+  }
 }
 
 static void drawRallySegment(Tft &tft, int i, bool lit, bool cut,
@@ -1722,6 +1786,7 @@ static void drawRallySegment(Tft &tft, int i, bool lit, bool cut,
 
 static void drawRallyGearBadge(Tft &tft, int gear, bool cut, uint8_t animTick) {
   const ThemeStyle th = uiThemeStyle(THEME_RALLY_HORIZON);
+  const ThemeLayout tl = themeLayout(THEME_RALLY_HORIZON);
   const SmoothFontPair *sp = themeSmoothFonts();
   const bool isN = (gear == 0);
   const uint16_t baseCol =
@@ -1737,15 +1802,16 @@ static void drawRallyGearBadge(Tft &tft, int gear, bool cut, uint8_t animTick) {
   tft.waitDMA();
   const uint32_t kBlk = tft.color16to24(th.bg);
   const uint32_t kFill = tft.color16to24(fillCol);
-  const uint32_t kInk = tft.color16to24(C565(9, 9, 11));
+  const uint32_t kInk = tft.color16to24(th.bg);
+  const uint8_t r = (th.cardRadius + 4 > 20) ? 20 : (uint8_t)(th.cardRadius + 4);
 
   LGFX_Sprite &spr = g_gearSpr.spr;
   spr.fillSprite(kBlk);
-  spr.fillRoundRect(0, 0, 60, 88, 14, kFill);
+  spr.fillRoundRect(0, 0, 60, 88, r, kFill);
 
   char gbuf[2];
   formatGearStr(gear, gbuf);
-  spr.setTextSize(0.82f);
+  spr.setTextSize(0.82f * tl.gearMul);
   spr.setTextColor(kInk, kFill);
   spr.setTextDatum(lgfx::middle_center);
   spr.drawString(gbuf, 30, 38);
@@ -1757,7 +1823,6 @@ static void drawRallyGearBadge(Tft &tft, int gear, bool cut, uint8_t animTick) {
   spr.drawString(isN ? "NEUT" : "GEAR", 30, 74);
   spr.loadFont(sp->largeVlw);
 
-  const ThemeLayout tl = themeLayout(THEME_RALLY_HORIZON);
   spr.pushSprite(&tft, clampPos(232 + tl.gearDx, 60),
                  clampPos(140 + tl.gearDy, 88));
 }
@@ -1840,11 +1905,13 @@ static bool updateRally(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
                         wlbl, sizeof(wlbl), wcol);
     if (force || wcol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
       const ThemeLayout tl = themeLayout(THEME_RALLY_HORIZON);
-      paintSprText(tft, g_widSpr, clampPos(80 + tl.widDx, 98),
-                   clampPos(270 + tl.widDy, 24), 98, 24, sp->smallVlw,
+      const int16_t wx = clampPos(80 + tl.widDx, 98);
+      const int16_t wy = clampPos(270 + tl.widDy, 24);
+      paintSprText(tft, g_widSpr, wx, wy, 98, 24, sp->smallVlw,
                    0.80f * tl.widMul, wbuf, wcol, th.bg, lgfx::middle_left, 2);
-      tft.fillRect(80, 296, 86, 12, th.bg);
-      drawTinyLabel(tft, 82, 302, wlbl, th.dim, th.bg, lgfx::middle_left);
+      const int16_t ly = clampPos(296 + tl.widDy, 12);
+      tft.fillRect(wx, ly, 86, 12, th.bg);
+      drawTinyLabel(tft, wx + 2, ly + 6, wlbl, th.dim, th.bg, lgfx::middle_left);
       strncpy(g_lastWid, wbuf, sizeof(g_lastWid) - 1);
       g_lastWidCol = wcol;
     }
@@ -1868,49 +1935,61 @@ static bool updateRally(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
 /* ==================== THEME 5: NEON SPLIT ==================== */
 static void drawNeonChrome(Tft &tft) {
   const ThemeStyle th = uiThemeStyle(THEME_NEON_SPLIT);
+  const ThemeLayout tl = themeLayout(THEME_NEON_SPLIT);
   tft.fillScreen(th.bg);
   uiThemeDrawBezelDecor(tft, THEME_NEON_SPLIT);
-  drawTinyLabel(tft, UI_CX, 108, "RPM", C565(100, 116, 139), th.bg);
-  drawTinyLabel(tft, 262, 194, "KM/H", th.accent, th.bg, lgfx::middle_left);
+  if (g_ui.showRpm) {
+    drawTinyLabel(tft, clampPos(UI_CX + tl.rpmDx - 12, 24) + 12,
+                  clampPos(108 + tl.rpmDy - 5, 10) + 5, "RPM", th.dim, th.bg);
+  }
+  if (g_ui.showSpeed) {
+    drawTinyLabel(tft, clampPos(262 + tl.spdDx, 28),
+                  clampPos(194 + tl.spdDy - 5, 10) + 5, "KM/H", th.accent,
+                  th.bg, lgfx::middle_left);
+  }
 }
 
 static void drawNeonGearRing(Tft &tft, int gear, bool cut, uint8_t animTick) {
+  const ThemeStyle th = uiThemeStyle(THEME_NEON_SPLIT);
+  const ThemeLayout tl = themeLayout(THEME_NEON_SPLIT);
   const SmoothFontPair *sp = themeSmoothFonts();
   const bool isN = (gear == 0);
-  const uint16_t baseCol =
-      isN ? C565(34, 211, 238) : (cut ? C565(244, 63, 94) : C565(192, 132, 252));
+  const uint16_t baseCol = isN ? th.accent : (cut ? th.err : th.ok);
   const uint16_t ringCol =
       (animTick > 0)
-          ? uiColorLerp565(baseCol, C565(255, 255, 255),
-                           (uint8_t)(animTick * 28u))
+          ? uiColorLerp565(baseCol, th.text, (uint8_t)(animTick * 28u))
           : baseCol;
 
-  const uint16_t haloCol = uiColorLerp565(0x0000, baseCol, 70);
+  const uint16_t haloCol = uiColorLerp565(th.bg, baseCol, 70);
 
-  if (!ensureThemeSpr(tft, g_gearSpr, 58, 58, sp->largeVlw)) {
+  const uint16_t sz = (uint16_t)constrain((int)lroundf(58.0f * tl.gearMul), 36, 94);
+  const int c = (int)(sz / 2);
+  if (!ensureThemeSpr(tft, g_gearSpr, sz, sz, sp->largeVlw)) {
     return;
   }
   tft.waitDMA();
-  const uint32_t kBlk = tft.color16to24(0x0000);
+  const uint32_t kBlk = tft.color16to24(th.bg);
   const uint32_t kHalo = tft.color16to24(haloCol);
   const uint32_t kRing = tft.color16to24(ringCol);
-  const uint32_t kWht = tft.color16to24(C565(255, 255, 255));
+  const uint32_t kWht = tft.color16to24(th.text);
 
   LGFX_Sprite &spr = g_gearSpr.spr;
   spr.fillSprite(kBlk);
-  spr.fillCircle(29, 29, 27, kHalo);
-  spr.fillCircle(29, 29, 24, kRing);
-  spr.fillCircle(29, 29, animTick > 0 ? 20 : 21, kBlk);
+  const int rHalo = max(12, c - 2);
+  const int rRing = max(9, rHalo - 3);
+  const int rIn = max(6, rRing - (animTick > 0 ? 4 : 3));
+  spr.fillCircle(c, c, rHalo, kHalo);
+  spr.fillCircle(c, c, rRing, kRing);
+  spr.fillCircle(c, c, rIn, kBlk);
 
   char gbuf[2];
   formatGearStr(gear, gbuf);
-  spr.setTextSize(0.54f);
+  spr.setTextSize(0.54f * tl.gearMul);
   spr.setTextColor(kWht, kBlk);
   spr.setTextDatum(lgfx::middle_center);
-  spr.drawString(gbuf, 29, 30);
-  const ThemeLayout tl = themeLayout(THEME_NEON_SPLIT);
-  spr.pushSprite(&tft, clampPos(132 - 29 + tl.gearDx, 58),
-                 clampPos(256 - 29 + tl.gearDy, 58));
+  spr.drawString(gbuf, c, c + 1);
+  spr.pushSprite(&tft, clampPos(132 - c + tl.gearDx, sz),
+                 clampPos(256 - c + tl.gearDy, sz));
 }
 
 static bool updateNeon(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
@@ -1992,13 +2071,16 @@ static bool updateNeon(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
       g_lastWidCol = wcol;
     }
   }
-  if (force || snap.hb != g_lastHb || snap.recActive != g_lastRec) {
-    tft.fillRect(172, 261, 108, 14, th.bg);
+  if (g_ui.showHb && (force || snap.hb != g_lastHb || snap.recActive != g_lastRec)) {
+    const ThemeLayout tl = themeLayout(THEME_NEON_SPLIT);
+    const int16_t hx = clampPos(172 + tl.hbDx, 108);
+    const int16_t hy = clampPos(261 + tl.hbDy, 14);
+    tft.fillRect(hx, hy, 108, 14, th.bg);
     const char *stTxt =
         snap.hb ? "HIGH BEAM ON" : (snap.recActive ? "REC TELEMETRY" : "ENDURO READY");
     const uint16_t stCol =
-        snap.hb ? th.hb : (snap.recActive ? th.err : C565(71, 85, 105));
-    drawTinyLabel(tft, 172, 268, stTxt, stCol, th.bg, lgfx::middle_left);
+        snap.hb ? th.hb : (snap.recActive ? th.err : th.dim);
+    drawTinyLabel(tft, hx, hy + 7, stTxt, stCol, th.bg, lgfx::middle_left);
   }
   return g_gearAnimTick > 0 || cut;
 }
@@ -2154,10 +2236,21 @@ static void fillSteppedBox(Canvas &cv, int16_t x, int16_t y, int16_t w,
 /* ==================== THEME 6: PIXEL 8-BIT (NO ARCS) ==================== */
 static void drawPixelRetroChrome(Tft &tft) {
   const ThemeStyle th = uiThemeStyle(THEME_PIXEL_RETRO);
+  const ThemeLayout tl = themeLayout(THEME_PIXEL_RETRO);
   tft.fillScreen(th.bg);
+  uiThemeDrawBezelDecor(tft, THEME_PIXEL_RETRO);
 
   /* KM/H crisp 8-bit label under speed */
-  drawPixelBmpStr(tft, 132, 222, "KM/H", 3, (uint32_t)th.ok);
+  if (g_ui.showSpeed) {
+    const int16_t kmhSc = (int16_t)constrain((int)lroundf(3.0f * tl.spdMul), 2, 5);
+    const int16_t kmhW = measurePixelBmpW("KM/H", kmhSc);
+    const int16_t kmhH = 7 * kmhSc;
+    const int16_t baseSh = 7 * (int16_t)constrain((int)lroundf(12.0f * tl.spdMul), 5, 16);
+    const int16_t sy = (int16_t)(172 - baseSh / 2) + tl.spdDy;
+    const int16_t kx = clampPos((int16_t)(166 - kmhW / 2) + tl.spdDx, kmhW);
+    const int16_t ky = clampPos(sy + baseSh + max<int16_t>(4, (int16_t)lroundf(8.0f * tl.spdMul)), kmhH);
+    drawPixelBmpStr(tft, kx, ky, "KM/H", kmhSc, (uint32_t)th.ok);
+  }
 
   /* Horizontal square-pixel divider */
   for (int x = 58; x <= 298; x += 8) {
@@ -2189,6 +2282,7 @@ static void drawPixelRpmSegment(Tft &tft, int idx, int warnIdx, int redIdx,
 static void drawPixelGearBox(Tft &tft, int gear, bool cut, uint8_t cutPhase,
                              uint8_t animTick) {
   const ThemeStyle th = uiThemeStyle(THEME_PIXEL_RETRO);
+  const ThemeLayout tl = themeLayout(THEME_PIXEL_RETRO);
   const bool isN = (gear == 0);
   uint16_t baseCol = isN ? th.accent : (cut ? th.err : th.ok);
   if (cut && cutPhase == 0) {
@@ -2196,7 +2290,9 @@ static void drawPixelGearBox(Tft &tft, int gear, bool cut, uint8_t cutPhase,
   } else if (animTick > 0) {
     baseCol = uiColorLerp565(baseCol, th.text, (uint8_t)(animTick * 24u));
   }
-  if (!ensureThemeSpr(tft, g_gearSpr, 96, 116, nullptr)) {
+  const uint16_t bw = (uint16_t)constrain((int)lroundf(96.0f * tl.gearMul), 48, 136);
+  const uint16_t bh = (uint16_t)constrain((int)lroundf(116.0f * tl.gearMul), 58, 160);
+  if (!ensureThemeSpr(tft, g_gearSpr, bw, bh, nullptr)) {
     return;
   }
   tft.waitDMA();
@@ -2205,20 +2301,25 @@ static void drawPixelGearBox(Tft &tft, int gear, bool cut, uint8_t cutPhase,
 
   LGFX_Sprite &spr = g_gearSpr.spr;
   spr.fillSprite(kBlk);
-  fillSteppedBox(spr, 0, 0, 96, 116, 6, kFill);
+  const int16_t step = (int16_t)constrain((int)lroundf(6.0f * tl.gearMul), 3, 10);
+  fillSteppedBox(spr, 0, 0, (int16_t)bw, (int16_t)bh, step, kFill);
 
   char gbuf[2];
   formatGearStr(gear, gbuf);
-  const int16_t gw = measurePixelBmpW(gbuf, 10);
-  drawPixelBmpStr(spr, (96 - gw) / 2, 14, gbuf, 10, kBlk);
+  const int16_t gSc = (int16_t)constrain((int)lroundf(10.0f * tl.gearMul), 5, 14);
+  const int16_t gw = measurePixelBmpW(gbuf, gSc);
+  drawPixelBmpStr(spr, ((int16_t)bw - gw) / 2, (int16_t)(bh * 12 / 100), gbuf,
+                  gSc, kBlk);
 
   const char *glbl = isN ? "NEUT" : "GEAR";
-  const int16_t lw = measurePixelBmpW(glbl, 2);
-  drawPixelBmpStr(spr, (96 - lw) / 2, 94, glbl, 2, kBlk);
+  const int16_t lSc = (int16_t)constrain((int)lroundf(2.0f * tl.gearMul), 1, 3);
+  const int16_t lw = measurePixelBmpW(glbl, lSc);
+  drawPixelBmpStr(spr, ((int16_t)bw - lw) / 2,
+                  (int16_t)bh - 7 * lSc - (int16_t)(bh * 8 / 100), glbl, lSc,
+                  kBlk);
 
-  const ThemeLayout tl = themeLayout(THEME_PIXEL_RETRO);
-  spr.pushSprite(&tft, clampPos(216 + tl.gearDx, 96),
-                 clampPos(126 + tl.gearDy, 116));
+  spr.pushSprite(&tft, clampPos(264 - (int16_t)(bw / 2) + tl.gearDx, bw),
+                 clampPos(184 - (int16_t)(bh / 2) + tl.gearDy, bh));
 }
 
 static void drawPixelHeadlightBadge(Tft &tft, bool hbOn) {
@@ -2274,7 +2375,13 @@ static bool updatePixelRetro(Tft &tft, const ClusterSnapshot &snap,
   if (g_ui.showRpm && (force || rpmShown != g_lastRpmNum || cut != g_lastCut ||
                        snap.recActive != g_lastRec ||
                        (snap.recActive && recPulse != g_lastRecPulse))) {
-    if (ensureThemeSpr(tft, g_smallSpr, 220, 32, nullptr)) {
+    const ThemeLayout tl = themeLayout(THEME_PIXEL_RETRO);
+    const int16_t numSc = (int16_t)constrain((int)lroundf(4.0f * tl.rpmMul), 2, 6);
+    const int16_t lblSc = (int16_t)constrain((int)lroundf(3.0f * tl.rpmMul), 2, 5);
+    const int16_t dotSz = (int16_t)constrain((int)lroundf(12.0f * tl.rpmMul), 6, 18);
+    const uint16_t rw = (uint16_t)constrain((int)lroundf(220.0f * tl.rpmMul), 140, 290);
+    const uint16_t rh = (uint16_t)max<int>(32, 7 * numSc + 6);
+    if (ensureThemeSpr(tft, g_smallSpr, rw, rh, nullptr)) {
       tft.waitDMA();
       const uint32_t kBlk = tft.color16to24(th.bg);
       const uint32_t kNum = tft.color16to24(cut ? th.err : th.text);
@@ -2284,23 +2391,25 @@ static bool updatePixelRetro(Tft &tft, const ClusterSnapshot &snap,
 
       char rbuf[12];
       snprintf(rbuf, sizeof(rbuf), "%d", rpmShown);
-      const int16_t numW = measurePixelBmpW(rbuf, 4);
-      const int16_t lblW = measurePixelBmpW("RPM", 3);
-      const int16_t totalW = numW + 10 + lblW + 10 + 12;
-      const int16_t x0 = (220 - totalW) / 2;
+      const int16_t numW = measurePixelBmpW(rbuf, numSc);
+      const int16_t lblW = measurePixelBmpW("RPM", lblSc);
+      const int16_t totalW = numW + 10 + lblW + 10 + dotSz;
+      const int16_t x0 = max<int16_t>(0, ((int16_t)rw - totalW) / 2);
+      const int16_t y0 = max<int16_t>(0, ((int16_t)rh - 7 * numSc) / 2);
 
-      drawPixelBmpStr(spr, x0, 2, rbuf, 4, kNum);
-      drawPixelBmpStr(spr, x0 + numW + 10, 9, "RPM", 3, kLbl);
+      drawPixelBmpStr(spr, x0, y0, rbuf, numSc, kNum);
+      drawPixelBmpStr(spr, x0 + numW + 10, y0 + max<int16_t>(0, 7 * (numSc - lblSc)),
+                      "RPM", lblSc, kLbl);
 
       const uint16_t recCol =
           snap.recActive
               ? ((recPulse < 2) ? th.err : uiColorLerp565(th.bg, th.err, 120))
               : th.track;
-      fillSteppedBox(spr, x0 + numW + 10 + lblW + 10, 12, 12, 12, 3,
-                     tft.color16to24(recCol));
-      const ThemeLayout tl = themeLayout(THEME_PIXEL_RETRO);
-      spr.pushSprite(&tft, clampPos(70 + tl.rpmDx, 220),
-                     clampPos(40 + tl.rpmDy, 32));
+      fillSteppedBox(spr, x0 + numW + 10 + lblW + 10,
+                     ((int16_t)rh - dotSz) / 2, dotSz, dotSz,
+                     max<int16_t>(2, dotSz / 4), tft.color16to24(recCol));
+      spr.pushSprite(&tft, clampPos(UI_CX - (int16_t)(rw / 2) + tl.rpmDx, rw),
+                     clampPos(56 - (int16_t)(rh / 2) + tl.rpmDy, rh));
     }
     g_lastRpmNum = rpmShown;
   }
@@ -2308,7 +2417,12 @@ static bool updatePixelRetro(Tft &tft, const ClusterSnapshot &snap,
   /* Center-left giant 8-bit Speed */
   const int spdInt = (int)lroundf(constrain(spdAnim, 0.0f, 999.0f));
   if (g_ui.showSpeed && (force || spdInt != g_lastSpdNum)) {
-    if (ensureThemeSpr(tft, g_spdSpr, 168, 92, nullptr)) {
+    const ThemeLayout tl = themeLayout(THEME_PIXEL_RETRO);
+    const int16_t baseSc = (spdInt >= 100) ? 9 : 12;
+    const int16_t sc = (int16_t)constrain((int)lroundf((float)baseSc * tl.spdMul), 5, 16);
+    const uint16_t swBox = (uint16_t)constrain((int)lroundf(168.0f * tl.spdMul), 92, 224);
+    const uint16_t shBox = (uint16_t)constrain(7 * sc + 10, 48, 124);
+    if (ensureThemeSpr(tft, g_spdSpr, swBox, shBox, nullptr)) {
       tft.waitDMA();
       const uint32_t kBlk = tft.color16to24(th.bg);
       const uint32_t kWht = tft.color16to24(th.text);
@@ -2319,15 +2433,13 @@ static bool updatePixelRetro(Tft &tft, const ClusterSnapshot &snap,
 
       char sbuf[8];
       snprintf(sbuf, sizeof(sbuf), "%d", spdInt);
-      const int16_t sc = (spdInt >= 100) ? 9 : 12;
       const int16_t sw = measurePixelBmpW(sbuf, sc);
       const int16_t sh = 7 * sc;
-      const int16_t sx = max<int16_t>(2, 162 - sw);
-      const int16_t sy = (92 - sh) / 2;
+      const int16_t sx = max<int16_t>(2, ((int16_t)swBox - sw) / 2);
+      const int16_t sy = max<int16_t>(2, ((int16_t)shBox - sh) / 2);
       drawPixelBmpStr(spr, sx, sy, sbuf, sc, kWht, true, kShd);
-      const ThemeLayout tl = themeLayout(THEME_PIXEL_RETRO);
-      spr.pushSprite(&tft, clampPos(38 + tl.spdDx, 168),
-                     clampPos(126 + tl.spdDy, 92));
+      spr.pushSprite(&tft, clampPos(122 - (int16_t)(swBox / 2) + tl.spdDx, swBox),
+                     clampPos(172 - (int16_t)(shBox / 2) + tl.spdDy, shBox));
     }
     g_lastSpdNum = spdInt;
   }
@@ -2345,20 +2457,23 @@ static bool updatePixelRetro(Tft &tft, const ClusterSnapshot &snap,
     uiThemeFormatWidget(g_ui.widgetMode, snap.stats, th, wbuf, sizeof(wbuf),
                         nullptr, 0, wcol);
     if (force || wcol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
-      if (ensureThemeSpr(tft, g_widSpr, 144, 34, nullptr)) {
+      const ThemeLayout tl = themeLayout(THEME_PIXEL_RETRO);
+      const int16_t baseSc = (strlen(wbuf) <= 7) ? 3 : 2;
+      const int16_t sc = (int16_t)constrain((int)lroundf((float)baseSc * tl.widMul), 1, 5);
+      const uint16_t wwBox = (uint16_t)constrain((int)lroundf(144.0f * tl.widMul), 84, 210);
+      const uint16_t whBox = (uint16_t)constrain(7 * sc + 10, 24, 48);
+      if (ensureThemeSpr(tft, g_widSpr, wwBox, whBox, nullptr)) {
         tft.waitDMA();
         const uint32_t kBlk = tft.color16to24(th.bg);
         const uint32_t kCol = tft.color16to24(wcol);
         LGFX_Sprite &spr = g_widSpr.spr;
         spr.fillSprite(kBlk);
-        const int16_t sc = (strlen(wbuf) <= 7) ? 3 : 2;
         const int16_t ww = measurePixelBmpW(wbuf, sc);
         const int16_t wh = 7 * sc;
-        const int16_t wx = max<int16_t>(2, 140 - ww);
-        drawPixelBmpStr(spr, wx, (34 - wh) / 2, wbuf, sc, kCol);
-        const ThemeLayout tl = themeLayout(THEME_PIXEL_RETRO);
-        spr.pushSprite(&tft, clampPos(64 + tl.widDx, 144),
-                       clampPos(274 + tl.widDy, 34));
+        const int16_t wx = max<int16_t>(2, ((int16_t)wwBox - ww) / 2);
+        drawPixelBmpStr(spr, wx, ((int16_t)whBox - wh) / 2, wbuf, sc, kCol);
+        spr.pushSprite(&tft, clampPos(136 - (int16_t)(wwBox / 2) + tl.widDx, wwBox),
+                       clampPos(291 - (int16_t)(whBox / 2) + tl.widDy, whBox));
       }
       strncpy(g_lastWid, wbuf, sizeof(g_lastWid) - 1);
       g_lastWidCol = wcol;
@@ -2428,34 +2543,44 @@ static void drawNothingCurvedCard(Tft &tft, int x0, int y0, int x1, int y1,
 
 static void drawNothingChrome(Tft &tft) {
   const ThemeStyle th = uiThemeStyle(THEME_NOTHING_GLYPH);
+  const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
   tft.fillScreen(th.bg);
+  uiThemeDrawBezelDecor(tft, THEME_NOTHING_GLYPH);
 
   /* KM/H clean label next to giant Ndot speed */
-  tft.loadFont(getUiSmoothSmallFont());
-  tft.setTextSize(0.76f);
-  tft.setTextColor((uint16_t)th.dim, (uint16_t)th.bg);
-  tft.setTextDatum(lgfx::middle_left);
-  tft.drawString("KM/H", 244, 200);
-  tft.unloadFont();
+  if (g_ui.showSpeed) {
+    const uint16_t swBox = (uint16_t)constrain((int)lroundf(176.0f * tl.spdMul), 96, 226);
+    const int16_t kmhX = clampPos(154 + (int16_t)(swBox / 2) + 2 + tl.spdDx, 54);
+    const int16_t kmhY = clampPos(200 + tl.spdDy - 8, 16) + 8;
+    tft.loadFont(getUiSmoothSmallFont());
+    tft.setTextSize(0.76f * tl.spdMul);
+    tft.setTextColor((uint16_t)th.dim, (uint16_t)th.bg);
+    tft.setTextDatum(lgfx::middle_left);
+    tft.drawString("KM/H", kmhX, kmhY);
+    tft.unloadFont();
+  }
 
   /* Full-width dotted hairline separator */
   for (int x = 36; x <= 324; x += 8) {
-    tft.fillCircle(x, 224, 1, C565(64, 64, 64));
+    tft.fillCircle(x, 224, 1, th.border);
   }
 
   /* Two circle-conforming Nothing OS bottom cards */
-  drawNothingCurvedCard(tft, 32, 236, 174, 348, 14.0f, 168.0f, th.surface,
+  const float cardR = (float)th.cardRadius;
+  drawNothingCurvedCard(tft, 32, 236, 174, 348, cardR, 168.0f, th.surface,
                         th.border, th.bg);
-  drawNothingCurvedCard(tft, 186, 236, 328, 348, 14.0f, 168.0f, th.surface,
+  drawNothingCurvedCard(tft, 186, 236, 328, 348, cardR, 168.0f, th.surface,
                         th.border, th.bg);
 
   /* Static GEAR label inside left card */
-  tft.loadFont(getUiSmoothSmallFont());
-  tft.setTextSize(0.66f);
-  tft.setTextColor((uint16_t)th.dim, (uint16_t)th.surface);
-  tft.setTextDatum(lgfx::middle_left);
-  tft.drawString("GEAR", 70, 254);
-  tft.unloadFont();
+  if (g_ui.showGear) {
+    tft.loadFont(getUiSmoothSmallFont());
+    tft.setTextSize(0.66f);
+    tft.setTextColor((uint16_t)th.dim, (uint16_t)th.surface);
+    tft.setTextDatum(lgfx::middle_left);
+    tft.drawString("GEAR", 70, 254);
+    tft.unloadFont();
+  }
 }
 
 static void drawNothingGlyphCol(Tft &tft, int colIdx, int totalCols, int redCol,
@@ -2482,6 +2607,7 @@ static void drawNothingGlyphCol(Tft &tft, int colIdx, int totalCols, int redCol,
 static void drawNothingGearNdot(Tft &tft, int gear, bool cut, uint8_t cutPhase,
                                 uint8_t animTick) {
   const ThemeStyle th = uiThemeStyle(THEME_NOTHING_GLYPH);
+  const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
   const bool isN = (gear == 0);
 
   /* Accent dot at top-right of left card */
@@ -2496,7 +2622,11 @@ static void drawNothingGearNdot(Tft &tft, int gear, bool cut, uint8_t cutPhase,
     glyphCol = uiColorLerp565(th.text, th.accent, (uint8_t)(animTick * 24u));
   }
 
-  if (!ensureThemeSpr(tft, g_gearSpr, 48, 60, nullptr)) {
+  const int16_t gPitch = (int16_t)constrain((int)lroundf(8.0f * tl.gearMul), 4, 12);
+  const int16_t gDotR = (int16_t)constrain((int)lroundf(3.0f * tl.gearMul), 2, 5);
+  const uint16_t gwBox = (uint16_t)constrain(6 * gPitch + gDotR * 2 + 6, 32, 76);
+  const uint16_t ghBox = (uint16_t)constrain(6 * gPitch + gDotR * 2 + 8, 36, 86);
+  if (!ensureThemeSpr(tft, g_gearSpr, gwBox, ghBox, nullptr)) {
     return;
   }
   tft.waitDMA();
@@ -2507,11 +2637,12 @@ static void drawNothingGearNdot(Tft &tft, int gear, bool cut, uint8_t cutPhase,
 
   char gbuf[2];
   formatGearStr(gear, gbuf);
-  const int16_t gw = measureNdotBmpW(gbuf, 8, 3);
-  drawNdotBmpStr(spr, (48 - gw) / 2, 3, gbuf, 8, 3, kCol);
-  const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
-  spr.pushSprite(&tft, clampPos(108 + tl.gearDx, 48),
-                 clampPos(268 + tl.gearDy, 60));
+  const int16_t gw = measureNdotBmpW(gbuf, gPitch, gDotR);
+  const int16_t gh = 6 * gPitch + gDotR * 2;
+  drawNdotBmpStr(spr, ((int16_t)gwBox - gw) / 2, ((int16_t)ghBox - gh) / 2,
+                 gbuf, gPitch, gDotR, kCol);
+  spr.pushSprite(&tft, clampPos(132 - (int16_t)(gwBox / 2) + tl.gearDx, gwBox),
+                 clampPos(298 - (int16_t)(ghBox / 2) + tl.gearDy, ghBox));
 }
 
 static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
@@ -2548,7 +2679,10 @@ static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
   /* Upper RPM numeric + Nothing Red dot */
   const int rpmShown = ((int)lroundf(rpmAnim) / 50) * 50;
   if (g_ui.showRpm && (force || rpmShown != g_lastRpmNum || cut != g_lastCut)) {
-    if (ensureThemeSpr(tft, g_smallSpr, 176, 26, sp->smallVlw)) {
+    const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
+    const uint16_t rw = (uint16_t)constrain((int)lroundf(176.0f * tl.rpmMul), 120, 260);
+    const uint16_t rh = (uint16_t)constrain((int)lroundf(26.0f * tl.rpmMul), 20, 42);
+    if (ensureThemeSpr(tft, g_smallSpr, rw, rh, sp->smallVlw)) {
       tft.waitDMA();
       const uint32_t kBlk = tft.color16to24(th.bg);
       const uint32_t kTxt =
@@ -2558,14 +2692,14 @@ static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
       spr.fillSprite(kBlk);
       char rbuf[16];
       snprintf(rbuf, sizeof(rbuf), "%d RPM", rpmShown);
-      spr.setTextSize(0.86f);
+      spr.setTextSize(0.86f * tl.rpmMul);
       spr.setTextColor(kTxt, kBlk);
       spr.setTextDatum(lgfx::middle_center);
-      spr.drawString(rbuf, 78, 13);
-      spr.fillCircle(146, 13, 5, kRed);
-      const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
-      spr.pushSprite(&tft, clampPos(92 + tl.rpmDx, 176),
-                     clampPos(92 + tl.rpmDy, 26));
+      spr.drawString(rbuf, (int32_t)(rw * 44 / 100), (int32_t)(rh / 2));
+      const int16_t dotR = (int16_t)constrain((int)lroundf(5.0f * tl.rpmMul), 3, 7);
+      spr.fillCircle((int32_t)(rw * 83 / 100), (int32_t)(rh / 2), dotR, kRed);
+      spr.pushSprite(&tft, clampPos(UI_CX - (int16_t)(rw / 2) + tl.rpmDx, rw),
+                     clampPos(105 - (int16_t)(rh / 2) + tl.rpmDy, rh));
     }
     g_lastRpmNum = rpmShown;
   }
@@ -2573,7 +2707,14 @@ static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
   /* Center MASSIVE Ndot circular-dot-matrix Speed */
   const int spdInt = (int)lroundf(constrain(spdAnim, 0.0f, 999.0f));
   if (g_ui.showSpeed && (force || spdInt != g_lastSpdNum)) {
-    if (ensureThemeSpr(tft, g_spdSpr, 176, 94, nullptr)) {
+    const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
+    const int16_t basePitch = (spdInt >= 100) ? 10 : 13;
+    const int16_t baseDotR = (spdInt >= 100) ? 4 : 5;
+    const int16_t pitch = (int16_t)constrain((int)lroundf((float)basePitch * tl.spdMul), 6, 17);
+    const int16_t dotR = (int16_t)constrain((int)lroundf((float)baseDotR * tl.spdMul), 2, 7);
+    const uint16_t swBox = (uint16_t)constrain((int)lroundf(176.0f * tl.spdMul), 96, 226);
+    const uint16_t shBox = (uint16_t)constrain(6 * pitch + dotR * 2 + 8, 52, 122);
+    if (ensureThemeSpr(tft, g_spdSpr, swBox, shBox, nullptr)) {
       tft.waitDMA();
       const uint32_t kBlk = tft.color16to24(th.bg);
       const uint32_t kWht = tft.color16to24(th.text);
@@ -2582,16 +2723,13 @@ static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
 
       char sbuf[8];
       snprintf(sbuf, sizeof(sbuf), "%d", spdInt);
-      const int16_t pitch = (spdInt >= 100) ? 10 : 13;
-      const int16_t dotR = (spdInt >= 100) ? 4 : 5;
       const int16_t sw = measureNdotBmpW(sbuf, pitch, dotR);
       const int16_t sh = 6 * pitch + dotR * 2;
-      const int16_t sx = max<int16_t>(2, 170 - sw);
-      const int16_t sy = (94 - sh) / 2;
+      const int16_t sx = max<int16_t>(2, ((int16_t)swBox - sw) / 2);
+      const int16_t sy = max<int16_t>(2, ((int16_t)shBox - sh) / 2);
       drawNdotBmpStr(spr, sx, sy, sbuf, pitch, dotR, kWht);
-      const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
-      spr.pushSprite(&tft, clampPos(66 + tl.spdDx, 176),
-                     clampPos(120 + tl.spdDy, 94));
+      spr.pushSprite(&tft, clampPos(154 - (int16_t)(swBox / 2) + tl.spdDx, swBox),
+                     clampPos(167 - (int16_t)(shBox / 2) + tl.spdDy, shBox));
     }
     g_lastSpdNum = spdInt;
   }
@@ -2611,17 +2749,19 @@ static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
                         wlbl, sizeof(wlbl), wcol);
     const uint16_t valCol = (wcol == th.err) ? th.err : th.text;
     if (force || valCol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
+      const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
       const char *shortLbl =
           (strcmp(wlbl, "MOTO HRS") == 0) ? "HOURS" : wlbl;
-      tft.fillRect(196, 244, 66, 18, th.surface);
+      const int16_t lx = clampPos(196 + tl.widDx, 66);
+      const int16_t ly = clampPos(244 + tl.widDy, 18);
+      tft.fillRect(lx, ly, 66, 18, th.surface);
       tft.loadFont(getUiSmoothSmallFont());
       tft.setTextSize(0.62f);
       tft.setTextColor((uint16_t)th.dim, (uint16_t)th.surface);
       tft.setTextDatum(lgfx::middle_left);
-      tft.drawString(shortLbl, 198, 254);
+      tft.drawString(shortLbl, lx + 2, ly + 10);
       tft.unloadFont();
 
-      const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
       paintSprText(tft, g_widSpr, clampPos(196 + tl.widDx, 102),
                    clampPos(272 + tl.widDy, 26), 102, 26, sp->smallVlw,
                    0.96f * tl.widMul, wbuf, valCol, th.surface,
@@ -2636,10 +2776,9 @@ static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
       (snap.recActive && recPulse != g_lastRecPulse)) {
     const uint16_t rDot =
         snap.recActive
-            ? ((recPulse < 2) ? C565(215, 25, 33) : C565(120, 16, 20))
-            : C565(48, 48, 48);
-    const uint16_t rTxt =
-        snap.recActive ? C565(255, 255, 255) : C565(72, 72, 72);
+            ? ((recPulse < 2) ? th.err : uiColorLerp565(th.surface, th.err, 120))
+            : th.track;
+    const uint16_t rTxt = snap.recActive ? th.text : th.dim;
     tft.fillRect(262, 244, 46, 18, th.surface);
     tft.fillCircle(268, 254, 4, rDot);
     drawTinyLabel(tft, 277, 254, "REC", rTxt, th.surface, lgfx::middle_left);

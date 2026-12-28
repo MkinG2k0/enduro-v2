@@ -311,6 +311,9 @@ export function RightInspector({
                 <>
                   {themeBanner}
                   <PositionSection
+                    title="Смещение (Δ пкс)"
+                    min={-120}
+                    max={120}
                     x={activeOverride.spdDx ?? 0}
                     y={activeOverride.spdDy ?? 0}
                     onChangeX={(v) => patchThemeOv({ spdDx: Math.max(-120, Math.min(120, Math.round(v))) })}
@@ -371,6 +374,9 @@ export function RightInspector({
                 <>
                   {themeBanner}
                   <PositionSection
+                    title="Смещение (Δ пкс)"
+                    min={-120}
+                    max={120}
                     x={activeOverride.rpmDx ?? 0}
                     y={activeOverride.rpmDy ?? 0}
                     onChangeX={(v) => patchThemeOv({ rpmDx: Math.max(-120, Math.min(120, Math.round(v))) })}
@@ -431,6 +437,9 @@ export function RightInspector({
                 <>
                   {themeBanner}
                   <PositionSection
+                    title="Смещение (Δ пкс)"
+                    min={-120}
+                    max={120}
                     x={activeOverride.gearDx ?? 0}
                     y={activeOverride.gearDy ?? 0}
                     onChangeX={(v) => patchThemeOv({ gearDx: Math.max(-120, Math.min(120, Math.round(v))) })}
@@ -520,6 +529,9 @@ export function RightInspector({
                 <>
                   {themeBanner}
                   <PositionSection
+                    title="Смещение (Δ пкс)"
+                    min={-120}
+                    max={120}
                     x={activeOverride.widDx ?? 0}
                     y={activeOverride.widDy ?? 0}
                     onChangeX={(v) => patchThemeOv({ widDx: Math.max(-120, Math.min(120, Math.round(v))) })}
@@ -587,6 +599,9 @@ export function RightInspector({
                 <>
                   {themeBanner}
                   <PositionSection
+                    title="Смещение (Δ пкс)"
+                    min={-120}
+                    max={120}
                     x={activeOverride.hbDx ?? 0}
                     y={activeOverride.hbDy ?? 0}
                     onChangeX={(v) => patchThemeOv({ hbDx: Math.max(-120, Math.min(120, Math.round(v))) })}
@@ -1147,12 +1162,18 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 function PositionSection({
   x,
   y,
+  min = 0,
+  max = 360,
+  title = 'Позиция',
   onChangeX,
   onChangeY,
   onCenter,
 }: {
   x: number
   y: number
+  min?: number
+  max?: number
+  title?: string
   onChangeX: (v: number) => void
   onChangeY: (v: number) => void
   onCenter: () => void
@@ -1160,7 +1181,7 @@ function PositionSection({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <SectionTitle>Позиция</SectionTitle>
+        <SectionTitle>{title}</SectionTitle>
         <button
           type="button"
           onClick={onCenter}
@@ -1174,10 +1195,13 @@ function PositionSection({
           <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-zinc-500">X</span>
           <Input
             type="number"
-            min={0}
-            max={360}
+            min={min}
+            max={max}
             value={x}
-            onChange={(e) => onChangeX(Math.max(0, Math.min(360, Number(e.target.value) || 0)))}
+            onChange={(e) => {
+              const n = parseInt(e.target.value, 10)
+              if (Number.isFinite(n)) onChangeX(Math.max(min, Math.min(max, n)))
+            }}
             className="pl-6 font-mono tabular-nums"
           />
         </div>
@@ -1185,10 +1209,13 @@ function PositionSection({
           <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-zinc-500">Y</span>
           <Input
             type="number"
-            min={0}
-            max={360}
+            min={min}
+            max={max}
             value={y}
-            onChange={(e) => onChangeY(Math.max(0, Math.min(360, Number(e.target.value) || 0)))}
+            onChange={(e) => {
+              const n = parseInt(e.target.value, 10)
+              if (Number.isFinite(n)) onChangeY(Math.max(min, Math.min(max, n)))
+            }}
             className="pl-6 font-mono tabular-nums"
           />
         </div>
