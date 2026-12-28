@@ -462,7 +462,8 @@ export function RightInspector({
                   config.themeId === 8 ||
                   config.themeId === 9 ||
                   config.themeId === 10 ||
-                  config.themeId === 11
+                  config.themeId === 11 ||
+                  config.themeId === 13
                     ? '${value_1} RPM'
                     : '${value_1}'),
                   String(Math.floor(Math.max(0, preview.prevRpm) / 50) * 50),

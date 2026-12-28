@@ -23,11 +23,11 @@ export type StudioMode = 'edit' | 'live' | 'demo'
 
 export type PreviewScreen = 0 | 1 | 2 /* 0=MAIN, 1=TRIP, 2=DIAG */
 
-export type ThemeId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
+export type ThemeId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13
 
 export type CustomThemeId = Exclude<ThemeId, 0>
 
-export const CUSTOM_THEME_IDS: CustomThemeId[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+export const CUSTOM_THEME_IDS: CustomThemeId[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
 
 export interface ThemeOverride {
   enabled: boolean
@@ -235,6 +235,13 @@ export const THEME_OPTIONS: ThemeMeta[] = [
     short: 'Матрица 3×20',
     desc: 'Прямоугольная 3×20 матрица RPM, белая пилюля скорости и красный круг передачи',
     swatches: ['#f0f0ee', '#d71921', '#161616'],
+  },
+  {
+    id: 13,
+    name: 'Nothing Orbit',
+    short: '270° + круги',
+    desc: 'Длинное 270° dot-кольцо RPM, скорость по центру и 6 накопительных кругов передач без часов',
+    swatches: ['#f0f0ee', '#d71921', '#222222'],
   },
 ]
 
@@ -605,6 +612,7 @@ export const BUILTIN_PROFILES: Record<string, ClusterConfig> = {
   'Тема · Nothing Contrast': { ...DEFAULTS, themeId: 10, smoothAnim: true, fmtRpm: '${value_1} RPM' },
   'Тема · Nothing Daylight': { ...DEFAULTS, themeId: 11, smoothAnim: true, fmtRpm: '${value_1} RPM' },
   'Тема · Nothing Matrix': { ...DEFAULTS, themeId: 12, smoothAnim: true, fmtRpm: '' },
+  'Тема · Nothing Orbit': { ...DEFAULTS, themeId: 13, smoothAnim: true, fmtRpm: '${value_1} RPM' },
   'Тема · Pixel 8-Bit': { ...DEFAULTS, themeId: 6, smoothAnim: true, fmtRpm: '' },
   'Тема · Apex Halo': { ...DEFAULTS, themeId: 1, smoothAnim: true, fmtRpm: '' },
   'Тема · Tactical Pill': { ...DEFAULTS, themeId: 2, smoothAnim: true, fmtRpm: '' },

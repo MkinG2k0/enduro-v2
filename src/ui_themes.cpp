@@ -243,6 +243,22 @@ ThemeStyle uiThemeBaseStyle(uint8_t themeId) {
         C565(215, 25, 33),   /* err */
         C565(215, 25, 33),   /* hb */
         24, false, false, true, false};
+  case THEME_NOTHING_ORBIT:
+    return ThemeStyle{
+        C565(0, 0, 0),       /* bg */
+        C565(20, 20, 20),    /* surface */
+        C565(30, 30, 30),    /* surfaceAlt */
+        C565(44, 44, 44),    /* border */
+        C565(36, 36, 36),    /* ring */
+        C565(34, 34, 34),    /* track (unlit RPM & gear circles) */
+        C565(240, 240, 238), /* text (stark off-white Ndot speed & RPM) */
+        C565(154, 154, 154), /* dim */
+        C565(215, 25, 33),   /* accent (Nothing Red gear circles) */
+        C565(240, 240, 238), /* ok (white RPM ring dots) */
+        C565(240, 240, 238), /* warn */
+        C565(215, 25, 33),   /* err (Nothing Red redline) */
+        C565(215, 25, 33),   /* hb */
+        16, false, false, true, false};
   case THEME_CLASSIC:
   default:
     return ThemeStyle{
@@ -3720,6 +3736,153 @@ static bool updateNothingMatrix(Tft &tft, const ClusterSnapshot &snap,
   return g_gearAnimTick > 0 || cut;
 }
 
+/* ==================== THEME 13: NOTHING ORBIT (270° RPM + GEAR ORBS, NO CLOCK) ==================== */
+static void drawNothingOrbitChrome(Tft &tft) {
+  const ThemeStyle th = uiThemeStyle(THEME_NOTHING_ORBIT);
+  tft.fillScreen(th.bg);
+}
+
+static void drawNothingOrbitRpmCol(Tft &tft, int colIdx, int totalCols,
+                                   int redCol, bool lit, bool cut,
+                                   uint8_t cutPhase) {
+  const ThemeStyle th = uiThemeStyle(THEME_NOTHING_ORBIT);
+  /* 270° sweep: 9 o'clock (180°) clockwise over top & right to 6 o'clock (-90°) */
+  const float deg = 180.0f - ((float)colIdx / (float)(totalCols - 1)) * 270.0f;
+  uint16_t col = th.track;
+  if (lit) {
+    if (colIdx >= redCol) {
+      col = (cut && g_ui.cutOffEn && cutPhase == 0) ? th.text : th.err;
+    } else {
+      col = th.ok;
+    }
+  }
+  static constexpr float kRows[2] = {152.0f, 165.0f};
+  for (uint8_t r = 0; r < 2; r++) {
+    int16_t px, py;
+    polarPt(kRows[r], deg, px, py);
+    tft.fillCircle(px, py, 5, col);
+  }
+}
+
+static bool updateNothingOrbit(Tft &tft, const ClusterSnapshot &snap,
+                               float rpmAnim, float spdAnim, bool cut,
+                               uint8_t cutPhase, uint8_t /*recPulse*/,
+                               bool force) {
+  const ThemeStyle th = uiThemeStyle(THEME_NOTHING_ORBIT);
+  const ThemeLayout tl = themeLayout(THEME_NOTHING_ORBIT);
+
+  /* Extended 270° 2-row dot-matrix RPM ring (43 cols, matching Contrast density) */
+  static constexpr int kCols = 43;
+  const float rpmMaxF = (float)max(100, g_ui.rpmMax);
+  const float rpmFrac = constrain(rpmAnim / rpmMaxF, 0.0f, 1.0f);
+  const float redFrac = constrain((float)g_ui.rpmRed / rpmMaxF, 0.62f, 0.86f);
+  const int redCol = (int)lroundf(redFrac * (float)kCols);
+  const int litCnt = (int)lroundf(rpmFrac * (float)kCols);
+  const bool cutChanged = (cut != g_lastCut) || (cut && cutPhase != g_lastCutPhase);
+
+  if (g_ui.showArc) {
+    if (force || g_lastRpmW < 0 || cutChanged) {
+      for (int i = 0; i < kCols; i++) {
+        drawNothingOrbitRpmCol(tft, i, kCols, redCol, i < litCnt, cut, cutPhase);
+      }
+    } else if (litCnt != g_lastRpmW) {
+      const int lo = min(litCnt, g_lastRpmW);
+      const int hi = max(litCnt, g_lastRpmW);
+      for (int i = lo; i < hi; i++) {
+        drawNothingOrbitRpmCol(tft, i, kCols, redCol, i < litCnt, cut, cutPhase);
+      }
+    }
+    g_lastRpmW = litCnt;
+  }
+
+  /* Upper Ndot RPM readout */
+  const int rpmShown = ((int)lroundf(rpmAnim) / 50) * 50;
+  if (g_ui.showRpm && (force || rpmShown != g_lastRpmNum || cut != g_lastCut)) {
+    char rbuf[28];
+    buildRpmLabel("%d RPM", rpmShown, snap, rbuf, sizeof(rbuf));
+    const int16_t maxP = (int16_t)constrain((int)lroundf(4.0f * tl.rpmMul), 2, 7);
+    int16_t p = maxP;
+    int16_t r = (int16_t)constrain((int)lroundf(1.0f * tl.rpmMul), 1, 3);
+    const uint16_t rw = (uint16_t)constrain((int)lroundf(208.0f * tl.rpmMul), 124, 268);
+    const uint16_t rh = (uint16_t)constrain(6 * maxP + r * 2 + 6, 20, 52);
+    while (p > 2 && measureNdotBmpW(rbuf, p, r) > (int16_t)rw - 6) {
+      p--;
+      r = max<int16_t>(1, (int16_t)((p * 35) / 100));
+    }
+    drawNdotSprCentered(tft, g_smallSpr, (int16_t)(UI_CX + tl.rpmDx),
+                        (int16_t)(116 + tl.rpmDy), rw, rh, rbuf, p, r,
+                        cut ? th.err : uiColorLerp565(th.dim, th.text, 175), th.bg);
+    g_lastRpmNum = rpmShown;
+  }
+
+  /* Dead-center massive Ndot Speed (236px fits 3 digits at 100% size) */
+  const int spdInt = (int)lroundf(constrain(spdAnim, 0.0f, 999.0f));
+  if (g_ui.showSpeed && (force || spdInt != g_lastSpdNum)) {
+    char sbuf[28];
+    buildSpdLabel(spdInt, snap, sbuf, sizeof(sbuf));
+    const int16_t maxP = (int16_t)constrain((int)lroundf(13.0f * tl.spdMul), 6, 17);
+    const int16_t maxR = (int16_t)constrain((int)lroundf(5.0f * tl.spdMul), 2, 7);
+    const uint16_t swBox = (uint16_t)constrain((int)lroundf(236.0f * tl.spdMul), 116, 268);
+    const uint16_t shBox = (uint16_t)constrain(6 * maxP + maxR * 2 + 8, 52, 122);
+    int16_t p = maxP;
+    int16_t r = maxR;
+    while (p > 4 && measureNdotBmpW(sbuf, p, r) > (int16_t)swBox - 6) {
+      p--;
+      r = max<int16_t>(2, (int16_t)((p * 4) / 10));
+    }
+    drawNdotSprCentered(tft, g_spdSpr, (int16_t)(UI_CX + tl.spdDx),
+                        (int16_t)(184 + tl.spdDy), swBox, shBox, sbuf, p, r,
+                        th.text, th.bg);
+    g_lastSpdNum = spdInt;
+  }
+
+  /* Bottom-left quarter arc (-164° -> -106°): 6 progressive gear circles (1..6) */
+  if (g_ui.showGear &&
+      (force || snap.gear != g_lastGear || g_gearAnimTick > 0 || cutChanged)) {
+    const int16_t orbR = (int16_t)constrain((int)lroundf(11.0f * tl.gearMul), 7, 16);
+    const int gLit = (snap.gear > 0 && snap.gear <= 6) ? snap.gear : 0;
+    const bool isN = (snap.gear == 0);
+    for (int i = 0; i < 6; i++) {
+      const float deg = -164.0f + ((float)i / 5.0f) * 58.0f;
+      int16_t gx, gy;
+      polarPt(158.5f, deg, gx, gy);
+      gx = (int16_t)(gx + tl.gearDx);
+      gy = (int16_t)(gy + tl.gearDy);
+      uint16_t col = th.track;
+      if (i < gLit) {
+        if (cut && g_ui.cutOffEn && cutPhase == 0) {
+          col = th.text;
+        } else if (g_gearAnimTick > 0 && i == gLit - 1) {
+          col = uiColorLerp565(th.accent, th.text, (uint8_t)(g_gearAnimTick * 18u));
+        } else {
+          col = th.accent;
+        }
+      }
+      tft.fillCircle(gx, gy, orbR, col);
+      /* Neutral (N): crisp subtle stark-white hollow ring on the 1st orb */
+      if (isN && i == 0) {
+        tft.drawCircle(gx, gy, orbR, th.text);
+        if (orbR > 2) tft.drawCircle(gx, gy, orbR - 1, th.text);
+        tft.fillCircle(gx, gy, max<int16_t>(2, orbR / 3), th.text);
+      }
+    }
+  }
+
+  /* Subtle minimal HB dot below speed (no clock / hours card) */
+  if (g_ui.showHb && (force || snap.hb != g_lastHb)) {
+    const int16_t hbx = clampPos(UI_CX + tl.hbDx - 10, 20) + 10;
+    const int16_t hby = clampPos(266 + tl.hbDy - 10, 20) + 10;
+    tft.fillCircle(hbx, hby, 8, th.bg);
+    if (snap.hb) {
+      tft.fillCircle(hbx, hby, 7, th.hb);
+    } else {
+      tft.fillCircle(hbx, hby, 5, th.track);
+    }
+  }
+
+  return g_gearAnimTick > 0 || cut;
+}
+
 /* ==================== Public Entry Points ==================== */
 void uiThemeDrawChrome(Tft &tft, uint8_t themeId) {
   switch (themeId) {
@@ -3758,6 +3921,9 @@ void uiThemeDrawChrome(Tft &tft, uint8_t themeId) {
     break;
   case THEME_NOTHING_MATRIX:
     drawNothingMatrixChrome(tft);
+    break;
+  case THEME_NOTHING_ORBIT:
+    drawNothingOrbitChrome(tft);
     break;
   default:
     tft.fillScreen(COL_BG);
@@ -3849,6 +4015,10 @@ bool uiThemeUpdateMain(Tft &tft, const ClusterSnapshot &snap, bool force) {
   case THEME_NOTHING_MATRIX:
     busy = updateNothingMatrix(tft, snap, g_animRpm, g_animSpd, cut, cutPhase,
                                recPulse, force);
+    break;
+  case THEME_NOTHING_ORBIT:
+    busy = updateNothingOrbit(tft, snap, g_animRpm, g_animSpd, cut, cutPhase,
+                              recPulse, force);
     break;
   default:
     break;

@@ -203,7 +203,7 @@ export function parseUiDumpLines(lines: string[]): ClusterConfig {
       const sp = rest.indexOf(' ')
       if (sp <= 0) continue
       const id = Number(rest.slice(0, sp))
-      if (!(id >= 1 && id <= 12)) continue
+      if (!(id >= 1 && id <= 13)) continue
       const tid = id as CustomThemeId
       const kv = parseKvTokens(rest.slice(sp + 1))
       const cur: ThemeOverride = themeCustom[tid] ?? {

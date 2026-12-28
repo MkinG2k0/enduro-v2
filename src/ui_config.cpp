@@ -51,9 +51,11 @@ static constexpr uint8_t kEepromVerV20 = 20;
 static constexpr uint8_t kEepromVerV21 = 21;
 static constexpr uint8_t kEepromVerV22 = 22;
 static constexpr uint8_t kEepromVerV23 = 23;
-static constexpr uint8_t kEepromVer = 24; /* v24: 13 themes (Nothing OS 3.0 pack) */
+static constexpr uint8_t kEepromVerV24 = 24;
+static constexpr uint8_t kEepromVer = 25; /* v25: 14 themes (+ #13 Nothing Orbit) */
 static constexpr size_t kEepromBytes = 1024;
 static constexpr size_t kLegacyThemeSlots = 7; /* themes 1..7 in v21..v23 */
+static constexpr size_t kV24ThemeSlots = 12;   /* themes 1..12 in v24 */
 
 struct EepromUiHdr {
   uint16_t magic;
@@ -333,15 +335,16 @@ bool uiCfgLoad() {
     return true;
   }
 
-  /* Seamless v21 / v22 / v23 → v24 migration (themeCustom expanded from 7 to 12 slots) */
-  if (hdr.ver == kEepromVerV23 || hdr.ver == kEepromVerV22 ||
-      hdr.ver == kEepromVerV21) {
+  /* Seamless v21 / v22 / v23 / v24 → v25 migration (themeCustom expanded to 13 slots) */
+  if (hdr.ver == kEepromVerV24 || hdr.ver == kEepromVerV23 ||
+      hdr.ver == kEepromVerV22 || hdr.ver == kEepromVerV21) {
     static constexpr size_t kPreTheme = offsetof(UiCfg, themeCustom);
-    static constexpr size_t kLegacyThemesBytes =
-        kLegacyThemeSlots * sizeof(ThemeOverride);
+    const size_t srcThemeSlots =
+        (hdr.ver == kEepromVerV24) ? kV24ThemeSlots : kLegacyThemeSlots;
+    const size_t srcThemesBytes = srcThemeSlots * sizeof(ThemeOverride);
     static constexpr size_t kFmtOff = offsetof(UiCfg, fmtRpm);
     static constexpr size_t kLblOff = offsetof(UiCfg, showGearLbl);
-    const size_t tailBytes = (hdr.ver == kEepromVerV23)
+    const size_t tailBytes = (hdr.ver >= kEepromVerV23)
                                  ? (sizeof(UiCfg) - kFmtOff)
                                  : (hdr.ver == kEepromVerV22)
                                        ? (kLblOff - kFmtOff)
@@ -351,8 +354,8 @@ bool uiCfgLoad() {
     int addr = cfgAddr;
     uint16_t expect = 0xFFFF;
 
-    /* 1) prefix + legacy 7 themeCustom slots */
-    const size_t headBytes = kPreTheme + kLegacyThemesBytes;
+    /* 1) prefix + prior themeCustom slots */
+    const size_t headBytes = kPreTheme + srcThemesBytes;
     for (size_t i = 0; i < headBytes; i++) {
       dst[i] = EEPROM.read(addr++);
     }
