@@ -5,6 +5,7 @@
 
 #include "remote.h"
 #include "ui_config.h"
+#include "ui_themes.h"
 
 /** Lightweight float parse — avoids linking strtod (~0.6KB). */
 static float parseF(const char *s) {
@@ -375,5 +376,145 @@ void serialUiDump() {
   Serial.print(F(" themeId=")); Serial.print(g_ui.themeId);
   Serial.print(F(" smoothAnim=")); Serial.println(g_ui.smoothAnim ? 1 : 0);
 
+  for (uint8_t id = 1; id < THEME_COUNT; id++) {
+    const ThemeOverride &ov = g_ui.themeCustom[id - 1];
+    if (!ov.enabled) {
+      continue;
+    }
+    Serial.print(F("THK ")); Serial.print(id);
+    Serial.print(F(" en=1 bg=")); printHex565(ov.bg);
+    Serial.print(F(" surf=")); printHex565(ov.surface);
+    Serial.print(F(" bdr=")); printHex565(ov.border);
+    Serial.print(F(" ring=")); printHex565(ov.ring);
+    Serial.print(F(" trk=")); printHex565(ov.track);
+    Serial.print(F(" txt=")); printHex565(ov.text);
+    Serial.print(F(" dim=")); printHex565(ov.dim);
+    Serial.println();
+
+    Serial.print(F("THK ")); Serial.print(id);
+    Serial.print(F(" acc=")); printHex565(ov.accent);
+    Serial.print(F(" ok=")); printHex565(ov.ok);
+    Serial.print(F(" warn=")); printHex565(ov.warn);
+    Serial.print(F(" err=")); printHex565(ov.err);
+    Serial.print(F(" hb=")); printHex565(ov.hb);
+    Serial.print(F(" r=")); Serial.println(ov.cardRadius);
+
+    Serial.print(F("THK ")); Serial.print(id);
+    Serial.print(F(" sx=")); Serial.print((int)ov.spdDx);
+    Serial.print(F(" sy=")); Serial.print((int)ov.spdDy);
+    Serial.print(F(" rx=")); Serial.print((int)ov.rpmDx);
+    Serial.print(F(" ry=")); Serial.print((int)ov.rpmDy);
+    Serial.print(F(" gx=")); Serial.print((int)ov.gearDx);
+    Serial.print(F(" gy=")); Serial.print((int)ov.gearDy);
+    Serial.print(F(" wx=")); Serial.print((int)ov.widDx);
+    Serial.print(F(" wy=")); Serial.print((int)ov.widDy);
+    Serial.print(F(" hx=")); Serial.print((int)ov.hbDx);
+    Serial.print(F(" hy=")); Serial.print((int)ov.hbDy);
+    Serial.print(F(" sp=")); Serial.print((int)ov.spdPct);
+    Serial.print(F(" rp=")); Serial.print((int)ov.rpmPct);
+    Serial.print(F(" gp=")); Serial.print((int)ov.gearPct);
+    Serial.print(F(" wp=")); Serial.println((int)ov.widPct);
+  }
+
   Serial.println(F("UI END"));
+}
+
+static void seedOverrideFromBase(ThemeOverride &ov, uint8_t id) {
+  const ThemeStyle b = uiThemeBaseStyle(id);
+  ov.bg = b.bg;
+  ov.surface = b.surface;
+  ov.border = b.border;
+  ov.ring = b.ring;
+  ov.track = b.track;
+  ov.text = b.text;
+  ov.dim = b.dim;
+  ov.accent = b.accent;
+  ov.ok = b.ok;
+  ov.warn = b.warn;
+  ov.err = b.err;
+  ov.hb = b.hb;
+  ov.cardRadius = b.cardRadius;
+  ov.enabled = 1;
+  ov.spdDx = ov.spdDy = 0;
+  ov.rpmDx = ov.rpmDy = 0;
+  ov.gearDx = ov.gearDy = 0;
+  ov.widDx = ov.widDy = 0;
+  ov.hbDx = ov.hbDy = 0;
+  ov.spdPct = ov.rpmPct = ov.gearPct = ov.widPct = 100;
+}
+
+bool serialThemeApply(char *args) {
+  char *tok = strtok(args, " \t");
+  if (tok == nullptr) {
+    return false;
+  }
+  const int id = atoi(tok);
+  if (id < 1 || id >= (int)THEME_COUNT) {
+    return false;
+  }
+  ThemeOverride &ov = g_ui.themeCustom[id - 1];
+  bool changed = false;
+  while ((tok = strtok(nullptr, " \t")) != nullptr) {
+    if (strcasecmp(tok, "reset") == 0) {
+      memset(&ov, 0, sizeof(ov));
+      changed = true;
+      continue;
+    }
+    char *eqs = strchr(tok, '=');
+    if (eqs == nullptr || eqs == tok) {
+      continue;
+    }
+    *eqs = 0;
+    const char *k = tok;
+    const char *v = eqs + 1;
+    const long iv = atol(v);
+    if (!strcmp(k, "en")) {
+      if (iv != 0 && !ov.enabled) {
+        seedOverrideFromBase(ov, (uint8_t)id);
+      } else {
+        ov.enabled = iv != 0 ? 1 : 0;
+      }
+      changed = true;
+    } else {
+      if (!ov.enabled) {
+        seedOverrideFromBase(ov, (uint8_t)id);
+      }
+      const uint16_t col = parseColor565(v, iv);
+      if (!strcmp(k, "bg")) ov.bg = col;
+      else if (!strcmp(k, "surf")) ov.surface = col;
+      else if (!strcmp(k, "bdr")) ov.border = col;
+      else if (!strcmp(k, "ring")) ov.ring = col;
+      else if (!strcmp(k, "trk")) ov.track = col;
+      else if (!strcmp(k, "txt")) ov.text = col;
+      else if (!strcmp(k, "dim")) ov.dim = col;
+      else if (!strcmp(k, "acc")) ov.accent = col;
+      else if (!strcmp(k, "ok")) ov.ok = col;
+      else if (!strcmp(k, "warn")) ov.warn = col;
+      else if (!strcmp(k, "err")) ov.err = col;
+      else if (!strcmp(k, "hb")) ov.hb = col;
+      else if (!strcmp(k, "r")) ov.cardRadius = (uint8_t)constrain((int)iv, 0, 24);
+      else if (!strcmp(k, "sx")) ov.spdDx = (int8_t)constrain((int)iv, -120, 120);
+      else if (!strcmp(k, "sy")) ov.spdDy = (int8_t)constrain((int)iv, -120, 120);
+      else if (!strcmp(k, "rx")) ov.rpmDx = (int8_t)constrain((int)iv, -120, 120);
+      else if (!strcmp(k, "ry")) ov.rpmDy = (int8_t)constrain((int)iv, -120, 120);
+      else if (!strcmp(k, "gx")) ov.gearDx = (int8_t)constrain((int)iv, -120, 120);
+      else if (!strcmp(k, "gy")) ov.gearDy = (int8_t)constrain((int)iv, -120, 120);
+      else if (!strcmp(k, "wx")) ov.widDx = (int8_t)constrain((int)iv, -120, 120);
+      else if (!strcmp(k, "wy")) ov.widDy = (int8_t)constrain((int)iv, -120, 120);
+      else if (!strcmp(k, "hx")) ov.hbDx = (int8_t)constrain((int)iv, -120, 120);
+      else if (!strcmp(k, "hy")) ov.hbDy = (int8_t)constrain((int)iv, -120, 120);
+      else if (!strcmp(k, "sp")) ov.spdPct = (uint8_t)constrain((int)iv, 50, 160);
+      else if (!strcmp(k, "rp")) ov.rpmPct = (uint8_t)constrain((int)iv, 50, 160);
+      else if (!strcmp(k, "gp")) ov.gearPct = (uint8_t)constrain((int)iv, 50, 160);
+      else if (!strcmp(k, "wp")) ov.widPct = (uint8_t)constrain((int)iv, 50, 160);
+      else continue;
+      changed = true;
+    }
+  }
+  if (changed) {
+    uiCfgSanitize(g_ui);
+    g_remote.uiDirty = true;
+    g_remote.uiCfgGen++;
+  }
+  return changed;
 }

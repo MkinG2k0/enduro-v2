@@ -141,7 +141,15 @@ export function LeftSidebar({
                     )}
                   >
                     <div className="flex items-center justify-between w-full gap-1">
-                      <span className="text-[11px] font-semibold truncate">{t.name}</span>
+                      <span className="text-[11px] font-semibold truncate flex items-center gap-1">
+                        {t.name}
+                        {t.id !== 0 && config.themeCustom?.[t.id]?.enabled && (
+                          <span
+                            className="h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0"
+                            title="Тема изменена"
+                          />
+                        )}
+                      </span>
                       <span className="flex items-center gap-0.5 shrink-0">
                         {t.swatches.map((hex, i) => (
                           <span

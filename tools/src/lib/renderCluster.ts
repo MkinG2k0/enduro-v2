@@ -15,6 +15,8 @@ import {
 } from './types'
 import {
   ThemeAnimState,
+  getThemeBoxes,
+  getThemeStyle,
   renderThemedDiagScreen,
   renderThemedMain,
   renderThemedTripScreen,
@@ -466,7 +468,7 @@ export function renderCluster(
   anim?: ThemeAnimState,
 ): RenderResult {
   const boxes: Partial<Record<SelectionId, LayerBox>> = {}
-  const colBg = c.themeId === 0 ? rgb565ToHex(c.colBg) : '#000000'
+  const colBg = c.themeId === 0 ? rgb565ToHex(c.colBg) : getThemeStyle(c.themeId, c).bg
   const nightActive = c.nightMode || (c.nightAutoHb && p.prevHb)
 
   ctx.clearRect(0, 0, UI_SIZE, UI_SIZE)
@@ -491,6 +493,7 @@ export function renderCluster(
       renderThemedDiagScreen(ctx, c, p, diag)
     } else {
       renderThemedMain(ctx, c, p, stats, a, cutBright)
+      Object.assign(boxes, getThemeBoxes(c.themeId, c))
     }
   } else if (screen === 1) {
     renderTripScreen(ctx, c, stats)

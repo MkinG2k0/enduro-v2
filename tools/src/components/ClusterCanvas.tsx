@@ -14,9 +14,10 @@ import {
   UI_CY,
   UI_SIZE,
   clampNum,
+  hexToRgb565,
 } from '@/lib/types'
 import { LayerBox, renderCluster } from '@/lib/renderCluster'
-import { ThemeAnimState } from '@/lib/renderThemes'
+import { ThemeAnimState, getBaseThemeStyle, getThemeLayout } from '@/lib/renderThemes'
 import { cn } from '@/lib/utils'
 
 interface ClusterCanvasProps {
@@ -36,7 +37,7 @@ interface ClusterCanvasProps {
   onRotatePrev: () => void
 }
 
-type DraggableLayerId = 'speed' | 'rpm' | 'gear' | 'widget'
+type DraggableLayerId = 'speed' | 'rpm' | 'gear' | 'widget' | 'hb'
 
 type DragState =
   | {
@@ -99,6 +100,7 @@ export function ClusterCanvas({
     timeSec: 0,
   })
   const prevGearRef = useRef<number>(preview.prevGear)
+  const lastBoxesKeyRef = useRef('')
   const latestRef = useRef({ config, preview, cutBright, screen, stats, diag })
   latestRef.current = { config, preview, cutBright, screen, stats, diag }
 
@@ -145,6 +147,7 @@ export function ClusterCanvas({
     if (config.themeId !== 0 && config.smoothAnim && screen === 0) {
       let rafId = 0
       let lastTs = performance.now()
+      let boxesSet = false
       const step = (ts: number) => {
         const dt = Math.min(0.05, (ts - lastTs) / 1000)
         lastTs = ts
@@ -155,11 +158,16 @@ export function ClusterCanvas({
         a.rpm = Math.abs(cur.preview.prevRpm - a.rpm) < 12 ? cur.preview.prevRpm : a.rpm + (cur.preview.prevRpm - a.rpm) * alpha
         a.spd = Math.abs(cur.preview.prevSpd - a.spd) < 0.3 ? cur.preview.prevSpd : a.spd + (cur.preview.prevSpd - a.spd) * alpha
         a.gearAnim = Math.max(0, a.gearAnim - dt * 5.2)
-        renderCluster(ctx, cur.config, cur.preview, cur.cutBright, cur.screen, cur.stats, cur.diag, a)
+        const res = renderCluster(ctx, cur.config, cur.preview, cur.cutBright, cur.screen, cur.stats, cur.diag, a)
+        const bKey = JSON.stringify(res.boxes)
+        if (!boxesSet || bKey !== lastBoxesKeyRef.current) {
+          lastBoxesKeyRef.current = bKey
+          boxesRef.current = res.boxes
+          setBoxes(res.boxes)
+          boxesSet = true
+        }
         rafId = window.requestAnimationFrame(step)
       }
-      boxesRef.current = {}
-      setBoxes({})
       rafId = window.requestAnimationFrame(step)
       return () => window.cancelAnimationFrame(rafId)
     }
@@ -181,6 +189,73 @@ export function ClusterCanvas({
       const dy = (e.clientY - d.startY) / zoom
 
       if (d.kind === 'move') {
+        const curCfg = latestRef.current.config
+        if (curCfg.themeId !== 0) {
+          const tid = curCfg.themeId
+          const ov = curCfg.themeCustom?.[tid]
+          const baseOv = ov && ov.enabled ? ov : undefined
+          let nx = clampNum(Math.round(d.origX + dx), -120, 120)
+          let ny = clampNum(Math.round(d.origY + dy), -120, 120)
+          const nearX = Math.abs(nx) <= 4
+          const nearY = Math.abs(ny) <= 4
+          if (nearX) nx = 0
+          if (nearY) ny = 0
+          setSnapX(nearX)
+          setSnapY(nearY)
+          const bStyle = getBaseThemeStyle(tid)
+          const patchOv = {
+            ...(baseOv ?? {
+              enabled: true,
+              bg: hexToRgb565(bStyle.bg),
+              surface: hexToRgb565(bStyle.surface),
+              border: hexToRgb565(bStyle.border),
+              ring: hexToRgb565(bStyle.ring),
+              track: hexToRgb565(bStyle.track),
+              text: hexToRgb565(bStyle.text),
+              dim: hexToRgb565(bStyle.dim),
+              accent: hexToRgb565(bStyle.accent),
+              ok: hexToRgb565(bStyle.ok),
+              warn: hexToRgb565(bStyle.warn),
+              err: hexToRgb565(bStyle.err),
+              hb: hexToRgb565(bStyle.hb),
+              cardRadius: bStyle.cardRadius,
+              spdDx: 0,
+              spdDy: 0,
+              rpmDx: 0,
+              rpmDy: 0,
+              gearDx: 0,
+              gearDy: 0,
+              widDx: 0,
+              widDy: 0,
+              hbDx: 0,
+              hbDy: 0,
+              spdPct: 100,
+              rpmPct: 100,
+              gearPct: 100,
+              widPct: 100,
+            }),
+            enabled: true,
+          }
+          if (d.id === 'speed') {
+            patchOv.spdDx = nx
+            patchOv.spdDy = ny
+          } else if (d.id === 'rpm') {
+            patchOv.rpmDx = nx
+            patchOv.rpmDy = ny
+          } else if (d.id === 'gear') {
+            patchOv.gearDx = nx
+            patchOv.gearDy = ny
+          } else if (d.id === 'widget') {
+            patchOv.widDx = nx
+            patchOv.widDy = ny
+          } else if (d.id === 'hb') {
+            patchOv.hbDx = nx
+            patchOv.hbDy = ny
+          }
+          onChangeConfig({ themeCustom: { ...(curCfg.themeCustom ?? {}), [tid]: patchOv } }, false)
+          return
+        }
+
         let nx = clampNum(Math.round(d.origX + dx), 0, UI_SIZE)
         let ny = clampNum(Math.round(d.origY + dy), 0, UI_SIZE)
         const nearX = Math.abs(nx - UI_CX) <= 4
@@ -195,8 +270,56 @@ export function ClusterCanvas({
         else if (d.id === 'gear') onChangeConfig({ gearX: nx, gearY: ny }, false)
         else if (d.id === 'widget') onChangeConfig({ widgetX: nx, widgetY: ny }, false)
       } else {
+        const curCfg = latestRef.current.config
         const delta = Math.max(-180, Math.min(180, dx * 0.5 + dy * 0.5))
         const scaleFactor = 1 + delta / Math.max(40, d.boxH * 1.4)
+        if (curCfg.themeId !== 0) {
+          const tid = curCfg.themeId
+          const existing = curCfg.themeCustom?.[tid]
+          const bStyle = getBaseThemeStyle(tid)
+          const patchOv = {
+            ...(existing?.enabled
+              ? existing
+              : {
+                  enabled: true,
+                  bg: hexToRgb565(bStyle.bg),
+                  surface: hexToRgb565(bStyle.surface),
+                  border: hexToRgb565(bStyle.border),
+                  ring: hexToRgb565(bStyle.ring),
+                  track: hexToRgb565(bStyle.track),
+                  text: hexToRgb565(bStyle.text),
+                  dim: hexToRgb565(bStyle.dim),
+                  accent: hexToRgb565(bStyle.accent),
+                  ok: hexToRgb565(bStyle.ok),
+                  warn: hexToRgb565(bStyle.warn),
+                  err: hexToRgb565(bStyle.err),
+                  hb: hexToRgb565(bStyle.hb),
+                  cardRadius: bStyle.cardRadius,
+                  spdDx: 0,
+                  spdDy: 0,
+                  rpmDx: 0,
+                  rpmDy: 0,
+                  gearDx: 0,
+                  gearDy: 0,
+                  widDx: 0,
+                  widDy: 0,
+                  hbDx: 0,
+                  hbDy: 0,
+                  spdPct: 100,
+                  rpmPct: 100,
+                  gearPct: 100,
+                  widPct: 100,
+                }),
+            enabled: true,
+          }
+          const nextPct = clampNum(Math.round(d.origSize * scaleFactor), 50, 160)
+          if (d.id === 'speed') patchOv.spdPct = nextPct
+          else if (d.id === 'rpm') patchOv.rpmPct = nextPct
+          else if (d.id === 'gear') patchOv.gearPct = nextPct
+          else if (d.id === 'widget') patchOv.widPct = nextPct
+          onChangeConfig({ themeCustom: { ...(curCfg.themeCustom ?? {}), [tid]: patchOv } }, false)
+          return
+        }
         const maxS = d.id === 'widget' ? 3.0 : 6.0
         const nextSize = clampNum(Number((d.origSize * scaleFactor).toFixed(2)), 0.25, maxS)
         if (d.id === 'speed') onChangeConfig({ szSpeed: nextSize }, false)
@@ -223,18 +346,18 @@ export function ClusterCanvas({
   }, [zoom, onChangeConfig])
 
   const handleCanvasPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (mode !== 'edit' || screen !== 0 || config.themeId !== 0) return
+    if (mode !== 'edit' || screen !== 0) return
     const rect = e.currentTarget.getBoundingClientRect()
     const pt = {
       x: ((e.clientX - rect.left) / rect.width) * UI_SIZE,
       y: ((e.clientY - rect.top) / rect.height) * UI_SIZE,
     }
 
-    const order: SelectionId[] = ['speed', 'rpm', 'gear', 'widget', 'hb', 'spdArc', 'rpmArc', 'outerRing']
+    const order: SelectionId[] = ['hb', 'widget', 'gear', 'speed', 'rpm', 'spdArc', 'rpmArc', 'outerRing']
     for (const id of order) {
       const b = boxesRef.current[id]
       if (!b) continue
-      if (id === 'rpmArc' || id === 'spdArc' || id === 'outerRing') {
+      if (config.themeId === 0 && (id === 'rpmArc' || id === 'spdArc' || id === 'outerRing')) {
         const dist = Math.hypot(pt.x - UI_CX, pt.y - UI_CY)
         const rOut = id === 'rpmArc' ? config.rOut : id === 'spdArc' ? config.spdROut : 177
         const thick = id === 'rpmArc' ? config.thick : id === 'spdArc' ? config.spdThick : 8
@@ -244,25 +367,61 @@ export function ClusterCanvas({
         }
         continue
       }
+      if (config.themeId !== 0 && (id === 'rpmArc' || id === 'spdArc' || id === 'outerRing')) {
+        if (id === 'outerRing') {
+          const dist = Math.hypot(pt.x - UI_CX, pt.y - UI_CY)
+          if (dist >= 164 && dist <= 182) {
+            onSelect(id)
+            return
+          }
+          continue
+        }
+      }
       if (pt.x >= b.x - 4 && pt.x <= b.x + b.w + 4 && pt.y >= b.y - 4 && pt.y <= b.y + b.h + 4) {
         onSelect(id)
-        if (b.draggable && (id === 'speed' || id === 'rpm' || id === 'gear' || id === 'widget')) {
-          const origX =
-            id === 'speed'
-              ? config.spdX
-              : id === 'rpm'
-                ? config.rpmX
-                : id === 'gear'
-                  ? config.gearX
-                  : config.widgetX
-          const origY =
-            id === 'speed'
-              ? config.spdY
-              : id === 'rpm'
-                ? config.rpmY
-                : id === 'gear'
-                  ? config.gearY
-                  : config.widgetY
+        if (b.draggable && (id === 'speed' || id === 'rpm' || id === 'gear' || id === 'widget' || id === 'hb')) {
+          let origX = 0
+          let origY = 0
+          if (config.themeId !== 0) {
+            const tl = getThemeLayout(config.themeId, config)
+            origX =
+              id === 'speed'
+                ? tl.spdDx
+                : id === 'rpm'
+                  ? tl.rpmDx
+                  : id === 'gear'
+                    ? tl.gearDx
+                    : id === 'widget'
+                      ? tl.widDx
+                      : tl.hbDx
+            origY =
+              id === 'speed'
+                ? tl.spdDy
+                : id === 'rpm'
+                  ? tl.rpmDy
+                  : id === 'gear'
+                    ? tl.gearDy
+                    : id === 'widget'
+                      ? tl.widDy
+                      : tl.hbDy
+          } else if (id !== 'hb') {
+            origX =
+              id === 'speed'
+                ? config.spdX
+                : id === 'rpm'
+                  ? config.rpmX
+                  : id === 'gear'
+                    ? config.gearX
+                    : config.widgetX
+            origY =
+              id === 'speed'
+                ? config.spdY
+                : id === 'rpm'
+                  ? config.rpmY
+                  : id === 'gear'
+                    ? config.gearY
+                    : config.widgetY
+          }
           dragRef.current = {
             kind: 'move',
             id,
@@ -281,14 +440,27 @@ export function ClusterCanvas({
     e.stopPropagation()
     const b = boxesRef.current[id]
     if (!b) return
-    const origSize =
-      id === 'speed'
-        ? config.szSpeed
-        : id === 'rpm'
-          ? config.szRpm
-          : id === 'gear'
-            ? config.szGear
-            : config.szWidget
+    let origSize = 100
+    if (config.themeId !== 0) {
+      const ov = config.themeCustom?.[config.themeId]
+      origSize =
+        id === 'speed'
+          ? (ov?.spdPct || 100)
+          : id === 'rpm'
+            ? (ov?.rpmPct || 100)
+            : id === 'gear'
+              ? (ov?.gearPct || 100)
+              : (ov?.widPct || 100)
+    } else {
+      origSize =
+        id === 'speed'
+          ? config.szSpeed
+          : id === 'rpm'
+            ? config.szRpm
+            : id === 'gear'
+              ? config.szGear
+              : config.szWidget
+    }
     dragRef.current = {
       kind: 'resize',
       id,
@@ -299,7 +471,7 @@ export function ClusterCanvas({
     }
   }
 
-  const activeBox = mode === 'edit' && screen === 0 && config.themeId === 0 ? boxes[selected] : undefined
+  const activeBox = mode === 'edit' && screen === 0 ? boxes[selected] : undefined
   const isTextSelected = selected === 'speed' || selected === 'rpm' || selected === 'gear' || selected === 'widget'
 
   return (
@@ -403,7 +575,7 @@ export function ClusterCanvas({
 
               {activeBox && (
                 <g pointerEvents="none">
-                  {selected === 'rpmArc' || selected === 'spdArc' || selected === 'outerRing' ? (
+                  {config.themeId === 0 && (selected === 'rpmArc' || selected === 'spdArc' || selected === 'outerRing') ? (
                     <circle
                       cx={UI_CX}
                       cy={UI_CY}

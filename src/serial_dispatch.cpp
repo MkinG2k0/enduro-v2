@@ -235,7 +235,7 @@ void serialDispatchLine(char *line) {
 
   if (strcasecmp(line, "HELP") == 0) {
     Serial.println(
-        F("HELP PING VER ST AUTO DEMO LIVE SET UI THEME DIAG STATS TRIP SVC "
+        F("HELP PING VER ST AUTO DEMO LIVE SET UI THEME TH DIAG STATS TRIP SVC "
           "HOURS ODO SCREEN WIDGET NIGHT BRIGHT BTN LOG LOGO"));
   } else if (strcasecmp(line, "PING") == 0) {
     Serial.println(F("PONG"));
@@ -379,6 +379,12 @@ void serialDispatchLine(char *line) {
     if (wm >= 0 && wm < (int)WIDGET_COUNT) {
       g_ui.widgetMode = (uint8_t)wm;
       g_remote.uiCfgGen++;
+      ok();
+    } else {
+      Serial.println(F("ERR"));
+    }
+  } else if (strcasecmp(line, "TH") == 0) {
+    if (serialThemeApply(args)) {
       ok();
     } else {
       Serial.println(F("ERR"));

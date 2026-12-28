@@ -25,6 +25,115 @@ export type PreviewScreen = 0 | 1 | 2 /* 0=MAIN, 1=TRIP, 2=DIAG */
 
 export type ThemeId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7
 
+export type CustomThemeId = Exclude<ThemeId, 0>
+
+export interface ThemeOverride {
+  enabled: boolean
+  bg: number
+  surface: number
+  border: number
+  ring: number
+  track: number
+  text: number
+  dim: number
+  accent: number
+  ok: number
+  warn: number
+  err: number
+  hb: number
+  cardRadius: number /* 0..24 px */
+  /* Per-element drag offsets (-120..120 px) & scale (50..160 %) */
+  spdDx?: number
+  spdDy?: number
+  rpmDx?: number
+  rpmDy?: number
+  gearDx?: number
+  gearDy?: number
+  widDx?: number
+  widDy?: number
+  hbDx?: number
+  hbDy?: number
+  spdPct?: number
+  rpmPct?: number
+  gearPct?: number
+  widPct?: number
+}
+
+export type ThemeCustomMap = Partial<Record<CustomThemeId, ThemeOverride>>
+
+export type ThemeColorKey =
+  | 'bg'
+  | 'surface'
+  | 'border'
+  | 'ring'
+  | 'track'
+  | 'text'
+  | 'dim'
+  | 'accent'
+  | 'ok'
+  | 'warn'
+  | 'err'
+  | 'hb'
+
+export const THEME_COLOR_FIELDS: {
+  key: ThemeColorKey
+  group: 'surfaces' | 'text' | 'zones'
+  label: string
+  desc: string
+}[] = [
+  { key: 'bg', group: 'surfaces', label: 'Фон экрана', desc: 'Основная заливка' },
+  { key: 'surface', group: 'surfaces', label: 'Карточки / поды', desc: 'Плашки, бейджи и Trip/Diag' },
+  { key: 'border', group: 'surfaces', label: 'Рамка карточек', desc: 'Обводка и разделители' },
+  { key: 'ring', group: 'surfaces', label: 'Кольцо / безель', desc: 'Внешний декор и риски' },
+  { key: 'track', group: 'surfaces', label: 'Пустой трек', desc: 'Фон незаполненных шкал' },
+  { key: 'text', group: 'text', label: 'Основной текст', desc: 'Скорость и значения' },
+  { key: 'dim', group: 'text', label: 'Подписи', desc: 'KM/H, RPM и единицы' },
+  { key: 'accent', group: 'text', label: 'Акцент / N', desc: 'Нейтраль и главный акцент' },
+  { key: 'ok', group: 'zones', label: 'Норма', desc: 'Низкие обороты и передачи' },
+  { key: 'warn', group: 'zones', label: 'Внимание', desc: 'Средние/жёлтые обороты' },
+  { key: 'err', group: 'zones', label: 'Красная зона / REC', desc: 'Отсечка и индикатор записи' },
+  { key: 'hb', group: 'zones', label: 'Дальний свет', desc: 'Кружок и подложка HB' },
+]
+
+export interface ThemeHarmonyPreset {
+  name: string
+  swatches: [string, string, string]
+  colors: Partial<Record<ThemeColorKey, string>>
+}
+
+export const THEME_HARMONY_PRESETS: ThemeHarmonyPreset[] = [
+  {
+    name: 'Неон циан',
+    swatches: ['#22d3ee', '#c084fc', '#f43f5e'],
+    colors: { bg: '#000000', surface: '#121422', border: '#38345c', ring: '#2e3654', track: '#15192b', text: '#ffffff', dim: '#94a3b8', accent: '#22d3ee', ok: '#c084fc', warn: '#e879f9', err: '#f43f5e', hb: '#22d3ee' },
+  },
+  {
+    name: 'KTM оранж',
+    swatches: ['#ff6b00', '#ffb800', '#ff2a2a'],
+    colors: { bg: '#000000', surface: '#16161a', border: '#40362e', ring: '#3a3a42', track: '#1d1f26', text: '#ffffff', dim: '#9ca3af', accent: '#ff6b00', ok: '#ff8c18', warn: '#ffb800', err: '#ff2a2a', hb: '#ff6b00' },
+  },
+  {
+    name: 'Матрица',
+    swatches: ['#22ff66', '#ffe600', '#00e5ff'],
+    colors: { bg: '#000000', surface: '#0d1f15', border: '#22ff66', ring: '#163a24', track: '#13261a', text: '#ffffff', dim: '#70b088', accent: '#00e5ff', ok: '#22ff66', warn: '#ffe600', err: '#ff2a3b', hb: '#22ff66' },
+  },
+  {
+    name: 'Nothing red',
+    swatches: ['#ffffff', '#d71921', '#383838'],
+    colors: { bg: '#000000', surface: '#141414', border: '#383838', ring: '#2a2a2a', track: '#222222', text: '#ffffff', dim: '#9a9a9a', accent: '#d71921', ok: '#ffffff', warn: '#ffffff', err: '#d71921', hb: '#d71921' },
+  },
+  {
+    name: 'Айс блю',
+    swatches: ['#38bdf8', '#818cf8', '#f43f5e'],
+    colors: { bg: '#000000', surface: '#0f172a', border: '#1e3a5f', ring: '#1e293b', track: '#172036', text: '#f8fafc', dim: '#7dd3fc', accent: '#38bdf8', ok: '#34d399', warn: '#fbbf24', err: '#f43f5e', hb: '#38bdf8' },
+  },
+  {
+    name: 'Янтарь ретро',
+    swatches: ['#f59e0b', '#fcd34d', '#ef4444'],
+    colors: { bg: '#000000', surface: '#1a140b', border: '#4d3719', ring: '#382814', track: '#261d10', text: '#fffbeb', dim: '#b48a4e', accent: '#f59e0b', ok: '#fbbf24', warn: '#f97316', err: '#ef4444', hb: '#f59e0b' },
+  },
+]
+
 export interface ThemeMeta {
   id: ThemeId
   name: string
@@ -201,6 +310,8 @@ export interface ClusterConfig {
   /* v20: visual themes & smooth animations */
   themeId: ThemeId
   smoothAnim: boolean
+  /* v21: full per-theme editor overrides (themes 1..7) */
+  themeCustom: ThemeCustomMap
 }
 
 export interface PreviewState {
@@ -412,6 +523,7 @@ export const DEFAULTS: ClusterConfig = {
   logHz: 2,
   themeId: 0,
   smoothAnim: true,
+  themeCustom: {},
 }
 
 export const DEFAULT_PREVIEW: PreviewState = {
@@ -543,6 +655,12 @@ export function diffConfigKeys(a: ClusterConfig, b: ClusterConfig): (keyof Clust
   const keys = Object.keys(DEFAULTS) as (keyof ClusterConfig)[]
   const changed: (keyof ClusterConfig)[] = []
   for (const k of keys) {
+    if (k === 'themeCustom') {
+      if (JSON.stringify(a.themeCustom ?? {}) !== JSON.stringify(b.themeCustom ?? {})) {
+        changed.push(k)
+      }
+      continue
+    }
     const va = a[k]
     const vb = b[k]
     if (typeof va === 'number' && typeof vb === 'number') {

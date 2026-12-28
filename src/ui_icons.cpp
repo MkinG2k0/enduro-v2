@@ -39,14 +39,7 @@ void uiDrawIconMoon(Tft &tft, int16_t cx, int16_t cy, bool visible,
 void uiDrawIconHighBeam(Tft &tft, int16_t cx, int16_t cy, uint16_t color,
                         uint16_t bg) {
   tft.fillRect(cx - 13, cy - 8, 26, 16, bg);
-  /* Lamp dome on right */
-  tft.fillCircle(cx + 3, cy, 6, color);
-  tft.fillRect(cx - 3, cy - 6, 5, 13, bg);
-  tft.fillRect(cx + 1, cy - 6, 2, 13, color);
-  /* 4 parallel light beams on left */
-  for (int8_t dy = -5; dy <= 5; dy += 3) {
-    tft.drawFastHLine(cx - 11, cy + dy, 9, color);
-  }
+  tft.fillCircle(cx, cy, 7, color);
 }
 
 void uiDrawDefaultBootLogo(Tft &tft, int16_t cx, int16_t cy, uint16_t colMain,

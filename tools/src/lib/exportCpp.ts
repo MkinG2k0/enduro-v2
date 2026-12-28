@@ -1,4 +1,4 @@
-import { ClusterConfig, DEFAULTS, formatHex565 } from './types'
+import { ClusterConfig, CustomThemeId, DEFAULTS, formatHex565 } from './types'
 
 function fLit(n: number): string {
   const s = Number.isInteger(n) ? `${n}.0` : String(Number(n.toFixed(3)))
@@ -39,6 +39,18 @@ static const UiCfg kUiDefaults = {
     ${c.logHz} /* logHz */,
     /* v20: visual theme & smooth animations */
     ${c.themeId} /* themeId */, ${b(c.smoothAnim)} /* smoothAnim */,
+    /* v21: per-theme custom overrides (themes 1..7) */
+    {
+${([1, 2, 3, 4, 5, 6, 7] as CustomThemeId[])
+  .map((id) => {
+    const ov = c.themeCustom?.[id]
+    if (!ov || !ov.enabled) return `      {}, /* theme #${id} default */`
+    const clO = (v?: number) => Math.max(-120, Math.min(120, Math.round(v ?? 0)))
+    const clP = (v?: number) => Math.max(50, Math.min(160, Math.round(v || 100)))
+    return `      { ${formatHex565(ov.bg)}, ${formatHex565(ov.surface)}, ${formatHex565(ov.border)}, ${formatHex565(ov.ring)}, ${formatHex565(ov.track)}, ${formatHex565(ov.text)}, ${formatHex565(ov.dim)}, ${formatHex565(ov.accent)}, ${formatHex565(ov.ok)}, ${formatHex565(ov.warn)}, ${formatHex565(ov.err)}, ${formatHex565(ov.hb)}, ${Math.max(0, Math.min(24, Math.round(ov.cardRadius)))}, 1, ${clO(ov.spdDx)}, ${clO(ov.spdDy)}, ${clO(ov.rpmDx)}, ${clO(ov.rpmDy)}, ${clO(ov.gearDx)}, ${clO(ov.gearDy)}, ${clO(ov.widDx)}, ${clO(ov.widDy)}, ${clO(ov.hbDx)}, ${clO(ov.hbDy)}, ${clP(ov.spdPct)}, ${clP(ov.rpmPct)}, ${clP(ov.gearPct)}, ${clP(ov.widPct)} }, /* theme #${id} custom */`
+  })
+  .join('\n')}
+    },
 };
 `
 }
@@ -51,8 +63,14 @@ export function parseJsonConfig(raw: string): ClusterConfig | null {
   try {
     const obj = JSON.parse(raw)
     if (!obj || typeof obj !== 'object') return null
-    const merged: Record<string, unknown> = { ...DEFAULTS }
+    const merged: Record<string, unknown> = { ...DEFAULTS, themeCustom: {} }
     for (const k of Object.keys(DEFAULTS)) {
+      if (k === 'themeCustom') {
+        if (obj.themeCustom && typeof obj.themeCustom === 'object') {
+          merged.themeCustom = obj.themeCustom
+        }
+        continue
+      }
       if (k in obj && typeof obj[k] === typeof (DEFAULTS as unknown as Record<string, unknown>)[k]) {
         merged[k] = obj[k]
       }

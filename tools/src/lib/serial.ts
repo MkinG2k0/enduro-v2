@@ -4,9 +4,12 @@ import {
   BlackboxRow,
   BoardStats,
   ClusterConfig,
+  CustomThemeId,
   DEFAULTS,
   DiagTelemetry,
   PreviewState,
+  ThemeCustomMap,
+  ThemeOverride,
   formatHex565,
 } from './types'
 
@@ -36,6 +39,32 @@ export function buildUiLines(c: ClusterConfig): string[] {
     `UI widgetY=${c.widgetY} szWidget=${c.szWidget} serviceIntHr=${c.serviceIntHr} bootLogo=${b(c.bootLogo)}`,
     `UI logAuto=${b(c.logAuto)} logHz=${c.logHz} themeId=${c.themeId} smoothAnim=${b(c.smoothAnim)}`,
   ]
+}
+
+/* Emit TH <id> commands for all customized themes (each line well under 160 chars). */
+export function buildThemeLines(c: ClusterConfig): string[] {
+  const lines: string[] = []
+  const map = c.themeCustom ?? {}
+  for (const id of [1, 2, 3, 4, 5, 6, 7] as CustomThemeId[]) {
+    const ov = map[id]
+    if (!ov || !ov.enabled) continue
+    lines.push(
+      `TH ${id} en=1 bg=${formatHex565(ov.bg)} surf=${formatHex565(ov.surface)} bdr=${formatHex565(ov.border)} ring=${formatHex565(ov.ring)} trk=${formatHex565(ov.track)} txt=${formatHex565(ov.text)} dim=${formatHex565(ov.dim)}`,
+    )
+    lines.push(
+      `TH ${id} acc=${formatHex565(ov.accent)} ok=${formatHex565(ov.ok)} warn=${formatHex565(ov.warn)} err=${formatHex565(ov.err)} hb=${formatHex565(ov.hb)} r=${Math.max(0, Math.min(24, Math.round(ov.cardRadius)))}`,
+    )
+    const clO = (v?: number) => Math.max(-120, Math.min(120, Math.round(v ?? 0)))
+    const clP = (v?: number) => Math.max(50, Math.min(160, Math.round(v || 100)))
+    lines.push(
+      `TH ${id} sx=${clO(ov.spdDx)} sy=${clO(ov.spdDy)} rx=${clO(ov.rpmDx)} ry=${clO(ov.rpmDy)} gx=${clO(ov.gearDx)} gy=${clO(ov.gearDy)} wx=${clO(ov.widDx)} wy=${clO(ov.widDy)} hx=${clO(ov.hbDx)} hy=${clO(ov.hbDy)} sp=${clP(ov.spdPct)} rp=${clP(ov.rpmPct)} gp=${clP(ov.gearPct)} wp=${clP(ov.widPct)}`,
+    )
+  }
+  return lines
+}
+
+export function buildThemeResetLine(id: CustomThemeId): string {
+  return `TH ${id} reset`
 }
 
 export function buildSetLine(p: PreviewState): string {
@@ -144,8 +173,70 @@ export function parseKvTokens(line: string): Record<string, string> {
 }
 
 export function parseUiDumpLines(lines: string[]): ClusterConfig {
-  const res: Record<string, unknown> = { ...DEFAULTS }
+  const res: Record<string, unknown> = { ...DEFAULTS, themeCustom: {} }
+  const themeCustom: ThemeCustomMap = {}
   for (const line of lines) {
+    if (line.startsWith('THK ')) {
+      const rest = line.slice(4).trim()
+      const sp = rest.indexOf(' ')
+      if (sp <= 0) continue
+      const id = Number(rest.slice(0, sp))
+      if (!(id >= 1 && id <= 7)) continue
+      const tid = id as CustomThemeId
+      const kv = parseKvTokens(rest.slice(sp + 1))
+      const cur: ThemeOverride = themeCustom[tid] ?? {
+        enabled: true,
+        bg: 0x0000,
+        surface: 0x10a2,
+        border: 0x3186,
+        ring: 0x2104,
+        track: 0x18c3,
+        text: 0xffff,
+        dim: 0x7bef,
+        accent: 0x07ff,
+        ok: 0x07e0,
+        warn: 0xffe0,
+        err: 0xf800,
+        hb: 0xf800,
+        cardRadius: 10,
+      }
+      const pHex = (s?: string) => (s && (s.startsWith('0x') || s.startsWith('0X')) ? parseInt(s, 16) & 0xffff : Number(s ?? 0) & 0xffff)
+      if ('en' in kv) cur.enabled = kv.en === '1'
+      if ('bg' in kv) cur.bg = pHex(kv.bg)
+      if ('surf' in kv) cur.surface = pHex(kv.surf)
+      if ('bdr' in kv) cur.border = pHex(kv.bdr)
+      if ('ring' in kv) cur.ring = pHex(kv.ring)
+      if ('trk' in kv) cur.track = pHex(kv.trk)
+      if ('txt' in kv) cur.text = pHex(kv.txt)
+      if ('dim' in kv) cur.dim = pHex(kv.dim)
+      if ('acc' in kv) cur.accent = pHex(kv.acc)
+      if ('ok' in kv) cur.ok = pHex(kv.ok)
+      if ('warn' in kv) cur.warn = pHex(kv.warn)
+      if ('err' in kv) cur.err = pHex(kv.err)
+      if ('hb' in kv) cur.hb = pHex(kv.hb)
+      if ('r' in kv) cur.cardRadius = Math.max(0, Math.min(24, Number(kv.r) || 0))
+      const pOff = (s: string) => Math.max(-120, Math.min(120, Math.round(Number(s) || 0)))
+      const pPct = (s: string) => {
+        const n = Math.round(Number(s) || 0)
+        return n === 0 ? 100 : Math.max(50, Math.min(160, n))
+      }
+      if ('sx' in kv) cur.spdDx = pOff(kv.sx)
+      if ('sy' in kv) cur.spdDy = pOff(kv.sy)
+      if ('rx' in kv) cur.rpmDx = pOff(kv.rx)
+      if ('ry' in kv) cur.rpmDy = pOff(kv.ry)
+      if ('gx' in kv) cur.gearDx = pOff(kv.gx)
+      if ('gy' in kv) cur.gearDy = pOff(kv.gy)
+      if ('wx' in kv) cur.widDx = pOff(kv.wx)
+      if ('wy' in kv) cur.widDy = pOff(kv.wy)
+      if ('hx' in kv) cur.hbDx = pOff(kv.hx)
+      if ('hy' in kv) cur.hbDy = pOff(kv.hy)
+      if ('sp' in kv) cur.spdPct = pPct(kv.sp)
+      if ('rp' in kv) cur.rpmPct = pPct(kv.rp)
+      if ('gp' in kv) cur.gearPct = pPct(kv.gp)
+      if ('wp' in kv) cur.widPct = pPct(kv.wp)
+      themeCustom[tid] = cur
+      continue
+    }
     const kv = parseKvTokens(line.replace(/^UIK\s+/, ''))
     for (const [k, raw] of Object.entries(kv)) {
       const target = KEY_MAP[k]
@@ -161,6 +252,7 @@ export function parseUiDumpLines(lines: string[]): ClusterConfig {
       }
     }
   }
+  res.themeCustom = themeCustom
   return res as unknown as ClusterConfig
 }
 
@@ -422,7 +514,7 @@ export class EnduroSerial {
   async pullConfig(): Promise<ClusterConfig> {
     const lines = await this.collectCommand(
       'UI DUMP',
-      (l) => l.startsWith('UIK '),
+      (l) => l.startsWith('UIK ') || l.startsWith('THK '),
       (l) => l === 'UI END',
       3500,
     )
@@ -507,6 +599,9 @@ export class EnduroSerial {
 
   async pushAll(c: ClusterConfig, p: PreviewState, sendSet: boolean): Promise<void> {
     for (const line of buildUiLines(c)) {
+      await this.send(line)
+    }
+    for (const line of buildThemeLines(c)) {
       await this.send(line)
     }
     if (sendSet) {

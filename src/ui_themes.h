@@ -34,7 +34,10 @@ struct ThemeStyle {
   bool solidHeaderBar;
 };
 
-/** Returns unified visual style for the active theme (used by Main, Trip, Diag). */
+/** Returns built-in default style for a theme (ignores custom overrides). */
+ThemeStyle uiThemeBaseStyle(uint8_t themeId);
+
+/** Returns unified visual style for the active theme (with custom overrides applied). */
 ThemeStyle uiThemeStyle(uint8_t themeId);
 
 /** RGB565 linear color interpolation (t in 0..255). */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildSetLine,
+  buildThemeLines,
   buildUiLines,
   parseDiagLine,
   parseLogDumpRow,
@@ -60,6 +61,65 @@ describe('Enduro v20 Serial Protocol, Themes & Sync', () => {
     }
     expect(getThemeStyle(6).cardRadius).toBe(0)
     expect(getThemeStyle(7).accent).toBe('#d71921')
+    expect(getThemeStyle(7).hb).toBe('#d71921')
+    expect(getThemeStyle(4).hb).toBe('#ff6b00')
+    expect(getThemeStyle(6).hb).toBe('#22ff66')
+  })
+
+  it('roundtrips v21 custom theme overrides through TH / THK lines under kLineMax', () => {
+    const custom = {
+      ...DEFAULTS,
+      themeId: 7 as const,
+      themeCustom: {
+        7: {
+          enabled: true,
+          bg: 0x0000,
+          surface: 0x10a2,
+          border: 0x4208,
+          ring: 0x2104,
+          track: 0x18c3,
+          text: 0xffff,
+          dim: 0x9cd3,
+          accent: 0xf800,
+          ok: 0x07e0,
+          warn: 0xffe0,
+          err: 0xf800,
+          hb: 0x07ff,
+          cardRadius: 16,
+          spdDx: -12,
+          spdDy: 8,
+          rpmDx: 0,
+          rpmDy: -6,
+          gearDx: 10,
+          gearDy: 4,
+          widDx: 0,
+          widDy: 0,
+          hbDx: 5,
+          hbDy: -5,
+          spdPct: 115,
+          rpmPct: 90,
+          gearPct: 110,
+          widPct: 100,
+        },
+      },
+    }
+    const thLines = buildThemeLines(custom)
+    expect(thLines.length).toBe(3)
+    for (const l of thLines) {
+      expect(l.length).toBeLessThan(150)
+      expect(l.startsWith('TH 7 ')).toBe(true)
+    }
+    const dump = [
+      ...buildUiLines(custom).map((l) => l.replace(/^UI /, 'UIK ')),
+      ...thLines.map((l) => l.replace(/^TH /, 'THK ')),
+    ]
+    const parsed = parseUiDumpLines(dump)
+    expect(diffConfigKeys(custom, parsed)).toEqual([])
+    const style = getThemeStyle(7, parsed)
+    expect(style.cardRadius).toBe(16)
+    expect(style.hb).toBe('#00ffff')
+    expect(parsed.themeCustom[7]?.spdDx).toBe(-12)
+    expect(parsed.themeCustom[7]?.spdPct).toBe(115)
   })
 
   it('detects exact diff count between local and board config', () => {

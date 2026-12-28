@@ -48,6 +48,31 @@ enum ThemeId : uint8_t {
   THEME_COUNT = 8,
 };
 
+/* ---- v21: per-theme custom palette & card radius (themes 1..7) ---- */
+struct ThemeOverride {
+  uint16_t bg;
+  uint16_t surface;
+  uint16_t border;
+  uint16_t ring;
+  uint16_t track;
+  uint16_t text;
+  uint16_t dim;
+  uint16_t accent;
+  uint16_t ok;
+  uint16_t warn;
+  uint16_t err;
+  uint16_t hb;
+  uint8_t cardRadius; /* 0..24 px */
+  uint8_t enabled;    /* 0 = built-in defaults, 1 = custom override */
+  /* Per-element drag offsets (-120..120 px) & scale (0 or 50..160 %) */
+  int8_t spdDx, spdDy;
+  int8_t rpmDx, rpmDy;
+  int8_t gearDx, gearDy;
+  int8_t widDx, widDy;
+  int8_t hbDx, hbDy;
+  uint8_t spdPct, rpmPct, gearPct, widPct;
+};
+
 struct UiCfg {
   int rpmMax;
   int rpmWarn;
@@ -139,6 +164,8 @@ struct UiCfg {
   /* ---- v20: visual themes & smooth animations ---- */
   uint8_t themeId;      /* 0..7 (ThemeId) */
   bool smoothAnim;      /* EMA arc smoothing + gear shift pop animations */
+  /* ---- v21: full per-theme editor overrides (themes 1..7) ---- */
+  ThemeOverride themeCustom[THEME_COUNT - 1];
 };
 
 extern UiCfg g_ui;

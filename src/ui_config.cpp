@@ -31,15 +31,18 @@ static const UiCfg kUiDefaults = {
     2 /* logHz */,
     /* v20: visual theme & smooth animations */
     THEME_CLASSIC /* themeId */, true /* smoothAnim */,
+    /* v21: per-theme custom overrides (all disabled = built-in defaults) */
+    {},
 };
 
 UiCfg g_ui = kUiDefaults;
 
 static constexpr int kEepromBase = 0;
 static constexpr uint16_t kEepromMagic = 0xE201;
-static constexpr uint8_t kEepromVerPrev = 19;
-static constexpr uint8_t kEepromVer = 20; /* v20: themeId, smoothAnim */
-static constexpr size_t kEepromBytes = 512;
+static constexpr uint8_t kEepromVerV19 = 19;
+static constexpr uint8_t kEepromVerPrev = 20; /* v20 -> v21 migration */
+static constexpr uint8_t kEepromVer = 21;     /* v21: themeCustom[7] */
+static constexpr size_t kEepromBytes = 768;
 
 struct EepromUiHdr {
   uint16_t magic;
@@ -165,6 +168,30 @@ void uiCfgSanitize(UiCfg &c) {
   if (c.themeId >= THEME_COUNT) {
     c.themeId = THEME_CLASSIC;
   }
+  /* v21 */
+  for (uint8_t i = 0; i < THEME_COUNT - 1; i++) {
+    ThemeOverride &ov = c.themeCustom[i];
+    ov.enabled = ov.enabled ? 1 : 0;
+    if (ov.cardRadius > 24) {
+      ov.cardRadius = 24;
+    }
+    auto clOff = [](int8_t v) -> int8_t {
+      return (v < -120) ? -120 : ((v > 120) ? 120 : v);
+    };
+    auto clPct = [](uint8_t v) -> uint8_t {
+      if (v == 0) return 100;
+      return (v < 50) ? 50 : ((v > 160) ? 160 : v);
+    };
+    ov.spdDx = clOff(ov.spdDx);   ov.spdDy = clOff(ov.spdDy);
+    ov.rpmDx = clOff(ov.rpmDx);   ov.rpmDy = clOff(ov.rpmDy);
+    ov.gearDx = clOff(ov.gearDx); ov.gearDy = clOff(ov.gearDy);
+    ov.widDx = clOff(ov.widDx);   ov.widDy = clOff(ov.widDy);
+    ov.hbDx = clOff(ov.hbDx);     ov.hbDy = clOff(ov.hbDy);
+    ov.spdPct = clPct(ov.spdPct);
+    ov.rpmPct = clPct(ov.rpmPct);
+    ov.gearPct = clPct(ov.gearPct);
+    ov.widPct = clPct(ov.widPct);
+  }
 }
 
 void uiCfgReset() { g_ui = kUiDefaults; }
@@ -193,8 +220,27 @@ bool uiCfgLoad() {
     return true;
   }
 
-  /* Seamless v19 → v20 migration (preserves wheel/RPM calibration & palette) */
+  /* Seamless v20 → v21 migration (keeps all v20 settings, zeroes themeCustom) */
   if (hdr.ver == kEepromVerPrev) {
+    static constexpr size_t kV20Size = offsetof(UiCfg, themeCustom);
+    UiCfg cfg = kUiDefaults;
+    uint8_t *dst = reinterpret_cast<uint8_t *>(&cfg);
+    for (size_t i = 0; i < kV20Size; i++) {
+      dst[i] = EEPROM.read(cfgAddr + (int)i);
+    }
+    uint16_t stored = 0;
+    EEPROM.get(cfgAddr + (int)kV20Size, stored);
+    const uint16_t expect = crc16(dst, kV20Size);
+    if (stored != expect) {
+      return false;
+    }
+    uiCfgSanitize(cfg);
+    g_ui = cfg;
+    return true;
+  }
+
+  /* Seamless v19 → v21 migration (preserves wheel/RPM calibration & palette) */
+  if (hdr.ver == kEepromVerV19) {
     static constexpr size_t kV19Size = offsetof(UiCfg, themeId);
     UiCfg cfg = kUiDefaults;
     uint8_t *dst = reinterpret_cast<uint8_t *>(&cfg);

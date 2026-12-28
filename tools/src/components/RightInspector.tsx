@@ -44,18 +44,25 @@ import {
   BlackboxRow,
   BoardStats,
   ClusterConfig,
+  CustomThemeId,
   DiagTelemetry,
   FONT_OPTIONS,
   PALETTE_FIELDS,
   SelectionId,
+  THEME_COLOR_FIELDS,
+  THEME_HARMONY_PRESETS,
   THEME_OPTIONS,
   TIRE_PRESETS,
+  ThemeColorKey,
+  ThemeHarmonyPreset,
+  ThemeOverride,
   WIDGET_OPTIONS,
   formatHex565,
   hexToRgb565,
   rgb565ToHex,
   wheelCircumferenceM,
 } from '@/lib/types'
+import { getBaseThemeStyle } from '@/lib/renderThemes'
 import { cn } from '@/lib/utils'
 
 interface RightInspectorProps {
@@ -74,6 +81,7 @@ interface RightInspectorProps {
   onPullBoard: () => void
   onSaveBoard: () => void
   onResetBoard: () => void
+  onResetTheme: (id: CustomThemeId) => void
   onClearLog: () => void
   diag: DiagTelemetry | null
   stats: BoardStats
@@ -122,6 +130,7 @@ export function RightInspector({
   config,
   selected,
   onChange,
+  onSelect,
   connected,
   diffCount,
   serStatus,
@@ -133,6 +142,7 @@ export function RightInspector({
   onPullBoard,
   onSaveBoard,
   onResetBoard,
+  onResetTheme,
   onClearLog,
   diag,
   stats,
@@ -151,6 +161,113 @@ export function RightInspector({
   const [rawCmd, setRawCmd] = useState('')
   const meta = META[selected]
   const Icon = meta.icon
+  const activeCustomId = config.themeId !== 0 ? (config.themeId as CustomThemeId) : null
+  const activeThemeMeta = THEME_OPTIONS.find((t) => t.id === config.themeId)
+
+  const seedThemeOverride = (id: CustomThemeId): ThemeOverride => {
+    const existing = config.themeCustom?.[id]
+    if (existing && existing.enabled) return existing
+    const b = getBaseThemeStyle(id)
+    return {
+      enabled: true,
+      bg: hexToRgb565(b.bg),
+      surface: hexToRgb565(b.surface),
+      border: hexToRgb565(b.border),
+      ring: hexToRgb565(b.ring),
+      track: hexToRgb565(b.track),
+      text: hexToRgb565(b.text),
+      dim: hexToRgb565(b.dim),
+      accent: hexToRgb565(b.accent),
+      ok: hexToRgb565(b.ok),
+      warn: hexToRgb565(b.warn),
+      err: hexToRgb565(b.err),
+      hb: hexToRgb565(b.hb),
+      cardRadius: b.cardRadius,
+      spdDx: 0,
+      spdDy: 0,
+      rpmDx: 0,
+      rpmDy: 0,
+      gearDx: 0,
+      gearDy: 0,
+      widDx: 0,
+      widDy: 0,
+      hbDx: 0,
+      hbDy: 0,
+      spdPct: 100,
+      rpmPct: 100,
+      gearPct: 100,
+      widPct: 100,
+    }
+  }
+
+  const activeOverride = activeCustomId ? seedThemeOverride(activeCustomId) : null
+  const isThemeCustomized = activeCustomId ? Boolean(config.themeCustom?.[activeCustomId]?.enabled) : false
+
+  const patchThemeOv = (patch: Partial<ThemeOverride>) => {
+    if (!activeCustomId) return
+    const nextOv: ThemeOverride = { ...seedThemeOverride(activeCustomId), ...patch, enabled: true }
+    onChange({ themeCustom: { ...(config.themeCustom ?? {}), [activeCustomId]: nextOv } })
+  }
+
+  const resetThemeLayout = () => {
+    patchThemeOv({
+      spdDx: 0,
+      spdDy: 0,
+      rpmDx: 0,
+      rpmDy: 0,
+      gearDx: 0,
+      gearDy: 0,
+      widDx: 0,
+      widDy: 0,
+      hbDx: 0,
+      hbDy: 0,
+      spdPct: 100,
+      rpmPct: 100,
+      gearPct: 100,
+      widPct: 100,
+    })
+  }
+
+  const setThemeColor = (key: ThemeColorKey, val: number) => {
+    if (!activeCustomId) return
+    const nextOv: ThemeOverride = { ...seedThemeOverride(activeCustomId), [key]: val, enabled: true }
+    onChange({ themeCustom: { ...(config.themeCustom ?? {}), [activeCustomId]: nextOv } })
+  }
+
+  const setThemeRadius = (r: number) => {
+    if (!activeCustomId) return
+    const nextOv: ThemeOverride = {
+      ...seedThemeOverride(activeCustomId),
+      cardRadius: Math.max(0, Math.min(24, Math.round(r))),
+      enabled: true,
+    }
+    onChange({ themeCustom: { ...(config.themeCustom ?? {}), [activeCustomId]: nextOv } })
+  }
+
+  const applyHarmonyPreset = (preset: ThemeHarmonyPreset) => {
+    if (!activeCustomId) return
+    const nextOv: ThemeOverride = { ...seedThemeOverride(activeCustomId), enabled: true }
+    for (const [k, hex] of Object.entries(preset.colors)) {
+      if (hex) nextOv[k as ThemeColorKey] = hexToRgb565(hex)
+    }
+    onChange({ themeCustom: { ...(config.themeCustom ?? {}), [activeCustomId]: nextOv } })
+  }
+
+  const themeBanner = activeCustomId && (
+    <div className="rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 py-1.5 flex items-center justify-between gap-2">
+      <div className="text-[10.5px] text-blue-200 truncate">
+        Тема <strong>#{activeCustomId} {activeThemeMeta?.name}</strong>
+        {isThemeCustomized && <span className="ml-1 text-amber-300">• изм.</span>}
+      </div>
+      <button
+        type="button"
+        onClick={() => onSelect('colors')}
+        className="text-[10px] font-medium text-blue-300 hover:text-white shrink-0 cursor-pointer"
+      >
+        Все цвета →
+      </button>
+    </div>
+  )
 
   const handleSendRaw = () => {
     const cmd = rawCmd.trim()
@@ -190,26 +307,56 @@ export function RightInspector({
                 checked={config.showSpeed}
                 onChange={(v) => onChange({ showSpeed: v })}
               />
-              <PositionSection
-                x={config.spdX}
-                y={config.spdY}
-                onChangeX={(v) => onChange({ spdX: v })}
-                onChangeY={(v) => onChange({ spdY: v })}
-                onCenter={() => onChange({ spdX: 180, spdY: 176 })}
-              />
-              <Separator />
-              <SectionTitle>Типографика</SectionTitle>
-              <FontSelect value={config.fontId} onChange={(v) => onChange({ fontId: v })} />
-              <SliderRow
-                label="Размер"
-                value={config.szSpeed}
-                min={0.25}
-                max={6.0}
-                step={0.05}
-                unit="×"
-                onChange={(v) => onChange({ szSpeed: v })}
-              />
-              <ColorRow label="Цвет текста" value={config.colText} onChange={(v) => onChange({ colText: v })} />
+              {activeCustomId && activeOverride ? (
+                <>
+                  {themeBanner}
+                  <PositionSection
+                    x={activeOverride.spdDx ?? 0}
+                    y={activeOverride.spdDy ?? 0}
+                    onChangeX={(v) => patchThemeOv({ spdDx: Math.max(-120, Math.min(120, Math.round(v))) })}
+                    onChangeY={(v) => patchThemeOv({ spdDy: Math.max(-120, Math.min(120, Math.round(v))) })}
+                    onCenter={() => patchThemeOv({ spdDx: 0, spdDy: 0 })}
+                  />
+                  <SliderRow
+                    label="Масштаб"
+                    value={activeOverride.spdPct || 100}
+                    min={50}
+                    max={160}
+                    step={5}
+                    unit="%"
+                    onChange={(v) => patchThemeOv({ spdPct: Math.round(v) })}
+                  />
+                  <Separator />
+                  <SectionTitle>Типографика и цвета</SectionTitle>
+                  <FontSelect value={config.fontId} onChange={(v) => onChange({ fontId: v })} />
+                  <ColorRow label="Основной текст" value={activeOverride.text} onChange={(v) => setThemeColor('text', v)} />
+                  <ColorRow label="Подпись KM/H" value={activeOverride.dim} onChange={(v) => setThemeColor('dim', v)} />
+                  <ColorRow label="Акцент / шкала" value={activeOverride.accent} onChange={(v) => setThemeColor('accent', v)} />
+                </>
+              ) : (
+                <>
+                  <PositionSection
+                    x={config.spdX}
+                    y={config.spdY}
+                    onChangeX={(v) => onChange({ spdX: v })}
+                    onChangeY={(v) => onChange({ spdY: v })}
+                    onCenter={() => onChange({ spdX: 180, spdY: 176 })}
+                  />
+                  <Separator />
+                  <SectionTitle>Типографика</SectionTitle>
+                  <FontSelect value={config.fontId} onChange={(v) => onChange({ fontId: v })} />
+                  <SliderRow
+                    label="Размер"
+                    value={config.szSpeed}
+                    min={0.25}
+                    max={6.0}
+                    step={0.05}
+                    unit="×"
+                    onChange={(v) => onChange({ szSpeed: v })}
+                  />
+                  <ColorRow label="Цвет текста" value={config.colText} onChange={(v) => onChange({ colText: v })} />
+                </>
+              )}
             </>
           )}
 
@@ -220,26 +367,56 @@ export function RightInspector({
                 checked={config.showRpm}
                 onChange={(v) => onChange({ showRpm: v })}
               />
-              <PositionSection
-                x={config.rpmX}
-                y={config.rpmY}
-                onChangeX={(v) => onChange({ rpmX: v })}
-                onChangeY={(v) => onChange({ rpmY: v })}
-                onCenter={() => onChange({ rpmX: 180, rpmY: 72 })}
-              />
-              <Separator />
-              <SectionTitle>Типографика</SectionTitle>
-              <FontSelect value={config.fontId} onChange={(v) => onChange({ fontId: v })} />
-              <SliderRow
-                label="Размер"
-                value={config.szRpm}
-                min={0.25}
-                max={6.0}
-                step={0.05}
-                unit="×"
-                onChange={(v) => onChange({ szRpm: v })}
-              />
-              <ColorRow label="Вторичный цвет" value={config.colDim} onChange={(v) => onChange({ colDim: v })} />
+              {activeCustomId && activeOverride ? (
+                <>
+                  {themeBanner}
+                  <PositionSection
+                    x={activeOverride.rpmDx ?? 0}
+                    y={activeOverride.rpmDy ?? 0}
+                    onChangeX={(v) => patchThemeOv({ rpmDx: Math.max(-120, Math.min(120, Math.round(v))) })}
+                    onChangeY={(v) => patchThemeOv({ rpmDy: Math.max(-120, Math.min(120, Math.round(v))) })}
+                    onCenter={() => patchThemeOv({ rpmDx: 0, rpmDy: 0 })}
+                  />
+                  <SliderRow
+                    label="Масштаб"
+                    value={activeOverride.rpmPct || 100}
+                    min={50}
+                    max={160}
+                    step={5}
+                    unit="%"
+                    onChange={(v) => patchThemeOv({ rpmPct: Math.round(v) })}
+                  />
+                  <Separator />
+                  <SectionTitle>Шкала и цвета</SectionTitle>
+                  <FontSelect value={config.fontId} onChange={(v) => onChange({ fontId: v })} />
+                  <SliderRow label="Макс. обороты" value={config.rpmMax} min={1000} max={20000} step={500} onChange={(v) => onChange({ rpmMax: v })} />
+                  <ColorRow label="Подписи / цифры" value={activeOverride.dim} onChange={(v) => setThemeColor('dim', v)} />
+                  <ColorRow label="Красная зона / REC" value={activeOverride.err} onChange={(v) => setThemeColor('err', v)} />
+                </>
+              ) : (
+                <>
+                  <PositionSection
+                    x={config.rpmX}
+                    y={config.rpmY}
+                    onChangeX={(v) => onChange({ rpmX: v })}
+                    onChangeY={(v) => onChange({ rpmY: v })}
+                    onCenter={() => onChange({ rpmX: 180, rpmY: 72 })}
+                  />
+                  <Separator />
+                  <SectionTitle>Типографика</SectionTitle>
+                  <FontSelect value={config.fontId} onChange={(v) => onChange({ fontId: v })} />
+                  <SliderRow
+                    label="Размер"
+                    value={config.szRpm}
+                    min={0.25}
+                    max={6.0}
+                    step={0.05}
+                    unit="×"
+                    onChange={(v) => onChange({ szRpm: v })}
+                  />
+                  <ColorRow label="Вторичный цвет" value={config.colDim} onChange={(v) => onChange({ colDim: v })} />
+                </>
+              )}
             </>
           )}
 
@@ -250,28 +427,67 @@ export function RightInspector({
                 checked={config.showGear}
                 onChange={(v) => onChange({ showGear: v })}
               />
-              <PositionSection
-                x={config.gearX}
-                y={config.gearY}
-                onChangeX={(v) => onChange({ gearX: v })}
-                onChangeY={(v) => onChange({ gearY: v })}
-                onCenter={() => onChange({ gearX: 180, gearY: 248 })}
-              />
-              <Separator />
-              <SectionTitle>Типографика</SectionTitle>
-              <FontSelect value={config.fontId} onChange={(v) => onChange({ fontId: v })} />
-              <SliderRow
-                label="Размер"
-                value={config.szGear}
-                min={0.25}
-                max={6.0}
-                step={0.05}
-                unit="×"
-                onChange={(v) => onChange({ szGear: v })}
-              />
-              <ColorRow label="Передачи 1–6" value={config.colOk} onChange={(v) => onChange({ colOk: v })} />
-              <ColorRow label="Нейтраль (N)" value={config.colAccent} onChange={(v) => onChange({ colAccent: v })} />
-              <ColorRow label="Ошибка (-)" value={config.colErr} onChange={(v) => onChange({ colErr: v })} />
+              {activeCustomId && activeOverride ? (
+                <>
+                  {themeBanner}
+                  <PositionSection
+                    x={activeOverride.gearDx ?? 0}
+                    y={activeOverride.gearDy ?? 0}
+                    onChangeX={(v) => patchThemeOv({ gearDx: Math.max(-120, Math.min(120, Math.round(v))) })}
+                    onChangeY={(v) => patchThemeOv({ gearDy: Math.max(-120, Math.min(120, Math.round(v))) })}
+                    onCenter={() => patchThemeOv({ gearDx: 0, gearDy: 0 })}
+                  />
+                  <SliderRow
+                    label="Масштаб"
+                    value={activeOverride.gearPct || 100}
+                    min={50}
+                    max={160}
+                    step={5}
+                    unit="%"
+                    onChange={(v) => patchThemeOv({ gearPct: Math.round(v) })}
+                  />
+                  <Separator />
+                  <SectionTitle>Цвета и форма</SectionTitle>
+                  <SliderRow
+                    label="Скругление карточек"
+                    value={activeOverride.cardRadius}
+                    min={0}
+                    max={24}
+                    step={1}
+                    unit="пкс"
+                    onChange={setThemeRadius}
+                  />
+                  <ColorRow label="Передачи 1–6 (норма)" value={activeOverride.ok} onChange={(v) => setThemeColor('ok', v)} />
+                  <ColorRow label="Нейтраль (N / акцент)" value={activeOverride.accent} onChange={(v) => setThemeColor('accent', v)} />
+                  <ColorRow label="Отсечка / ошибка" value={activeOverride.err} onChange={(v) => setThemeColor('err', v)} />
+                  <ColorRow label="Фон карточки / пода" value={activeOverride.surface} onChange={(v) => setThemeColor('surface', v)} />
+                </>
+              ) : (
+                <>
+                  <PositionSection
+                    x={config.gearX}
+                    y={config.gearY}
+                    onChangeX={(v) => onChange({ gearX: v })}
+                    onChangeY={(v) => onChange({ gearY: v })}
+                    onCenter={() => onChange({ gearX: 180, gearY: 248 })}
+                  />
+                  <Separator />
+                  <SectionTitle>Типографика</SectionTitle>
+                  <FontSelect value={config.fontId} onChange={(v) => onChange({ fontId: v })} />
+                  <SliderRow
+                    label="Размер"
+                    value={config.szGear}
+                    min={0.25}
+                    max={6.0}
+                    step={0.05}
+                    unit="×"
+                    onChange={(v) => onChange({ szGear: v })}
+                  />
+                  <ColorRow label="Передачи 1–6" value={config.colOk} onChange={(v) => onChange({ colOk: v })} />
+                  <ColorRow label="Нейтраль (N)" value={config.colAccent} onChange={(v) => onChange({ colAccent: v })} />
+                  <ColorRow label="Ошибка (-)" value={config.colErr} onChange={(v) => onChange({ colErr: v })} />
+                </>
+              )}
             </>
           )}
 
@@ -300,22 +516,49 @@ export function RightInspector({
                   </SelectContent>
                 </Select>
               </div>
-              <PositionSection
-                x={config.widgetX}
-                y={config.widgetY}
-                onChangeX={(v) => onChange({ widgetX: v })}
-                onChangeY={(v) => onChange({ widgetY: v })}
-                onCenter={() => onChange({ widgetX: 180, widgetY: 312 })}
-              />
-              <SliderRow
-                label="Размер виджета"
-                value={config.szWidget}
-                min={0.25}
-                max={2.5}
-                step={0.05}
-                unit="×"
-                onChange={(v) => onChange({ szWidget: v })}
-              />
+              {activeCustomId && activeOverride ? (
+                <>
+                  {themeBanner}
+                  <PositionSection
+                    x={activeOverride.widDx ?? 0}
+                    y={activeOverride.widDy ?? 0}
+                    onChangeX={(v) => patchThemeOv({ widDx: Math.max(-120, Math.min(120, Math.round(v))) })}
+                    onChangeY={(v) => patchThemeOv({ widDy: Math.max(-120, Math.min(120, Math.round(v))) })}
+                    onCenter={() => patchThemeOv({ widDx: 0, widDy: 0 })}
+                  />
+                  <SliderRow
+                    label="Масштаб"
+                    value={activeOverride.widPct || 100}
+                    min={50}
+                    max={160}
+                    step={5}
+                    unit="%"
+                    onChange={(v) => patchThemeOv({ widPct: Math.round(v) })}
+                  />
+                  <ColorRow label="Цвет значений" value={activeOverride.text} onChange={(v) => setThemeColor('text', v)} />
+                  <ColorRow label="Цвет подписи" value={activeOverride.dim} onChange={(v) => setThemeColor('dim', v)} />
+                  <ColorRow label="Фон карточки / пода" value={activeOverride.surface} onChange={(v) => setThemeColor('surface', v)} />
+                </>
+              ) : (
+                <>
+                  <PositionSection
+                    x={config.widgetX}
+                    y={config.widgetY}
+                    onChangeX={(v) => onChange({ widgetX: v })}
+                    onChangeY={(v) => onChange({ widgetY: v })}
+                    onCenter={() => onChange({ widgetX: 180, widgetY: 312 })}
+                  />
+                  <SliderRow
+                    label="Размер виджета"
+                    value={config.szWidget}
+                    min={0.25}
+                    max={2.5}
+                    step={0.05}
+                    unit="×"
+                    onChange={(v) => onChange({ szWidget: v })}
+                  />
+                </>
+              )}
               <Separator />
               <SectionTitle>Сервисные напоминания</SectionTitle>
               <SliderRow
@@ -340,54 +583,101 @@ export function RightInspector({
                 checked={config.showHb}
                 onChange={(v) => onChange({ showHb: v })}
               />
-              <Separator />
-              <SectionTitle>Геометрия</SectionTitle>
-              <SliderRow label="Центральный угол" value={config.hbCenter} min={-180} max={180} step={1} unit="°" onChange={(v) => onChange({ hbCenter: v })} />
-              <SliderRow label="Охват дуги" value={config.hbSweep} min={5} max={180} step={1} unit="°" onChange={(v) => onChange({ hbSweep: v })} />
-              <SliderRow label="Внешний радиус" value={config.hbROut} min={20} max={180} step={1} unit="пкс" onChange={(v) => onChange({ hbROut: v })} />
-              <SliderRow label="Толщина" value={config.hbThick} min={2} max={40} step={1} unit="пкс" onChange={(v) => onChange({ hbThick: v })} />
-              <Separator />
-              <SectionTitle>Внешний вид</SectionTitle>
-              <ColorRow label="Цвет индикатора" value={config.colHb} onChange={(v) => onChange({ colHb: v })} />
-              <ColorRow label="Фон шкалы" value={config.colTrack} onChange={(v) => onChange({ colTrack: v })} />
+              {activeCustomId && activeOverride ? (
+                <>
+                  {themeBanner}
+                  <PositionSection
+                    x={activeOverride.hbDx ?? 0}
+                    y={activeOverride.hbDy ?? 0}
+                    onChangeX={(v) => patchThemeOv({ hbDx: Math.max(-120, Math.min(120, Math.round(v))) })}
+                    onChangeY={(v) => patchThemeOv({ hbDy: Math.max(-120, Math.min(120, Math.round(v))) })}
+                    onCenter={() => patchThemeOv({ hbDx: 0, hbDy: 0 })}
+                  />
+                  <Separator />
+                  <SectionTitle>Внешний вид кружка HB</SectionTitle>
+                  <ColorRow label="Цвет кружка (ВКЛ)" value={activeOverride.hb} onChange={(v) => setThemeColor('hb', v)} />
+                  <ColorRow label="Фон карточки / пода" value={activeOverride.surface} onChange={(v) => setThemeColor('surface', v)} />
+                  <ColorRow label="Цвет выкл. состояния" value={activeOverride.dim} onChange={(v) => setThemeColor('dim', v)} />
+                </>
+              ) : (
+                <>
+                  <Separator />
+                  <SectionTitle>Геометрия</SectionTitle>
+                  <SliderRow label="Центральный угол" value={config.hbCenter} min={-180} max={180} step={1} unit="°" onChange={(v) => onChange({ hbCenter: v })} />
+                  <SliderRow label="Охват дуги" value={config.hbSweep} min={5} max={180} step={1} unit="°" onChange={(v) => onChange({ hbSweep: v })} />
+                  <SliderRow label="Внешний радиус" value={config.hbROut} min={20} max={180} step={1} unit="пкс" onChange={(v) => onChange({ hbROut: v })} />
+                  <SliderRow label="Толщина" value={config.hbThick} min={2} max={40} step={1} unit="пкс" onChange={(v) => onChange({ hbThick: v })} />
+                  <Separator />
+                  <SectionTitle>Внешний вид</SectionTitle>
+                  <ColorRow label="Цвет индикатора" value={config.colHb} onChange={(v) => onChange({ colHb: v })} />
+                  <ColorRow label="Фон шкалы" value={config.colTrack} onChange={(v) => onChange({ colTrack: v })} />
+                </>
+              )}
             </>
           )}
 
           {selected === 'outerRing' && (
             <>
               <SwitchRow
-                label="Показывать внешнее кольцо"
+                label="Показывать внешнее кольцо / декор"
                 checked={config.showOuterRing}
                 onChange={(v) => onChange({ showOuterRing: v })}
               />
-              <Separator />
-              <ColorRow label="Цвет кольца" value={config.colRing} onChange={(v) => onChange({ colRing: v })} />
-              <ColorRow label="Цвет фона" value={config.colBg} onChange={(v) => onChange({ colBg: v })} />
+              {activeCustomId && activeOverride ? (
+                <>
+                  {themeBanner}
+                  <Separator />
+                  <ColorRow label="Цвет кольца / безеля" value={activeOverride.ring} onChange={(v) => setThemeColor('ring', v)} />
+                  <ColorRow label="Рамка карточек" value={activeOverride.border} onChange={(v) => setThemeColor('border', v)} />
+                  <ColorRow label="Цвет фона" value={activeOverride.bg} onChange={(v) => setThemeColor('bg', v)} />
+                </>
+              ) : (
+                <>
+                  <Separator />
+                  <ColorRow label="Цвет кольца" value={config.colRing} onChange={(v) => onChange({ colRing: v })} />
+                  <ColorRow label="Цвет фона" value={config.colBg} onChange={(v) => onChange({ colBg: v })} />
+                </>
+              )}
             </>
           )}
 
           {selected === 'rpmArc' && (
             <>
-              <SwitchRow label="Показывать дугу оборотов" checked={config.showArc} onChange={(v) => onChange({ showArc: v })} />
+              <SwitchRow label="Показывать шкалу оборотов" checked={config.showArc} onChange={(v) => onChange({ showArc: v })} />
+              {activeCustomId && activeOverride && (
+                <>
+                  {themeBanner}
+                  <Separator />
+                  <SectionTitle>Цвета зон шкалы</SectionTitle>
+                  <ColorRow label="Норма (низкие)" value={activeOverride.ok} onChange={(v) => setThemeColor('ok', v)} />
+                  <ColorRow label="Внимание (средние)" value={activeOverride.warn} onChange={(v) => setThemeColor('warn', v)} />
+                  <ColorRow label="Красная зона / отсечка" value={activeOverride.err} onChange={(v) => setThemeColor('err', v)} />
+                  <ColorRow label="Пустой трек" value={activeOverride.track} onChange={(v) => setThemeColor('track', v)} />
+                </>
+              )}
               <Separator />
               <SectionTitle>Шкала</SectionTitle>
               <SliderRow label="Макс. обороты" value={config.rpmMax} min={1000} max={20000} step={500} onChange={(v) => onChange({ rpmMax: v })} />
               <SliderRow label="Жёлтая зона" value={config.rpmWarn} min={500} max={config.rpmMax} step={250} onChange={(v) => onChange({ rpmWarn: v })} />
               <SliderRow label="Красная зона" value={config.rpmRed} min={500} max={config.rpmMax} step={250} onChange={(v) => onChange({ rpmRed: v })} />
-              <SliderRow label="Цена деления" value={config.rpmDiv} min={250} max={4000} step={250} onChange={(v) => onChange({ rpmDiv: v })} />
-              <Separator />
-              <SectionTitle>Геометрия</SectionTitle>
-              <SliderRow label="Внешний радиус" value={config.rOut} min={20} max={180} step={1} unit="пкс" onChange={(v) => onChange({ rOut: v })} />
-              <SliderRow label="Толщина" value={config.thick} min={2} max={50} step={1} unit="пкс" onChange={(v) => onChange({ thick: v })} />
-              <SliderRow label="Начальный угол" value={config.start} min={-180} max={360} step={1} unit="°" onChange={(v) => onChange({ start: v })} />
-              <SliderRow label="Охват дуги" value={config.sweep} min={20} max={360} step={1} unit="°" onChange={(v) => onChange({ sweep: v })} />
-              <SliderRow label="Зазор" value={config.gap} min={0} max={15} step={0.5} unit="°" onChange={(v) => onChange({ gap: v })} />
-              <SliderRow label="Шаг" value={config.step} min={0.5} max={10} step={0.5} unit="°" onChange={(v) => onChange({ step: v })} />
-              <Separator />
-              <SectionTitle>Стиль</SectionTitle>
-              <SwitchRow label="Деления секций" checked={config.ticks} onChange={(v) => onChange({ ticks: v })} />
-              <SwitchRow label="Реверс заполнения" checked={config.rev} onChange={(v) => onChange({ rev: v })} />
-              <SwitchRow label="От центра в обе стороны" checked={config.sym} onChange={(v) => onChange({ sym: v })} />
+              {!activeCustomId && (
+                <>
+                  <SliderRow label="Цена деления" value={config.rpmDiv} min={250} max={4000} step={250} onChange={(v) => onChange({ rpmDiv: v })} />
+                  <Separator />
+                  <SectionTitle>Геометрия</SectionTitle>
+                  <SliderRow label="Внешний радиус" value={config.rOut} min={20} max={180} step={1} unit="пкс" onChange={(v) => onChange({ rOut: v })} />
+                  <SliderRow label="Толщина" value={config.thick} min={2} max={50} step={1} unit="пкс" onChange={(v) => onChange({ thick: v })} />
+                  <SliderRow label="Начальный угол" value={config.start} min={-180} max={360} step={1} unit="°" onChange={(v) => onChange({ start: v })} />
+                  <SliderRow label="Охват дуги" value={config.sweep} min={20} max={360} step={1} unit="°" onChange={(v) => onChange({ sweep: v })} />
+                  <SliderRow label="Зазор" value={config.gap} min={0} max={15} step={0.5} unit="°" onChange={(v) => onChange({ gap: v })} />
+                  <SliderRow label="Шаг" value={config.step} min={0.5} max={10} step={0.5} unit="°" onChange={(v) => onChange({ step: v })} />
+                  <Separator />
+                  <SectionTitle>Стиль</SectionTitle>
+                  <SwitchRow label="Деления секций" checked={config.ticks} onChange={(v) => onChange({ ticks: v })} />
+                  <SwitchRow label="Реверс заполнения" checked={config.rev} onChange={(v) => onChange({ rev: v })} />
+                  <SwitchRow label="От центра в обе стороны" checked={config.sym} onChange={(v) => onChange({ sym: v })} />
+                </>
+              )}
               <Separator />
               <SectionTitle>Отсечка (вспышка)</SectionTitle>
               <SwitchRow label="Мигать при отсечке" checked={config.cutOffEn} onChange={(v) => onChange({ cutOffEn: v })} />
@@ -399,29 +689,42 @@ export function RightInspector({
           {selected === 'spdArc' && (
             <>
               <SwitchRow label="Показывать дугу скорости" checked={config.showSpdArc} onChange={(v) => onChange({ showSpdArc: v })} />
-              <Separator />
-              <SectionTitle>Шкала</SectionTitle>
-              <SliderRow label="Макс. км/ч" value={config.spdMax} min={40} max={320} step={10} onChange={(v) => onChange({ spdMax: v })} />
-              <SliderRow label="Жёлтая зона" value={config.spdWarn} min={10} max={config.spdMax} step={5} onChange={(v) => onChange({ spdWarn: v })} />
-              <SliderRow label="Красная зона" value={config.spdRed} min={10} max={config.spdMax} step={5} onChange={(v) => onChange({ spdRed: v })} />
-              <SliderRow label="Цена деления" value={config.spdDiv} min={5} max={50} step={5} onChange={(v) => onChange({ spdDiv: v })} />
-              <Separator />
-              <SectionTitle>Геометрия</SectionTitle>
-              <SliderRow label="Внешний радиус" value={config.spdROut} min={20} max={180} step={1} unit="пкс" onChange={(v) => onChange({ spdROut: v })} />
-              <SliderRow label="Толщина" value={config.spdThick} min={2} max={40} step={1} unit="пкс" onChange={(v) => onChange({ spdThick: v })} />
-              <SliderRow label="Начальный угол" value={config.spdStart} min={-180} max={360} step={1} unit="°" onChange={(v) => onChange({ spdStart: v })} />
-              <SliderRow label="Охват дуги" value={config.spdSweep} min={20} max={360} step={1} unit="°" onChange={(v) => onChange({ spdSweep: v })} />
-              <SliderRow label="Зазор" value={config.spdGap} min={0} max={15} step={0.5} unit="°" onChange={(v) => onChange({ spdGap: v })} />
-              <SliderRow label="Шаг" value={config.spdStep} min={0.5} max={10} step={0.5} unit="°" onChange={(v) => onChange({ spdStep: v })} />
-              <Separator />
-              <SectionTitle>Стиль</SectionTitle>
-              <SwitchRow label="Один цвет (моно)" checked={config.spdMono} onChange={(v) => onChange({ spdMono: v })} />
-              {config.spdMono && (
-                <ColorRow label="Цвет шкалы" value={config.spdColor} onChange={(v) => onChange({ spdColor: v })} />
+              {activeCustomId && activeOverride ? (
+                <>
+                  {themeBanner}
+                  <Separator />
+                  <SectionTitle>Шкала и цвета</SectionTitle>
+                  <SliderRow label="Макс. км/ч" value={config.spdMax} min={40} max={320} step={10} onChange={(v) => onChange({ spdMax: v })} />
+                  <ColorRow label="Акцент дуги скорости" value={activeOverride.accent} onChange={(v) => setThemeColor('accent', v)} />
+                  <ColorRow label="Пустой трек" value={activeOverride.track} onChange={(v) => setThemeColor('track', v)} />
+                </>
+              ) : (
+                <>
+                  <Separator />
+                  <SectionTitle>Шкала</SectionTitle>
+                  <SliderRow label="Макс. км/ч" value={config.spdMax} min={40} max={320} step={10} onChange={(v) => onChange({ spdMax: v })} />
+                  <SliderRow label="Жёлтая зона" value={config.spdWarn} min={10} max={config.spdMax} step={5} onChange={(v) => onChange({ spdWarn: v })} />
+                  <SliderRow label="Красная зона" value={config.spdRed} min={10} max={config.spdMax} step={5} onChange={(v) => onChange({ spdRed: v })} />
+                  <SliderRow label="Цена деления" value={config.spdDiv} min={5} max={50} step={5} onChange={(v) => onChange({ spdDiv: v })} />
+                  <Separator />
+                  <SectionTitle>Геометрия</SectionTitle>
+                  <SliderRow label="Внешний радиус" value={config.spdROut} min={20} max={180} step={1} unit="пкс" onChange={(v) => onChange({ spdROut: v })} />
+                  <SliderRow label="Толщина" value={config.spdThick} min={2} max={40} step={1} unit="пкс" onChange={(v) => onChange({ spdThick: v })} />
+                  <SliderRow label="Начальный угол" value={config.spdStart} min={-180} max={360} step={1} unit="°" onChange={(v) => onChange({ spdStart: v })} />
+                  <SliderRow label="Охват дуги" value={config.spdSweep} min={20} max={360} step={1} unit="°" onChange={(v) => onChange({ spdSweep: v })} />
+                  <SliderRow label="Зазор" value={config.spdGap} min={0} max={15} step={0.5} unit="°" onChange={(v) => onChange({ spdGap: v })} />
+                  <SliderRow label="Шаг" value={config.spdStep} min={0.5} max={10} step={0.5} unit="°" onChange={(v) => onChange({ spdStep: v })} />
+                  <Separator />
+                  <SectionTitle>Стиль</SectionTitle>
+                  <SwitchRow label="Один цвет (моно)" checked={config.spdMono} onChange={(v) => onChange({ spdMono: v })} />
+                  {config.spdMono && (
+                    <ColorRow label="Цвет шкалы" value={config.spdColor} onChange={(v) => onChange({ spdColor: v })} />
+                  )}
+                  <SwitchRow label="Деления секций" checked={config.spdTicks} onChange={(v) => onChange({ spdTicks: v })} />
+                  <SwitchRow label="Реверс заполнения" checked={config.spdRev} onChange={(v) => onChange({ spdRev: v })} />
+                  <SwitchRow label="От центра в обе стороны" checked={config.spdSym} onChange={(v) => onChange({ spdSym: v })} />
+                </>
               )}
-              <SwitchRow label="Деления секций" checked={config.spdTicks} onChange={(v) => onChange({ spdTicks: v })} />
-              <SwitchRow label="Реверс заполнения" checked={config.spdRev} onChange={(v) => onChange({ spdRev: v })} />
-              <SwitchRow label="От центра в обе стороны" checked={config.spdSym} onChange={(v) => onChange({ spdSym: v })} />
             </>
           )}
 
@@ -640,6 +943,11 @@ export function RightInspector({
                         <div className="flex items-center gap-1.5">
                           <span className="text-[11px] font-mono text-zinc-500">#{t.id}</span>
                           <span className="text-xs font-semibold">{t.name}</span>
+                          {t.id !== 0 && config.themeCustom?.[t.id]?.enabled && (
+                            <span className="text-[9px] font-medium px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                              изм.
+                            </span>
+                          )}
                         </div>
                         <div className="text-[10px] text-zinc-400 leading-snug mt-0.5">{t.desc}</div>
                       </div>
@@ -667,20 +975,125 @@ export function RightInspector({
 
               <Separator />
 
-              <SectionTitle>
-                Палитра RGB565 {config.themeId !== 0 && '(для темы #0 Classic)'}
-              </SectionTitle>
-              <div className={cn('space-y-2.5', config.themeId !== 0 && 'opacity-55')}>
-                {PALETTE_FIELDS.map((f) => (
-                  <ColorRow
-                    key={f.key}
-                    label={f.label}
-                    desc={f.desc}
-                    value={config[f.key] as number}
-                    onChange={(v) => onChange({ [f.key]: v } as Partial<ClusterConfig>)}
+              {activeCustomId && activeOverride ? (
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <SectionTitle>
+                      Редактор темы #{activeCustomId} · {activeThemeMeta?.name}
+                    </SectionTitle>
+                    <Button
+                      size="xs"
+                      variant="secondary"
+                      disabled={!isThemeCustomized}
+                      onClick={() => onResetTheme(activeCustomId)}
+                    >
+                      <RotateCcw className="h-3 w-3" /> Сброс
+                    </Button>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] text-zinc-500 font-medium">Быстрые цветовые схемы</div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {THEME_HARMONY_PRESETS.map((hp) => (
+                        <button
+                          key={hp.name}
+                          type="button"
+                          onClick={() => applyHarmonyPreset(hp)}
+                          className="flex items-center justify-between gap-1 rounded-lg border border-[var(--border)] bg-zinc-900/60 hover:bg-zinc-800/80 px-2 py-1.5 text-[10.5px] text-zinc-200 transition-colors cursor-pointer"
+                        >
+                          <span className="truncate">{hp.name}</span>
+                          <span className="flex items-center gap-0.5 shrink-0">
+                            {hp.swatches.map((hex, i) => (
+                              <span
+                                key={i}
+                                className="h-2 w-2 rounded-full border border-white/10"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <SliderRow
+                    label="Скругление карточек (Trip / Diag / поды)"
+                    value={activeOverride.cardRadius}
+                    min={0}
+                    max={24}
+                    step={1}
+                    unit="пкс"
+                    onChange={setThemeRadius}
                   />
-                ))}
-              </div>
+
+                  <Separator />
+
+                  {(['surfaces', 'text', 'zones'] as const).map((group) => {
+                    const groupLabel =
+                      group === 'surfaces'
+                        ? 'Фон и карточки'
+                        : group === 'text'
+                          ? 'Текст и акценты'
+                          : 'Зоны и индикаторы'
+                    return (
+                      <div key={group} className="space-y-2.5">
+                        <SectionTitle>{groupLabel}</SectionTitle>
+                        {THEME_COLOR_FIELDS.filter((f) => f.group === group).map((f) => (
+                          <ColorRow
+                            key={f.key}
+                            label={f.label}
+                            desc={f.desc}
+                            value={activeOverride[f.key]}
+                            onChange={(v) => setThemeColor(f.key, v)}
+                          />
+                        ))}
+                      </div>
+                    )
+                  })}
+
+                  <div className="pt-1 flex flex-wrap gap-1.5">
+                    <Button
+                      size="xs"
+                      className="flex-1"
+                      disabled={!connected}
+                      onClick={onSaveBoard}
+                    >
+                      <Save className="h-3 w-3" /> Сохранить в EEPROM
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="secondary"
+                      disabled={!isThemeCustomized}
+                      onClick={resetThemeLayout}
+                    >
+                      Сброс X/Y
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="secondary"
+                      disabled={!isThemeCustomized}
+                      onClick={() => onResetTheme(activeCustomId)}
+                    >
+                      <RotateCcw className="h-3 w-3" /> Сток
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <SectionTitle>Палитра RGB565 (Classic #0)</SectionTitle>
+                  <div className="space-y-2.5">
+                    {PALETTE_FIELDS.map((f) => (
+                      <ColorRow
+                        key={f.key}
+                        label={f.label}
+                        desc={f.desc}
+                        value={config[f.key] as number}
+                        onChange={(v) => onChange({ [f.key]: v } as Partial<ClusterConfig>)}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
             </>
           )}
 
@@ -693,7 +1106,7 @@ export function RightInspector({
                 </Button>
               </div>
               <div className="flex flex-wrap gap-1">
-                {['PING', 'VER', 'ST', 'UI DUMP', 'THEME 1', 'THEME 2', 'THEME 3', 'THEME 4', 'THEME 5', 'STATS', 'UI SAVE'].map((c) => (
+                {['PING', 'VER', 'ST', 'UI DUMP', 'THEME 1', 'THEME 2', 'THEME 3', 'THEME 4', 'THEME 5', 'THEME 6', 'THEME 7', 'STATS', 'UI SAVE'].map((c) => (
                   <Button key={c} size="xs" variant="secondary" disabled={!connected} onClick={() => onSendRaw(c)}>
                     {c}
                   </Button>

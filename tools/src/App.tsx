@@ -5,7 +5,7 @@ import { LeftSidebar } from '@/components/LeftSidebar'
 import { RightInspector } from '@/components/RightInspector'
 import { ClusterCanvas } from '@/components/ClusterCanvas'
 import { ExportDialog } from '@/components/ExportDialog'
-import { EnduroSerial, buildSetLine } from '@/lib/serial'
+import { EnduroSerial, buildSetLine, buildThemeResetLine } from '@/lib/serial'
 import {
   BUILTIN_PROFILES,
   BlackboxFile,
@@ -13,6 +13,7 @@ import {
   BlackboxRow,
   BoardStats,
   ClusterConfig,
+  CustomThemeId,
   DEFAULTS,
   DEFAULT_PREVIEW,
   DEFAULT_STATS,
@@ -23,7 +24,9 @@ import {
   StudioMode,
   clampNum,
   diffConfigKeys,
+  hexToRgb565,
 } from '@/lib/types'
+import { getBaseThemeStyle } from '@/lib/renderThemes'
 
 const STORAGE_PROFILES_KEY = 'enduro-studio-profiles-v20'
 const STORAGE_CURRENT_KEY = 'enduro-studio-current-v20'
@@ -350,6 +353,67 @@ export default function App() {
       else if (e.key === 'ArrowDown') dy = step
       else return
 
+      if (config.themeId !== 0) {
+        if (selected !== 'speed' && selected !== 'rpm' && selected !== 'gear' && selected !== 'widget' && selected !== 'hb') return
+        e.preventDefault()
+        const tid = config.themeId
+        const existing = config.themeCustom?.[tid]
+        const b = getBaseThemeStyle(tid)
+        const ov = {
+          ...(existing?.enabled
+            ? existing
+            : {
+                enabled: true,
+                bg: hexToRgb565(b.bg),
+                surface: hexToRgb565(b.surface),
+                border: hexToRgb565(b.border),
+                ring: hexToRgb565(b.ring),
+                track: hexToRgb565(b.track),
+                text: hexToRgb565(b.text),
+                dim: hexToRgb565(b.dim),
+                accent: hexToRgb565(b.accent),
+                ok: hexToRgb565(b.ok),
+                warn: hexToRgb565(b.warn),
+                err: hexToRgb565(b.err),
+                hb: hexToRgb565(b.hb),
+                cardRadius: b.cardRadius,
+                spdDx: 0,
+                spdDy: 0,
+                rpmDx: 0,
+                rpmDy: 0,
+                gearDx: 0,
+                gearDy: 0,
+                widDx: 0,
+                widDy: 0,
+                hbDx: 0,
+                hbDy: 0,
+                spdPct: 100,
+                rpmPct: 100,
+                gearPct: 100,
+                widPct: 100,
+              }),
+          enabled: true,
+        }
+        if (selected === 'speed') {
+          ov.spdDx = clampNum((ov.spdDx ?? 0) + dx, -120, 120)
+          ov.spdDy = clampNum((ov.spdDy ?? 0) + dy, -120, 120)
+        } else if (selected === 'rpm') {
+          ov.rpmDx = clampNum((ov.rpmDx ?? 0) + dx, -120, 120)
+          ov.rpmDy = clampNum((ov.rpmDy ?? 0) + dy, -120, 120)
+        } else if (selected === 'gear') {
+          ov.gearDx = clampNum((ov.gearDx ?? 0) + dx, -120, 120)
+          ov.gearDy = clampNum((ov.gearDy ?? 0) + dy, -120, 120)
+        } else if (selected === 'widget') {
+          ov.widDx = clampNum((ov.widDx ?? 0) + dx, -120, 120)
+          ov.widDy = clampNum((ov.widDy ?? 0) + dy, -120, 120)
+        } else if (selected === 'hb') {
+          ov.hbDx = clampNum((ov.hbDx ?? 0) + dx, -120, 120)
+          ov.hbDy = clampNum((ov.hbDy ?? 0) + dy, -120, 120)
+        }
+        commitConfig({ themeCustom: { ...(config.themeCustom ?? {}), [tid]: ov } })
+        return
+      }
+
       if (selected === 'speed') {
         e.preventDefault()
         commitConfig({ spdX: clampNum(config.spdX + dx, 0, 360), spdY: clampNum(config.spdY + dy, 0, 360) })
@@ -416,6 +480,24 @@ export default function App() {
       setSerStatus(`Ошибка сохранения: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
+
+  const handleResetTheme = useCallback(
+    async (id: CustomThemeId) => {
+      const nextCustom = { ...(configRef.current.themeCustom ?? {}) }
+      delete nextCustom[id]
+      commitConfig({ themeCustom: nextCustom }, true, false)
+      if (serialRef.current?.isConnected) {
+        try {
+          await serialRef.current.send(buildThemeResetLine(id))
+          setSerBad(false)
+          setSerStatus(`Тема #${id} сброшена к стоку`)
+        } catch {
+          /* ignore */
+        }
+      }
+    },
+    [commitConfig],
+  )
 
   const handleResetBoard = async () => {
     if (!serialRef.current?.isConnected) return
@@ -616,6 +698,7 @@ export default function App() {
           onPullBoard={handlePullBoard}
           onSaveBoard={handleSaveBoard}
           onResetBoard={handleResetBoard}
+          onResetTheme={handleResetTheme}
           onClearLog={() => setSerLog('')}
           diag={diag}
           stats={stats}
