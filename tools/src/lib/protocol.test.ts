@@ -8,11 +8,12 @@ import {
   parseStatsLine,
   parseUiDumpLines,
 } from './serial'
-import { DEFAULTS, DEFAULT_STATS, diffConfigKeys } from './types'
+import { DEFAULTS, DEFAULT_STATS, THEME_OPTIONS, diffConfigKeys } from './types'
 import { exportCppDefaults, exportJsonConfig, parseJsonConfig } from './exportCpp'
 import { formatWidgetPreview } from './renderCluster'
+import { getThemeStyle } from './renderThemes'
 
-describe('Enduro v19 Serial Protocol & Sync', () => {
+describe('Enduro v20 Serial Protocol, Themes & Sync', () => {
   it('keeps every buildUiLines command strictly under firmware kLineMax (160 chars)', () => {
     const lines = buildUiLines(DEFAULTS)
     expect(lines.length).toBeGreaterThan(15)
@@ -22,7 +23,7 @@ describe('Enduro v19 Serial Protocol & Sync', () => {
     }
   })
 
-  it('roundtrips all v19 config fields through UI DUMP parser', () => {
+  it('roundtrips all v20 config fields including themeId and smoothAnim through UI DUMP parser', () => {
     const custom = {
       ...DEFAULTS,
       rpmMax: 14000,
@@ -41,10 +42,22 @@ describe('Enduro v19 Serial Protocol & Sync', () => {
       logAuto: false,
       logHz: 5,
       colAccent: 0x07e0,
+      themeId: 4 as const,
+      smoothAnim: false,
     }
     const simulatedDump = buildUiLines(custom).map((l) => l.replace(/^UI /, 'UIK '))
     const parsed = parseUiDumpLines(simulatedDump)
     expect(diffConfigKeys(custom, parsed)).toEqual([])
+  })
+
+  it('defines all 6 themes with valid palette styles', () => {
+    expect(THEME_OPTIONS.map((t) => t.id)).toEqual([0, 1, 2, 3, 4, 5])
+    for (const id of [1, 2, 3, 4, 5] as const) {
+      const st = getThemeStyle(id)
+      expect(st.bg).toBe('#000000')
+      expect(st.accent.startsWith('#')).toBe(true)
+      expect(st.surface.startsWith('#')).toBe(true)
+    }
   })
 
   it('detects exact diff count between local and board config', () => {
@@ -107,15 +120,18 @@ describe('Enduro v19 Serial Protocol & Sync', () => {
     })
   })
 
-  it('exports valid C++ v19 defaults and parses JSON roundtrip', () => {
-    const cpp = exportCppDefaults(DEFAULTS)
+  it('exports valid C++ v20 defaults and parses JSON roundtrip', () => {
+    const cpp = exportCppDefaults({ ...DEFAULTS, themeId: 3, smoothAnim: true })
     expect(cpp).toContain('kUiDefaults')
     expect(cpp).toContain('brightDay')
     expect(cpp).toContain('logHz')
+    expect(cpp).toContain('themeId')
+    expect(cpp).toContain('smoothAnim')
 
-    const json = exportJsonConfig({ ...DEFAULTS, serviceIntHr: 25 })
+    const json = exportJsonConfig({ ...DEFAULTS, serviceIntHr: 25, themeId: 2 })
     const back = parseJsonConfig(json)
     expect(back?.serviceIntHr).toBe(25)
+    expect(back?.themeId).toBe(2)
   })
 
   it('formats all 7 widget modes cleanly', () => {

@@ -5,6 +5,7 @@
 #include "ui_colors.h"
 #include "ui_font.h"
 #include "ui_icons.h"
+#include "ui_themes.h"
 
 static void bootDelay(uint32_t ms) {
   while (ms > 0) {
@@ -90,14 +91,51 @@ static void bootShowSplash(Tft &tft, bool serviceDue) {
   }
 
   /* Cleanly clear splash area before main UI renders */
-  tft.fillScreen(COL_BG);
-  if (ARC_SHOW_OUTER_RING) {
-    tft.drawCircle(UI_CX, UI_CY, UI_RING_R, COL_RING);
-    tft.drawCircle(UI_CX, UI_CY, UI_RING_R - 1, COL_RING);
+  if (UI_THEME_ID != THEME_CLASSIC) {
+    uiThemeDrawChrome(tft, UI_THEME_ID);
+  } else {
+    tft.fillScreen(COL_BG);
+    if (ARC_SHOW_OUTER_RING) {
+      tft.drawCircle(UI_CX, UI_CY, UI_RING_R, COL_RING);
+      tft.drawCircle(UI_CX, UI_CY, UI_RING_R - 1, COL_RING);
+    }
   }
 }
 
 void uiBootAnim(Tft &tft, bool serviceDue) {
+  if (UI_THEME_ID != THEME_CLASSIC) {
+    const ThemeStyle th = uiThemeStyle(UI_THEME_ID);
+    tft.fillScreen(th.bg);
+    uiThemeDrawBezelDecor(tft, UI_THEME_ID);
+    if (UI_BOOT_ANIM) {
+      const uint8_t stepMs = UI_BOOT_STEP_MS;
+      for (int i = 0; i < 18; i++) {
+        const float a0 = 220.0f - (float)i * (260.0f / 18.0f);
+        const float a1 = a0 - (260.0f / 18.0f);
+        const uint16_t c =
+            uiColorLerp565(th.ok, th.accent, (uint8_t)(i * 255 / 17));
+        arcFillSpanAt(tft, 162, 150, a0, a1, c);
+        if (stepMs) {
+          bootDelay(stepMs);
+        }
+      }
+      for (int i = 17; i >= 0; i--) {
+        const float a0 = 220.0f - (float)i * (260.0f / 18.0f);
+        const float a1 = a0 - (260.0f / 18.0f);
+        arcFillSpanAt(tft, 162, 150, a0, a1, th.bg);
+        if (stepMs) {
+          bootDelay(stepMs > 2 ? (uint8_t)(stepMs - 2) : stepMs);
+        }
+      }
+    }
+    if (UI_BOOT_SHOW_VER || UI_BOOT_LOGO || serviceDue) {
+      bootShowSplash(tft, serviceDue);
+    } else {
+      uiThemeDrawChrome(tft, UI_THEME_ID);
+    }
+    return;
+  }
+
   tft.fillScreen(COL_BG);
   if (ARC_SHOW_OUTER_RING) {
     tft.drawCircle(UI_CX, UI_CY, UI_RING_R, COL_RING);

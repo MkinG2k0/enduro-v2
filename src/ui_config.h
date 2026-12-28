@@ -1,7 +1,7 @@
 /**
  * Enduro UI config — defaults match Enduro Studio (tools/).
  * Runtime fields live in g_ui (Serial / Web Serial can update).
- * Version: v19
+ * Version: v20
  */
 #pragma once
 
@@ -33,6 +33,17 @@ enum WidgetMode : uint8_t {
   WIDGET_RIDE_TIME = 5,
   WIDGET_SERVICE = 6,
   WIDGET_COUNT = 7,
+};
+
+/* ---- Visual UI Themes (Main + Trip + Diag) ---- */
+enum ThemeId : uint8_t {
+  THEME_CLASSIC = 0,
+  THEME_APEX_HALO = 1,
+  THEME_TACTICAL_PILL = 2,
+  THEME_PIXEL_PODS = 3,
+  THEME_RALLY_HORIZON = 4,
+  THEME_NEON_SPLIT = 5,
+  THEME_COUNT = 6,
 };
 
 struct UiCfg {
@@ -123,6 +134,9 @@ struct UiCfg {
   bool bootLogo;        /* show custom or built-in emblem during boot */
   bool logAuto;         /* auto-start blackbox telemetry logger on ride */
   uint8_t logHz;        /* 1..5 Hz blackbox sample rate */
+  /* ---- v20: visual themes & smooth animations ---- */
+  uint8_t themeId;      /* 0..5 (ThemeId) */
+  bool smoothAnim;      /* EMA arc smoothing + gear shift pop animations */
 };
 
 extern UiCfg g_ui;
@@ -223,3 +237,7 @@ void uiCfgErase();
 #define UI_WIDGET_Y (g_ui.widgetY)
 #define UI_FONT_SIZE_WIDGET (g_ui.szWidget)
 #define UI_BOOT_LOGO (g_ui.bootLogo)
+
+/* ---- v20: themes & smooth animations ---- */
+#define UI_THEME_ID (g_ui.themeId)
+#define UI_SMOOTH_ANIM (g_ui.smoothAnim)

@@ -1,8 +1,10 @@
 #include "ui_config.h"
 
 #include <EEPROM.h>
+#include <stddef.h>
+#include <string.h>
 
-/* GC9B72 360×360 — preset from Enduro Studio (v19) */
+/* GC9B72 360×360 — preset from Enduro Studio (v20) */
 static const UiCfg kUiDefaults = {
     12000, 5000, 8000, 1000, 165, 15, 220.0f, 260.0f, 3.5f, 2.0f,
     false /* rev */, false /* sym */, false, true /* ticks */, true, true, true,
@@ -27,13 +29,16 @@ static const UiCfg kUiDefaults = {
     180 /* widgetX */, 312 /* widgetY */, 0.72f /* szWidget */,
     15 /* serviceIntHr */, true /* bootLogo */, true /* logAuto */,
     2 /* logHz */,
+    /* v20: visual theme & smooth animations */
+    THEME_CLASSIC /* themeId */, true /* smoothAnim */,
 };
 
 UiCfg g_ui = kUiDefaults;
 
 static constexpr int kEepromBase = 0;
 static constexpr uint16_t kEepromMagic = 0xE201;
-static constexpr uint8_t kEepromVer = 19; /* v19: PWM, widgets, service, logo, log */
+static constexpr uint8_t kEepromVerPrev = 19;
+static constexpr uint8_t kEepromVer = 20; /* v20: themeId, smoothAnim */
 static constexpr size_t kEepromBytes = 512;
 
 struct EepromUiHdr {
@@ -156,6 +161,10 @@ void uiCfgSanitize(UiCfg &c) {
   } else if (c.logHz > 5) {
     c.logHz = 5;
   }
+  /* v20 */
+  if (c.themeId >= THEME_COUNT) {
+    c.themeId = THEME_CLASSIC;
+  }
 }
 
 void uiCfgReset() { g_ui = kUiDefaults; }
@@ -164,22 +173,48 @@ bool uiCfgLoad() {
   eepromReady();
   EepromUiHdr hdr;
   EEPROM.get(kEepromBase, hdr);
-  if (hdr.magic != kEepromMagic || hdr.ver != kEepromVer) {
+  if (hdr.magic != kEepromMagic) {
     return false;
   }
   const int cfgAddr = kEepromBase + (int)sizeof(hdr);
-  UiCfg cfg;
-  EEPROM.get(cfgAddr, cfg);
-  uint16_t stored = 0;
-  EEPROM.get(cfgAddr + (int)sizeof(cfg), stored);
-  const uint16_t expect =
-      crc16(reinterpret_cast<const uint8_t *>(&cfg), sizeof(cfg));
-  if (stored != expect) {
-    return false;
+
+  if (hdr.ver == kEepromVer) {
+    UiCfg cfg;
+    EEPROM.get(cfgAddr, cfg);
+    uint16_t stored = 0;
+    EEPROM.get(cfgAddr + (int)sizeof(cfg), stored);
+    const uint16_t expect =
+        crc16(reinterpret_cast<const uint8_t *>(&cfg), sizeof(cfg));
+    if (stored != expect) {
+      return false;
+    }
+    uiCfgSanitize(cfg);
+    g_ui = cfg;
+    return true;
   }
-  uiCfgSanitize(cfg);
-  g_ui = cfg;
-  return true;
+
+  /* Seamless v19 → v20 migration (preserves wheel/RPM calibration & palette) */
+  if (hdr.ver == kEepromVerPrev) {
+    static constexpr size_t kV19Size = offsetof(UiCfg, themeId);
+    UiCfg cfg = kUiDefaults;
+    uint8_t *dst = reinterpret_cast<uint8_t *>(&cfg);
+    for (size_t i = 0; i < kV19Size; i++) {
+      dst[i] = EEPROM.read(cfgAddr + (int)i);
+    }
+    uint16_t stored = 0;
+    EEPROM.get(cfgAddr + (int)kV19Size, stored);
+    const uint16_t expect = crc16(dst, kV19Size);
+    if (stored != expect) {
+      return false;
+    }
+    cfg.themeId = THEME_CLASSIC;
+    cfg.smoothAnim = true;
+    uiCfgSanitize(cfg);
+    g_ui = cfg;
+    return true;
+  }
+
+  return false;
 }
 
 bool uiCfgSave() {

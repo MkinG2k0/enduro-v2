@@ -23,6 +23,61 @@ export type StudioMode = 'edit' | 'live' | 'demo'
 
 export type PreviewScreen = 0 | 1 | 2 /* 0=MAIN, 1=TRIP, 2=DIAG */
 
+export type ThemeId = 0 | 1 | 2 | 3 | 4 | 5
+
+export interface ThemeMeta {
+  id: ThemeId
+  name: string
+  short: string
+  desc: string
+  swatches: [string, string, string]
+}
+
+export const THEME_OPTIONS: ThemeMeta[] = [
+  {
+    id: 0,
+    name: 'Classic',
+    short: 'Конструктор',
+    desc: 'Ручная расстановка всех слоёв, дуг и палитры RGB565',
+    swatches: ['#00ff00', '#ffff00', '#ff0000'],
+  },
+  {
+    id: 1,
+    name: 'Apex Halo',
+    short: 'Чистый градиент',
+    desc: 'Скруглённая градиентная дуга RPM с бегунком-кометой и кольцом передачи',
+    swatches: ['#00e5a0', '#38bdf8', '#ff3b5c'],
+  },
+  {
+    id: 2,
+    name: 'Tactical Pill',
+    short: 'Тёмные капсулы',
+    desc: 'Спортивные капсулы, 2 боковые дуги и риски по ободку',
+    swatches: ['#a855f7', '#38bdf8', '#181c26'],
+  },
+  {
+    id: 3,
+    name: 'Pixel Pods',
+    short: 'Органичные поды',
+    desc: 'Мягкие мятные плашки, круглый под передачи с кольцом и бегунки',
+    swatches: ['#86efac', '#d9f99d', '#0f2218'],
+  },
+  {
+    id: 4,
+    name: 'Rally Horizon',
+    short: 'Эндуро / Dakar',
+    desc: 'Верхний 180° тахометр, крупная скорость и яркий бейдж передачи',
+    swatches: ['#ff6b00', '#f59e0b', '#ff2a2a'],
+  },
+  {
+    id: 5,
+    name: 'Neon Split',
+    short: 'Неон-дуги',
+    desc: 'Две широкие градиентные дуги циан/фиолет и неоновое кольцо передачи',
+    swatches: ['#22d3ee', '#c084fc', '#f43f5e'],
+  },
+]
+
 export const WIDGET_OPTIONS: { id: number; label: string; sample: string }[] = [
   { id: 0, label: 'Моточасы', sample: '12.4 H' },
   { id: 1, label: 'Trip A (км)', sample: 'A 45.2' },
@@ -129,6 +184,9 @@ export interface ClusterConfig {
   bootLogo: boolean
   logAuto: boolean
   logHz: number
+  /* v20: visual themes & smooth animations */
+  themeId: ThemeId
+  smoothAnim: boolean
 }
 
 export interface PreviewState {
@@ -252,7 +310,7 @@ export const PALETTE_FIELDS: { key: keyof ClusterConfig; label: string; desc: st
   { key: 'colRing', label: 'Внешнее кольцо', desc: 'Внешнее декоративное кольцо' },
 ]
 
-/* Exact mirror of src/ui_config.cpp kUiDefaults (v19) */
+/* Exact mirror of src/ui_config.cpp kUiDefaults (v20) */
 export const DEFAULTS: ClusterConfig = {
   rpmMax: 12000,
   rpmWarn: 5000,
@@ -338,6 +396,8 @@ export const DEFAULTS: ClusterConfig = {
   bootLogo: true,
   logAuto: true,
   logHz: 2,
+  themeId: 0,
+  smoothAnim: true,
 }
 
 export const DEFAULT_PREVIEW: PreviewState = {
@@ -362,8 +422,13 @@ export const DEFAULT_STATS: BoardStats = {
 }
 
 export const BUILTIN_PROFILES: Record<string, ClusterConfig> = {
-  'Плата · дефолт': { ...DEFAULTS },
-  'Плата · отсечка': {
+  'Тема · Apex Halo': { ...DEFAULTS, themeId: 1, smoothAnim: true },
+  'Тема · Tactical Pill': { ...DEFAULTS, themeId: 2, smoothAnim: true },
+  'Тема · Pixel Pods': { ...DEFAULTS, themeId: 3, smoothAnim: true },
+  'Тема · Rally Horizon': { ...DEFAULTS, themeId: 4, smoothAnim: true },
+  'Тема · Neon Split': { ...DEFAULTS, themeId: 5, smoothAnim: true },
+  'Classic · дефолт': { ...DEFAULTS, themeId: 0 },
+  'Classic · отсечка': {
     ...DEFAULTS,
     cutOffEn: true,
     rpmCutOff: 8000,

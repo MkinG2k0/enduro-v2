@@ -25,8 +25,8 @@ import {
   diffConfigKeys,
 } from '@/lib/types'
 
-const STORAGE_PROFILES_KEY = 'enduro-studio-profiles-v19'
-const STORAGE_CURRENT_KEY = 'enduro-studio-current-v19'
+const STORAGE_PROFILES_KEY = 'enduro-studio-profiles-v20'
+const STORAGE_CURRENT_KEY = 'enduro-studio-current-v20'
 
 const DEMO_KEYS = [
   { ms: 0, rpm: 1200, spd: 0, gear: 0, hb: false },
@@ -42,7 +42,9 @@ const DEMO_KEYS = [
 function loadStoredConfig(): ClusterConfig {
   try {
     const raw =
-      localStorage.getItem(STORAGE_CURRENT_KEY) ?? localStorage.getItem('enduro-studio-current-v18')
+      localStorage.getItem(STORAGE_CURRENT_KEY) ??
+      localStorage.getItem('enduro-studio-current-v19') ??
+      localStorage.getItem('enduro-studio-current-v18')
     if (!raw) return { ...DEFAULTS }
     return { ...DEFAULTS, ...JSON.parse(raw) }
   } catch {
@@ -53,7 +55,9 @@ function loadStoredConfig(): ClusterConfig {
 function loadUserProfiles(): Record<string, ClusterConfig> {
   try {
     const raw =
-      localStorage.getItem(STORAGE_PROFILES_KEY) ?? localStorage.getItem('enduro-studio-profiles-v18')
+      localStorage.getItem(STORAGE_PROFILES_KEY) ??
+      localStorage.getItem('enduro-studio-profiles-v19') ??
+      localStorage.getItem('enduro-studio-profiles-v18')
     if (!raw) return {}
     const parsed = JSON.parse(raw)
     const out: Record<string, ClusterConfig> = {}
@@ -579,6 +583,7 @@ export default function App() {
           config={config}
           selected={selected}
           onSelect={setSelected}
+          onSelectTheme={(themeId) => commitConfig({ themeId })}
           onToggleLayer={handleToggleLayer}
           onResetLayout={() => commitConfig({ ...DEFAULTS })}
           builtinNames={Object.keys(BUILTIN_PROFILES)}

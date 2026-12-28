@@ -48,6 +48,7 @@ import {
   FONT_OPTIONS,
   PALETTE_FIELDS,
   SelectionId,
+  THEME_OPTIONS,
   TIRE_PRESETS,
   WIDGET_OPTIONS,
   formatHex565,
@@ -619,8 +620,57 @@ export function RightInspector({
 
           {selected === 'colors' && (
             <>
-              <SectionTitle>Палитра RGB565</SectionTitle>
-              <div className="space-y-2.5">
+              <SectionTitle>Тема оформления (Main · Trip · Diag)</SectionTitle>
+              <div className="space-y-1.5">
+                {THEME_OPTIONS.map((t) => {
+                  const active = config.themeId === t.id
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => onChange({ themeId: t.id })}
+                      className={cn(
+                        'w-full flex items-start justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-all cursor-pointer',
+                        active
+                          ? 'bg-blue-500/15 border-blue-500/50 text-white'
+                          : 'bg-zinc-900/50 border-[var(--border)] text-zinc-300 hover:bg-zinc-800/70',
+                      )}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-mono text-zinc-500">#{t.id}</span>
+                          <span className="text-xs font-semibold">{t.name}</span>
+                        </div>
+                        <div className="text-[10px] text-zinc-400 leading-snug mt-0.5">{t.desc}</div>
+                      </div>
+                      <div className="flex items-center gap-1 pt-0.5 shrink-0">
+                        {t.swatches.map((hex, i) => (
+                          <span
+                            key={i}
+                            className="h-3 w-3 rounded-full border border-white/15"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <SwitchRow
+                label="Плавные анимации (EMA + передача)"
+                checked={config.smoothAnim}
+                onChange={(v) => onChange({ smoothAnim: v })}
+              />
+
+              <FontSelect value={config.fontId} onChange={(v) => onChange({ fontId: v })} />
+
+              <Separator />
+
+              <SectionTitle>
+                Палитра RGB565 {config.themeId !== 0 && '(для темы #0 Classic)'}
+              </SectionTitle>
+              <div className={cn('space-y-2.5', config.themeId !== 0 && 'opacity-55')}>
                 {PALETTE_FIELDS.map((f) => (
                   <ColorRow
                     key={f.key}
@@ -643,7 +693,7 @@ export function RightInspector({
                 </Button>
               </div>
               <div className="flex flex-wrap gap-1">
-                {['PING', 'VER', 'ST', 'UI DUMP', 'STATS', 'DIAG', 'LOG STATUS', 'LOGO INFO', 'AUTO', 'UI SAVE'].map((c) => (
+                {['PING', 'VER', 'ST', 'UI DUMP', 'THEME 1', 'THEME 2', 'THEME 3', 'THEME 4', 'THEME 5', 'STATS', 'UI SAVE'].map((c) => (
                   <Button key={c} size="xs" variant="secondary" disabled={!connected} onClick={() => onSendRaw(c)}>
                     {c}
                   </Button>

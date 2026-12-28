@@ -27,7 +27,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { ClusterConfig, SelectionId } from '@/lib/types'
+import { ClusterConfig, SelectionId, THEME_OPTIONS, ThemeId } from '@/lib/types'
 import { downloadTextFile, exportJsonConfig, parseJsonConfig } from '@/lib/exportCpp'
 import { cn } from '@/lib/utils'
 
@@ -35,6 +35,7 @@ interface LeftSidebarProps {
   config: ClusterConfig
   selected: SelectionId
   onSelect: (id: SelectionId) => void
+  onSelectTheme: (themeId: ThemeId) => void
   onToggleLayer: (id: SelectionId) => void
   onResetLayout: () => void
   builtinNames: string[]
@@ -66,6 +67,7 @@ export function LeftSidebar({
   config,
   selected,
   onSelect,
+  onSelectTheme,
   onToggleLayer,
   onResetLayout,
   builtinNames,
@@ -104,7 +106,7 @@ export function LeftSidebar({
       <div className="px-3.5 pt-3.5 pb-2.5 flex items-center justify-between">
         <div>
           <div className="text-xs font-semibold text-white tracking-tight">Enduro Studio</div>
-          <div className="text-[10px] text-zinc-500 font-mono">GC9B72 · 360×360 · v19</div>
+          <div className="text-[10px] text-zinc-500 font-mono">GC9B72 · 360×360 · v20</div>
         </div>
         <div className="h-6 w-6 rounded-lg bg-blue-500/15 border border-blue-500/30 flex items-center justify-center">
           <Gauge className="h-3.5 w-3.5 text-blue-400" />
@@ -115,6 +117,50 @@ export function LeftSidebar({
 
       <ScrollArea className="flex-1">
         <div className="p-2.5 space-y-3">
+          {/* Quick Visual Theme Picker */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between px-2">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Тема приборки
+              </span>
+              <span className="text-[10px] font-mono text-zinc-500">#{config.themeId}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1">
+              {THEME_OPTIONS.map((t) => {
+                const active = config.themeId === t.id
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => onSelectTheme(t.id)}
+                    className={cn(
+                      'flex flex-col items-start gap-1 rounded-lg px-2 py-1.5 text-left transition-all border cursor-pointer',
+                      active
+                        ? 'bg-blue-500/15 border-blue-500/50 text-white'
+                        : 'border-transparent bg-zinc-900/50 text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200',
+                    )}
+                  >
+                    <div className="flex items-center justify-between w-full gap-1">
+                      <span className="text-[11px] font-semibold truncate">{t.name}</span>
+                      <span className="flex items-center gap-0.5 shrink-0">
+                        {t.swatches.map((hex, i) => (
+                          <span
+                            key={i}
+                            className="h-1.5 w-1.5 rounded-full"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </span>
+                    </div>
+                    <span className="text-[9.5px] text-zinc-500 truncate w-full">{t.short}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <Separator />
+
           {/* System / Settings navigation */}
           <div className="space-y-0.5">
             <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">

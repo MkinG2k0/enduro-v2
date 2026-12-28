@@ -16,6 +16,7 @@ import {
   clampNum,
 } from '@/lib/types'
 import { LayerBox, renderCluster } from '@/lib/renderCluster'
+import { ThemeAnimState } from '@/lib/renderThemes'
 import { cn } from '@/lib/utils'
 
 interface ClusterCanvasProps {
@@ -91,25 +92,82 @@ export function ClusterCanvas({
   const [snapX, setSnapX] = useState(false)
   const [snapY, setSnapY] = useState(false)
   const dragRef = useRef<DragState | null>(null)
+  const animRef = useRef<ThemeAnimState>({
+    rpm: preview.prevRpm,
+    spd: preview.prevSpd,
+    gearAnim: 0,
+    timeSec: 0,
+  })
+  const prevGearRef = useRef<number>(preview.prevGear)
+  const latestRef = useRef({ config, preview, cutBright, screen, stats, diag })
+  latestRef.current = { config, preview, cutBright, screen, stats, diag }
+
+  /* Trigger gear shift pop animation when gear changes */
+  useEffect(() => {
+    if (prevGearRef.current !== preview.prevGear) {
+      prevGearRef.current = preview.prevGear
+      if (config.themeId !== 0 && config.smoothAnim) {
+        animRef.current.gearAnim = 1
+      }
+    }
+  }, [preview.prevGear, config.themeId, config.smoothAnim])
 
   /* Cutoff blink timer */
   useEffect(() => {
-    const cutOn = config.showArc && config.cutOffEn && config.rpmCutOff > 0 && preview.prevRpm >= config.rpmCutOff
+    const redThresh = config.cutOffEn && config.rpmCutOff > 0 ? config.rpmCutOff : config.rpmRed
+    const cutOn =
+      config.themeId !== 0
+        ? redThresh > 0 && preview.prevRpm >= redThresh
+        : config.showArc && config.cutOffEn && config.rpmCutOff > 0 && preview.prevRpm >= config.rpmCutOff
     if (!cutOn) {
       setCutBright(false)
       return
     }
     const id = window.setInterval(() => setCutBright((v) => !v), Math.max(80, config.cutOffMs || 120))
     return () => window.clearInterval(id)
-  }, [config.showArc, config.cutOffEn, config.rpmCutOff, config.cutOffMs, preview.prevRpm])
+  }, [
+    config.themeId,
+    config.showArc,
+    config.cutOffEn,
+    config.rpmCutOff,
+    config.rpmRed,
+    config.cutOffMs,
+    preview.prevRpm,
+  ])
 
-  /* Paint 360x360 GC9B72 canvas */
+  /* Paint 360x360 GC9B72 canvas (60 FPS smooth loop for themes 1..5 when smoothAnim is on) */
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
-    const res = renderCluster(ctx, config, preview, cutBright, screen, stats, diag)
+
+    if (config.themeId !== 0 && config.smoothAnim && screen === 0) {
+      let rafId = 0
+      let lastTs = performance.now()
+      const step = (ts: number) => {
+        const dt = Math.min(0.05, (ts - lastTs) / 1000)
+        lastTs = ts
+        const cur = latestRef.current
+        const a = animRef.current
+        a.timeSec += dt
+        const alpha = 1 - Math.exp(-dt * 14)
+        a.rpm = Math.abs(cur.preview.prevRpm - a.rpm) < 12 ? cur.preview.prevRpm : a.rpm + (cur.preview.prevRpm - a.rpm) * alpha
+        a.spd = Math.abs(cur.preview.prevSpd - a.spd) < 0.3 ? cur.preview.prevSpd : a.spd + (cur.preview.prevSpd - a.spd) * alpha
+        a.gearAnim = Math.max(0, a.gearAnim - dt * 5.2)
+        renderCluster(ctx, cur.config, cur.preview, cur.cutBright, cur.screen, cur.stats, cur.diag, a)
+        rafId = window.requestAnimationFrame(step)
+      }
+      boxesRef.current = {}
+      setBoxes({})
+      rafId = window.requestAnimationFrame(step)
+      return () => window.cancelAnimationFrame(rafId)
+    }
+
+    animRef.current.rpm = preview.prevRpm
+    animRef.current.spd = preview.prevSpd
+    animRef.current.gearAnim = 0
+    const res = renderCluster(ctx, config, preview, cutBright, screen, stats, diag, animRef.current)
     boxesRef.current = res.boxes
     setBoxes(res.boxes)
   }, [config, preview, cutBright, screen, stats, diag])
@@ -165,7 +223,7 @@ export function ClusterCanvas({
   }, [zoom, onChangeConfig])
 
   const handleCanvasPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (mode !== 'edit' || screen !== 0) return
+    if (mode !== 'edit' || screen !== 0 || config.themeId !== 0) return
     const rect = e.currentTarget.getBoundingClientRect()
     const pt = {
       x: ((e.clientX - rect.left) / rect.width) * UI_SIZE,
@@ -241,7 +299,7 @@ export function ClusterCanvas({
     }
   }
 
-  const activeBox = mode === 'edit' && screen === 0 ? boxes[selected] : undefined
+  const activeBox = mode === 'edit' && screen === 0 && config.themeId === 0 ? boxes[selected] : undefined
   const isTextSelected = selected === 'speed' || selected === 'rpm' || selected === 'gear' || selected === 'widget'
 
   return (
@@ -330,7 +388,9 @@ export function ClusterCanvas({
               viewBox={`0 0 ${UI_SIZE} ${UI_SIZE}`}
               className={cn(
                 'absolute inset-0 w-full h-full',
-                mode === 'edit' && screen === 0 ? 'cursor-crosshair' : 'pointer-events-none',
+                mode === 'edit' && screen === 0 && config.themeId === 0
+                  ? 'cursor-crosshair'
+                  : 'pointer-events-none',
               )}
               onPointerDown={handleCanvasPointerDown}
             >

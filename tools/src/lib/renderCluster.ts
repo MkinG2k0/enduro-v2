@@ -13,6 +13,12 @@ import {
   UI_SIZE,
   rgb565ToHex,
 } from './types'
+import {
+  ThemeAnimState,
+  renderThemedDiagScreen,
+  renderThemedMain,
+  renderThemedTripScreen,
+} from './renderThemes'
 
 export interface LayerBox {
   id: SelectionId
@@ -457,9 +463,11 @@ export function renderCluster(
   screen: PreviewScreen = 0,
   stats: BoardStats = DEFAULT_STATS,
   diag: DiagTelemetry | null = null,
+  anim?: ThemeAnimState,
 ): RenderResult {
   const boxes: Partial<Record<SelectionId, LayerBox>> = {}
-  const colBg = rgb565ToHex(c.colBg)
+  const colBg = c.themeId === 0 ? rgb565ToHex(c.colBg) : '#000000'
+  const nightActive = c.nightMode || (c.nightAutoHb && p.prevHb)
 
   ctx.clearRect(0, 0, UI_SIZE, UI_SIZE)
   ctx.save()
@@ -470,7 +478,21 @@ export function renderCluster(
   ctx.fillStyle = colBg
   ctx.fillRect(0, 0, UI_SIZE, UI_SIZE)
 
-  if (screen === 1) {
+  if (c.themeId !== 0) {
+    const a: ThemeAnimState = anim ?? {
+      rpm: p.prevRpm,
+      spd: p.prevSpd,
+      gearAnim: 0,
+      timeSec: 0,
+    }
+    if (screen === 1) {
+      renderThemedTripScreen(ctx, c, stats, nightActive)
+    } else if (screen === 2) {
+      renderThemedDiagScreen(ctx, c, p, diag)
+    } else {
+      renderThemedMain(ctx, c, p, stats, a, cutBright)
+    }
+  } else if (screen === 1) {
     renderTripScreen(ctx, c, stats)
   } else if (screen === 2) {
     renderDiagScreen(ctx, c, p, diag)
@@ -667,7 +689,6 @@ export function renderCluster(
   }
 
   /* PWM Backlight dimming simulation overlay */
-  const nightActive = c.nightMode || (c.nightAutoHb && p.prevHb)
   const pct = nightActive ? c.brightNight : c.brightDay
   if (pct < 100) {
     const dimAlpha = Math.max(0, Math.min(0.78, (100 - pct) * 0.0082))

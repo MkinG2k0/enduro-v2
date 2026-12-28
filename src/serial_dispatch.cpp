@@ -235,8 +235,8 @@ void serialDispatchLine(char *line) {
 
   if (strcasecmp(line, "HELP") == 0) {
     Serial.println(
-        F("HELP PING VER ST AUTO DEMO LIVE SET UI DIAG STATS TRIP SVC HOURS "
-          "ODO SCREEN WIDGET NIGHT BRIGHT BTN LOG LOGO"));
+        F("HELP PING VER ST AUTO DEMO LIVE SET UI THEME DIAG STATS TRIP SVC "
+          "HOURS ODO SCREEN WIDGET NIGHT BRIGHT BTN LOG LOGO"));
   } else if (strcasecmp(line, "PING") == 0) {
     Serial.println(F("PONG"));
   } else if (strcasecmp(line, "VER") == 0) {
@@ -252,6 +252,8 @@ void serialDispatchLine(char *line) {
     Serial.print(g_remote.screen);
     Serial.print(F(" w="));
     Serial.print(g_ui.widgetMode);
+    Serial.print(F(" th="));
+    Serial.print(g_ui.themeId);
     Serial.print(' ');
     Serial.print(g_remote.speed);
     Serial.print(' ');
@@ -376,6 +378,16 @@ void serialDispatchLine(char *line) {
     const int wm = atoi(args);
     if (wm >= 0 && wm < (int)WIDGET_COUNT) {
       g_ui.widgetMode = (uint8_t)wm;
+      g_remote.uiCfgGen++;
+      ok();
+    } else {
+      Serial.println(F("ERR"));
+    }
+  } else if (strcasecmp(line, "THEME") == 0) {
+    const int th = atoi(args);
+    if (th >= 0 && th < (int)THEME_COUNT) {
+      g_ui.themeId = (uint8_t)th;
+      g_remote.uiDirty = true;
       g_remote.uiCfgGen++;
       ok();
     } else {

@@ -225,6 +225,10 @@ static bool setKey(const char *k, const char *v) {
     g_ui.logAuto = iv != 0;
   } else if (!strcmp(k, "logHz")) {
     g_ui.logHz = (uint8_t)iv;
+  } else if (!strcmp(k, "themeId")) {
+    g_ui.themeId = (iv >= 0 && iv < (long)THEME_COUNT) ? (uint8_t)iv : 0;
+  } else if (!strcmp(k, "smoothAnim")) {
+    g_ui.smoothAnim = iv != 0;
   } else {
     return false;
   }
@@ -367,7 +371,9 @@ void serialUiDump() {
   Serial.print(F("UIK serviceIntHr=")); Serial.print(g_ui.serviceIntHr);
   Serial.print(F(" bootLogo=")); Serial.print(g_ui.bootLogo ? 1 : 0);
   Serial.print(F(" logAuto=")); Serial.print(g_ui.logAuto ? 1 : 0);
-  Serial.print(F(" logHz=")); Serial.println(g_ui.logHz);
+  Serial.print(F(" logHz=")); Serial.print(g_ui.logHz);
+  Serial.print(F(" themeId=")); Serial.print(g_ui.themeId);
+  Serial.print(F(" smoothAnim=")); Serial.println(g_ui.smoothAnim ? 1 : 0);
 
   Serial.println(F("UI END"));
 }

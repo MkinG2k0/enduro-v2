@@ -4,6 +4,7 @@
 #include "ui_colors.h"
 #include "ui_labels.h"
 #include "ui_screens.h"
+#include "ui_themes.h"
 
 static constexpr uint16_t kArcWedgesPerFrame = 48;
 /* When labels redraw this frame, keep arc catch-up light — Free fonts +
@@ -24,6 +25,7 @@ static uint32_t g_cutHoldUntil = 0;
 
 static void resetState() {
   uiLabelsReset();
+  uiThemesReset();
   g_lastArcW = -1;
   g_lastSpdArcW = -1;
   g_lastSpeed = -1;
@@ -53,6 +55,10 @@ void uiReload() {
 }
 
 void uiDrawChrome() {
+  if (UI_THEME_ID != THEME_CLASSIC) {
+    uiThemeDrawChrome(*g_tft, UI_THEME_ID);
+    return;
+  }
   g_tft->fillScreen(COL_BG);
   if (ARC_SHOW_OUTER_RING) {
     g_tft->drawCircle(UI_CX, UI_CY, UI_RING_R, COL_RING);
@@ -248,6 +254,9 @@ bool uiUpdateSnapshot(const ClusterSnapshot &snap, bool force) {
   if (snap.screen == SCREEN_DIAG) {
     uiScreenDiagDraw(*g_tft, snap, force);
     return false;
+  }
+  if (UI_THEME_ID != THEME_CLASSIC) {
+    return uiThemeUpdateMain(*g_tft, snap, force);
   }
   return uiUpdateMain(snap, force);
 }

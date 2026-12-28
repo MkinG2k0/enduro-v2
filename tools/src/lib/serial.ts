@@ -34,7 +34,7 @@ export function buildUiLines(c: ClusterConfig): string[] {
     `UI colHb=${formatHex565(c.colHb)} brightDay=${c.brightDay} brightNight=${c.brightNight} nightMode=${b(c.nightMode)}`,
     `UI nightAutoHb=${b(c.nightAutoHb)} showWidget=${b(c.showWidget)} widgetMode=${c.widgetMode} widgetX=${c.widgetX}`,
     `UI widgetY=${c.widgetY} szWidget=${c.szWidget} serviceIntHr=${c.serviceIntHr} bootLogo=${b(c.bootLogo)}`,
-    `UI logAuto=${b(c.logAuto)} logHz=${c.logHz}`,
+    `UI logAuto=${b(c.logAuto)} logHz=${c.logHz} themeId=${c.themeId} smoothAnim=${b(c.smoothAnim)}`,
   ]
 }
 
@@ -127,6 +127,8 @@ const KEY_MAP: Record<string, keyof ClusterConfig> = {
   bootLogo: 'bootLogo',
   logAuto: 'logAuto',
   logHz: 'logHz',
+  themeId: 'themeId',
+  smoothAnim: 'smoothAnim',
 }
 
 export function parseKvTokens(line: string): Record<string, string> {
