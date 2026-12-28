@@ -456,7 +456,15 @@ export function RightInspector({
                 maxLen={19}
                 placeholder="Напр.: ${value_1} RPM"
                 previewText={formatUiTemplate(
-                  config.fmtRpm || (config.themeId === 3 || config.themeId === 7 ? '${value_1} RPM' : '${value_1}'),
+                  config.fmtRpm ||
+                  (config.themeId === 3 ||
+                  config.themeId === 7 ||
+                  config.themeId === 8 ||
+                  config.themeId === 9 ||
+                  config.themeId === 10 ||
+                  config.themeId === 11
+                    ? '${value_1} RPM'
+                    : '${value_1}'),
                   String(Math.floor(Math.max(0, preview.prevRpm) / 50) * 50),
                   preview.prevRpm,
                   preview.prevSpd,

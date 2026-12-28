@@ -49,9 +49,11 @@ static constexpr uint16_t kEepromMagic = 0xE201;
 static constexpr uint8_t kEepromVerV19 = 19;
 static constexpr uint8_t kEepromVerV20 = 20;
 static constexpr uint8_t kEepromVerV21 = 21;
-static constexpr uint8_t kEepromVerPrev = 22; /* v22 -> v23 migration */
-static constexpr uint8_t kEepromVer = 23;     /* v23: showGearLbl / showWidLbl */
+static constexpr uint8_t kEepromVerV22 = 22;
+static constexpr uint8_t kEepromVerV23 = 23;
+static constexpr uint8_t kEepromVer = 24; /* v24: 13 themes (Nothing OS 3.0 pack) */
 static constexpr size_t kEepromBytes = 1024;
+static constexpr size_t kLegacyThemeSlots = 7; /* themes 1..7 in v21..v23 */
 
 struct EepromUiHdr {
   uint16_t magic;
@@ -63,8 +65,7 @@ static_assert(sizeof(EepromUiHdr) + sizeof(UiCfg) + sizeof(uint16_t) <=
                   kEepromBytes,
               "UiCfg exceeds EEPROM");
 
-static uint16_t crc16(const uint8_t *data, size_t len) {
-  uint16_t crc = 0xFFFF;
+static uint16_t crc16Update(uint16_t crc, const uint8_t *data, size_t len) {
   for (size_t i = 0; i < len; i++) {
     crc ^= data[i];
     for (uint8_t b = 0; b < 8; b++) {
@@ -72,6 +73,10 @@ static uint16_t crc16(const uint8_t *data, size_t len) {
     }
   }
   return crc;
+}
+
+static uint16_t crc16(const uint8_t *data, size_t len) {
+  return crc16Update(0xFFFF, data, len);
 }
 
 static void eepromReady() {
@@ -328,36 +333,41 @@ bool uiCfgLoad() {
     return true;
   }
 
-  /* Seamless v22 → v23 migration (keeps all v22 settings + templates) */
-  if (hdr.ver == kEepromVerPrev) {
-    static constexpr size_t kV22Size = offsetof(UiCfg, showGearLbl);
+  /* Seamless v21 / v22 / v23 → v24 migration (themeCustom expanded from 7 to 12 slots) */
+  if (hdr.ver == kEepromVerV23 || hdr.ver == kEepromVerV22 ||
+      hdr.ver == kEepromVerV21) {
+    static constexpr size_t kPreTheme = offsetof(UiCfg, themeCustom);
+    static constexpr size_t kLegacyThemesBytes =
+        kLegacyThemeSlots * sizeof(ThemeOverride);
+    static constexpr size_t kFmtOff = offsetof(UiCfg, fmtRpm);
+    static constexpr size_t kLblOff = offsetof(UiCfg, showGearLbl);
+    const size_t tailBytes = (hdr.ver == kEepromVerV23)
+                                 ? (sizeof(UiCfg) - kFmtOff)
+                                 : (hdr.ver == kEepromVerV22)
+                                       ? (kLblOff - kFmtOff)
+                                       : 0u;
     UiCfg cfg = kUiDefaults;
     uint8_t *dst = reinterpret_cast<uint8_t *>(&cfg);
-    for (size_t i = 0; i < kV22Size; i++) {
-      dst[i] = EEPROM.read(cfgAddr + (int)i);
-    }
-    uint16_t stored = 0;
-    EEPROM.get(cfgAddr + (int)kV22Size, stored);
-    const uint16_t expect = crc16(dst, kV22Size);
-    if (stored != expect) {
-      return false;
-    }
-    uiCfgSanitize(cfg);
-    g_ui = cfg;
-    return true;
-  }
+    int addr = cfgAddr;
+    uint16_t expect = 0xFFFF;
 
-  /* Seamless v21 → v23 migration (keeps all v21 settings + custom themes) */
-  if (hdr.ver == kEepromVerV21) {
-    static constexpr size_t kV21Size = offsetof(UiCfg, fmtRpm);
-    UiCfg cfg = kUiDefaults;
-    uint8_t *dst = reinterpret_cast<uint8_t *>(&cfg);
-    for (size_t i = 0; i < kV21Size; i++) {
-      dst[i] = EEPROM.read(cfgAddr + (int)i);
+    /* 1) prefix + legacy 7 themeCustom slots */
+    const size_t headBytes = kPreTheme + kLegacyThemesBytes;
+    for (size_t i = 0; i < headBytes; i++) {
+      dst[i] = EEPROM.read(addr++);
     }
+    expect = crc16Update(expect, dst, headBytes);
+
+    /* 2) tail after themeCustom (fmtRpm..fmtWid [..showGearLbl/showWidLbl]) */
+    if (tailBytes > 0) {
+      for (size_t i = 0; i < tailBytes; i++) {
+        dst[kFmtOff + i] = EEPROM.read(addr++);
+      }
+      expect = crc16Update(expect, dst + kFmtOff, tailBytes);
+    }
+
     uint16_t stored = 0;
-    EEPROM.get(cfgAddr + (int)kV21Size, stored);
-    const uint16_t expect = crc16(dst, kV21Size);
+    EEPROM.get(addr, stored);
     if (stored != expect) {
       return false;
     }

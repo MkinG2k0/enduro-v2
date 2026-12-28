@@ -3,6 +3,7 @@ import {
   BlackboxInfo,
   BlackboxRow,
   BoardStats,
+  CUSTOM_THEME_IDS,
   ClusterConfig,
   CustomThemeId,
   DEFAULTS,
@@ -60,7 +61,7 @@ export function buildUiLines(c: ClusterConfig): string[] {
 export function buildThemeLines(c: ClusterConfig): string[] {
   const lines: string[] = []
   const map = c.themeCustom ?? {}
-  for (const id of [1, 2, 3, 4, 5, 6, 7] as CustomThemeId[]) {
+  for (const id of CUSTOM_THEME_IDS) {
     const ov = map[id]
     if (!ov || !ov.enabled) continue
     lines.push(
@@ -202,7 +203,7 @@ export function parseUiDumpLines(lines: string[]): ClusterConfig {
       const sp = rest.indexOf(' ')
       if (sp <= 0) continue
       const id = Number(rest.slice(0, sp))
-      if (!(id >= 1 && id <= 7)) continue
+      if (!(id >= 1 && id <= 12)) continue
       const tid = id as CustomThemeId
       const kv = parseKvTokens(rest.slice(sp + 1))
       const cur: ThemeOverride = themeCustom[tid] ?? {
@@ -676,7 +677,7 @@ export class EnduroSerial {
     )
     const parsed = parseUiDumpLines(lines)
     this.boardCustomThemes.clear()
-    for (const id of [1, 2, 3, 4, 5, 6, 7] as CustomThemeId[]) {
+    for (const id of CUSTOM_THEME_IDS) {
       if (parsed.themeCustom?.[id]?.enabled) {
         this.boardCustomThemes.add(id)
       }
@@ -764,7 +765,7 @@ export class EnduroSerial {
     for (const line of buildUiLines(c)) {
       await this.send(line)
     }
-    for (const id of [1, 2, 3, 4, 5, 6, 7] as CustomThemeId[]) {
+    for (const id of CUSTOM_THEME_IDS) {
       const enabled = Boolean(c.themeCustom?.[id]?.enabled)
       if (!enabled && this.boardCustomThemes.has(id)) {
         await this.send(buildThemeResetLine(id))

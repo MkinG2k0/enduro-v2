@@ -1,4 +1,4 @@
-import { ClusterConfig, CustomThemeId, DEFAULTS, formatHex565 } from './types'
+import { CUSTOM_THEME_IDS, ClusterConfig, DEFAULTS, formatHex565 } from './types'
 
 function fLit(n: number): string {
   const s = Number.isInteger(n) ? `${n}.0` : String(Number(n.toFixed(3)))
@@ -13,7 +13,7 @@ function cStrLit(s: string | undefined, maxLen = 19): string {
 export function exportCppDefaults(c: ClusterConfig): string {
   const now = new Date().toISOString()
   const b = (v: boolean) => (v ? 'true' : 'false')
-  return `/* Paste into src/ui_config.cpp kUiDefaults (v22) — ${now} */
+  return `/* Paste into src/ui_config.cpp kUiDefaults (v24) — ${now} */
 static const UiCfg kUiDefaults = {
     ${c.rpmMax}, ${c.rpmWarn}, ${c.rpmRed}, ${c.rpmDiv}, ${c.rOut}, ${c.thick},
     ${fLit(c.start)}, ${fLit(c.sweep)}, ${fLit(c.gap)}, ${fLit(c.step)},
@@ -44,9 +44,9 @@ static const UiCfg kUiDefaults = {
     ${c.logHz} /* logHz */,
     /* v20: visual theme & smooth animations */
     ${c.themeId} /* themeId */, ${b(c.smoothAnim)} /* smoothAnim */,
-    /* v21: per-theme custom overrides (themes 1..7) */
+    /* v21..v24: per-theme custom overrides (themes 1..12) */
     {
-${([1, 2, 3, 4, 5, 6, 7] as CustomThemeId[])
+${CUSTOM_THEME_IDS
   .map((id) => {
     const ov = c.themeCustom?.[id]
     if (!ov || !ov.enabled) return `      {}, /* theme #${id} default */`

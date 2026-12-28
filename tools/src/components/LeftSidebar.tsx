@@ -106,7 +106,7 @@ export function LeftSidebar({
       <div className="px-3.5 pt-3.5 pb-2.5 flex items-center justify-between">
         <div>
           <div className="text-xs font-semibold text-white tracking-tight">Enduro Studio</div>
-          <div className="text-[10px] text-zinc-500 font-mono">GC9B72 · 360×360 · v23</div>
+          <div className="text-[10px] text-zinc-500 font-mono">GC9B72 · 360×360 · v24</div>
         </div>
         <div className="h-6 w-6 rounded-lg bg-blue-500/15 border border-blue-500/30 flex items-center justify-center">
           <Gauge className="h-3.5 w-3.5 text-blue-400" />

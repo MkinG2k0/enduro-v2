@@ -23,9 +23,11 @@ export type StudioMode = 'edit' | 'live' | 'demo'
 
 export type PreviewScreen = 0 | 1 | 2 /* 0=MAIN, 1=TRIP, 2=DIAG */
 
-export type ThemeId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7
+export type ThemeId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
 
 export type CustomThemeId = Exclude<ThemeId, 0>
+
+export const CUSTOM_THEME_IDS: CustomThemeId[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
 
 export interface ThemeOverride {
   enabled: boolean
@@ -199,6 +201,41 @@ export const THEME_OPTIONS: ThemeMeta[] = [
     desc: 'Точечная матрица Ndot, 3-рядная LED-дуга RPM и контурные карточки Nothing',
     swatches: ['#ffffff', '#d71921', '#141414'],
   },
+  {
+    id: 8,
+    name: 'Nothing Modular',
+    short: 'Модульная сетка',
+    desc: 'Плитки Nothing OS 3.0 без дуг: сквиркл скорости, красный круг передачи, белая пилюля',
+    swatches: ['#efeded', '#d71921', '#1a1a1a'],
+  },
+  {
+    id: 9,
+    name: 'Nothing Chrono',
+    short: 'Стрелка RPM',
+    desc: 'Швейцарский безель 60 рисок с красной стрелкой RPM, Ndot-скорость и чипы снизу',
+    swatches: ['#efeded', '#d71921', '#000000'],
+  },
+  {
+    id: 10,
+    name: 'Nothing Contrast',
+    short: 'Триколор-блоки',
+    desc: '2-рядная LED-дуга и сплошные контурные блоки: красная передача + белые часы',
+    swatches: ['#f0f0ee', '#d71921', '#000000'],
+  },
+  {
+    id: 11,
+    name: 'Nothing Daylight',
+    short: 'Белый дневной',
+    desc: 'Инвертированный молочно-белый циферблат для солнца с красной стрелкой и чёрными чипами',
+    swatches: ['#f2f2f0', '#d71921', '#111111'],
+  },
+  {
+    id: 12,
+    name: 'Nothing Matrix',
+    short: 'Матрица 3×20',
+    desc: 'Прямоугольная 3×20 матрица RPM, белая пилюля скорости и красный круг передачи',
+    swatches: ['#f0f0ee', '#d71921', '#161616'],
+  },
 ]
 
 export const WIDGET_OPTIONS: { id: number; label: string; sample: string }[] = [
@@ -310,7 +347,7 @@ export interface ClusterConfig {
   /* v20: visual themes & smooth animations */
   themeId: ThemeId
   smoothAnim: boolean
-  /* v21: full per-theme editor overrides (themes 1..7) */
+  /* v21..v24: full per-theme editor overrides (themes 1..12) */
   themeCustom: ThemeCustomMap
   /* v22: custom text format templates (empty = theme default) */
   fmtRpm: string
@@ -563,6 +600,11 @@ export const DEFAULT_STATS: BoardStats = {
 
 export const BUILTIN_PROFILES: Record<string, ClusterConfig> = {
   'Тема · Nothing Glyph (дефолт)': { ...DEFAULTS, themeId: 7, smoothAnim: true, fmtRpm: '${value_1} RPM' },
+  'Тема · Nothing Modular': { ...DEFAULTS, themeId: 8, smoothAnim: true, fmtRpm: '${value_1} RPM' },
+  'Тема · Nothing Chrono': { ...DEFAULTS, themeId: 9, smoothAnim: true, fmtRpm: '${value_1} RPM' },
+  'Тема · Nothing Contrast': { ...DEFAULTS, themeId: 10, smoothAnim: true, fmtRpm: '${value_1} RPM' },
+  'Тема · Nothing Daylight': { ...DEFAULTS, themeId: 11, smoothAnim: true, fmtRpm: '${value_1} RPM' },
+  'Тема · Nothing Matrix': { ...DEFAULTS, themeId: 12, smoothAnim: true, fmtRpm: '' },
   'Тема · Pixel 8-Bit': { ...DEFAULTS, themeId: 6, smoothAnim: true, fmtRpm: '' },
   'Тема · Apex Halo': { ...DEFAULTS, themeId: 1, smoothAnim: true, fmtRpm: '' },
   'Тема · Tactical Pill': { ...DEFAULTS, themeId: 2, smoothAnim: true, fmtRpm: '' },

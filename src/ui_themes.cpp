@@ -163,6 +163,86 @@ ThemeStyle uiThemeBaseStyle(uint8_t themeId) {
         C565(215, 25, 33),   /* err */
         C565(215, 25, 33),   /* hb */
         12, false, false, true, false};
+  case THEME_NOTHING_MODULAR:
+    return ThemeStyle{
+        C565(0, 0, 0),       /* bg */
+        C565(26, 26, 26),    /* surface (charcoal squircle/chip) */
+        C565(38, 38, 38),    /* surfaceAlt */
+        C565(46, 46, 46),    /* border */
+        C565(36, 36, 36),    /* ring */
+        C565(38, 38, 38),    /* track */
+        C565(239, 239, 237), /* text (stark off-white) */
+        C565(154, 154, 154), /* dim */
+        C565(215, 25, 33),   /* accent (Nothing Red gear circle) */
+        C565(239, 239, 237), /* ok */
+        C565(239, 239, 237), /* warn */
+        C565(215, 25, 33),   /* err */
+        C565(215, 25, 33),   /* hb */
+        22, false, false, true, false};
+  case THEME_NOTHING_CHRONO:
+    return ThemeStyle{
+        C565(0, 0, 0),       /* bg */
+        C565(24, 24, 24),    /* surface */
+        C565(36, 36, 36),    /* surfaceAlt */
+        C565(48, 48, 48),    /* border */
+        C565(239, 239, 237), /* ring */
+        C565(42, 42, 42),    /* track */
+        C565(239, 239, 237), /* text */
+        C565(154, 154, 154), /* dim */
+        C565(215, 25, 33),   /* accent (Nothing Red needle & gear) */
+        C565(239, 239, 237), /* ok (white dial ticks) */
+        C565(239, 239, 237), /* warn */
+        C565(215, 25, 33),   /* err (redline ticks) */
+        C565(215, 25, 33),   /* hb */
+        20, false, false, true, false};
+  case THEME_NOTHING_CONTRAST:
+    return ThemeStyle{
+        C565(0, 0, 0),       /* bg */
+        C565(22, 22, 22),    /* surface (for Trip/Diag cards) */
+        C565(34, 34, 34),    /* surfaceAlt */
+        C565(48, 48, 48),    /* border */
+        C565(38, 38, 38),    /* ring */
+        C565(36, 36, 36),    /* track */
+        C565(240, 240, 238), /* text (white speed + inverted right card) */
+        C565(154, 154, 154), /* dim */
+        C565(215, 25, 33),   /* accent (Nothing Red left card) */
+        C565(240, 240, 238), /* ok */
+        C565(240, 240, 238), /* warn */
+        C565(215, 25, 33),   /* err */
+        C565(215, 25, 33),   /* hb */
+        14, false, false, true, false};
+  case THEME_NOTHING_DAYLIGHT:
+    return ThemeStyle{
+        C565(242, 242, 240), /* bg (inverted matte off-white dial!) */
+        C565(226, 226, 222), /* surface (light cards for Trip/Diag) */
+        C565(214, 214, 210), /* surfaceAlt */
+        C565(198, 198, 192), /* border */
+        C565(17, 17, 17),    /* ring (jet black pods) */
+        C565(208, 208, 204), /* track */
+        C565(17, 17, 17),    /* text (jet black digits) */
+        C565(98, 98, 94),    /* dim */
+        C565(215, 25, 33),   /* accent (Nothing Red pill & needle) */
+        C565(17, 17, 17),    /* ok (jet black ticks) */
+        C565(17, 17, 17),    /* warn */
+        C565(215, 25, 33),   /* err (Nothing Red redline) */
+        C565(215, 25, 33),   /* hb */
+        20, false, false, true, false};
+  case THEME_NOTHING_MATRIX:
+    return ThemeStyle{
+        C565(0, 0, 0),       /* bg */
+        C565(22, 22, 22),    /* surface (charcoal matrix/widget/hb pods) */
+        C565(34, 34, 34),    /* surfaceAlt */
+        C565(44, 44, 44),    /* border */
+        C565(36, 36, 36),    /* ring */
+        C565(42, 42, 42),    /* track */
+        C565(240, 240, 238), /* text (stark white speed pill + Ndot) */
+        C565(154, 154, 154), /* dim */
+        C565(215, 25, 33),   /* accent (Nothing Red gear circle) */
+        C565(240, 240, 238), /* ok */
+        C565(240, 240, 238), /* warn */
+        C565(215, 25, 33),   /* err */
+        C565(215, 25, 33),   /* hb */
+        24, false, false, true, false};
   case THEME_CLASSIC:
   default:
     return ThemeStyle{
@@ -2933,6 +3013,713 @@ static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
   return g_gearAnimTick > 0 || cut;
 }
 
+/* ==================== SHARED HELPERS FOR NOTHING OS 3.0 PACK (#8..#12) ==================== */
+static void drawThickRadialBar(Tft &tft, float r0, float r1, float deg,
+                               float halfW, uint16_t col) {
+  const float rad = deg * kDegToRad;
+  const float cs = cosf(rad);
+  const float sn = sinf(rad);
+  const float px = -sn * halfW;
+  const float py = -cs * halfW;
+  const float x0 = (float)UI_CX + cs * r0;
+  const float y0 = (float)UI_CY - sn * r0;
+  const float x1 = (float)UI_CX + cs * r1;
+  const float y1 = (float)UI_CY - sn * r1;
+  const int16_t ax = (int16_t)lroundf(x0 - px);
+  const int16_t ay = (int16_t)lroundf(y0 - py);
+  const int16_t bx = (int16_t)lroundf(x0 + px);
+  const int16_t by = (int16_t)lroundf(y0 + py);
+  const int16_t cx = (int16_t)lroundf(x1 + px);
+  const int16_t cy = (int16_t)lroundf(y1 + py);
+  const int16_t dx = (int16_t)lroundf(x1 - px);
+  const int16_t dy = (int16_t)lroundf(y1 - py);
+  tft.fillTriangle(ax, ay, bx, by, cx, cy, col);
+  tft.fillTriangle(ax, ay, cx, cy, dx, dy, col);
+}
+
+static void drawNdotSprCentered(Tft &tft, ThemeSpr &slot, int16_t cx, int16_t cy,
+                                uint16_t w, uint16_t h, const char *txt,
+                                int16_t pitch, int16_t dotR, uint16_t fg,
+                                uint16_t bg, int16_t pillR = 0,
+                                bool isCircle = false) {
+  if (!ensureThemeSpr(tft, slot, w, h, nullptr)) {
+    return;
+  }
+  tft.waitDMA();
+  const uint32_t kBg = tft.color16to24(bg);
+  const uint32_t kFg = tft.color16to24(fg);
+  LGFX_Sprite &spr = slot.spr;
+  if (isCircle) {
+    spr.fillSprite(tft.color16to24(uiThemeStyle(g_ui.themeId).bg));
+    const int16_t rad = (int16_t)(min(w, h) / 2) - 1;
+    spr.fillCircle((int16_t)(w / 2), (int16_t)(h / 2), rad, kBg);
+  } else if (pillR > 0) {
+    spr.fillSprite(tft.color16to24(uiThemeStyle(g_ui.themeId).bg));
+    spr.fillRoundRect(0, 0, w, h, pillR, kBg);
+  } else {
+    spr.fillSprite(kBg);
+  }
+  const int16_t tw = measureNdotBmpW(txt, pitch, dotR);
+  const int16_t thPx = 6 * pitch + dotR * 2;
+  const int16_t tx = max<int16_t>(2, ((int16_t)w - tw) / 2);
+  const int16_t ty = max<int16_t>(2, ((int16_t)h - thPx) / 2);
+  drawNdotBmpStr(spr, tx, ty, txt, pitch, dotR, kFg);
+  spr.pushSprite(&tft, clampPos(cx - (int16_t)(w / 2), w),
+                 clampPos(cy - (int16_t)(h / 2), h));
+}
+
+/* ==================== THEME 8: NOTHING MODULAR (WIDGET GRID, NO ARCS) ==================== */
+static void drawNothingModularChrome(Tft &tft) {
+  const ThemeStyle th = uiThemeStyle(THEME_NOTHING_MODULAR);
+  tft.fillScreen(th.bg);
+}
+
+static void drawNothingModularRpmCol(Tft &tft, int col, int totalCols, int redCol,
+                                     bool lit, bool cut, uint8_t cutPhase) {
+  const ThemeStyle th = uiThemeStyle(THEME_NOTHING_MODULAR);
+  uint16_t col565 = th.track;
+  if (lit) {
+    if (col >= redCol) {
+      col565 = (cut && g_ui.cutOffEn && cutPhase == 0) ? th.text : th.err;
+    } else {
+      col565 = th.ok;
+    }
+  }
+  const int16_t x = (int16_t)(86 + col * 9);
+  tft.fillCircle(x, 92, 3, col565);
+  tft.fillCircle(x, 102, 3, col565);
+}
+
+static bool updateNothingModular(Tft &tft, const ClusterSnapshot &snap,
+                                 float rpmAnim, float spdAnim, bool cut,
+                                 uint8_t cutPhase, uint8_t /*recPulse*/,
+                                 bool force) {
+  const ThemeStyle th = uiThemeStyle(THEME_NOTHING_MODULAR);
+  const ThemeLayout tl = themeLayout(THEME_NOTHING_MODULAR);
+
+  /* Top 2-row horizontal dot-matrix RPM bar (22 cols) */
+  static constexpr int kCols = 22;
+  const float rpmMaxF = (float)max(100, g_ui.rpmMax);
+  const float rpmFrac = constrain(rpmAnim / rpmMaxF, 0.0f, 1.0f);
+  const float redFrac = constrain((float)g_ui.rpmRed / rpmMaxF, 0.62f, 0.86f);
+  const int redCol = (int)lroundf(redFrac * (float)kCols);
+  const int litCnt = (int)lroundf(rpmFrac * (float)kCols);
+  const bool cutChanged = (cut != g_lastCut) || (cut && cutPhase != g_lastCutPhase);
+
+  if (g_ui.showArc) {
+    if (force || g_lastRpmW < 0 || cutChanged) {
+      for (int i = 0; i < kCols; i++) {
+        drawNothingModularRpmCol(tft, i, kCols, redCol, i < litCnt, cut, cutPhase);
+      }
+    } else if (litCnt != g_lastRpmW) {
+      const int lo = min(litCnt, g_lastRpmW);
+      const int hi = max(litCnt, g_lastRpmW);
+      for (int i = lo; i < hi; i++) {
+        drawNothingModularRpmCol(tft, i, kCols, redCol, i < litCnt, cut, cutPhase);
+      }
+    }
+    g_lastRpmW = litCnt;
+  }
+
+  /* Top Ndot RPM readout */
+  const int rpmShown = ((int)lroundf(rpmAnim) / 50) * 50;
+  if (g_ui.showRpm && (force || rpmShown != g_lastRpmNum || cut != g_lastCut)) {
+    char rbuf[28];
+    buildRpmLabel("%d RPM", rpmShown, snap, rbuf, sizeof(rbuf));
+    const int16_t maxP = (int16_t)constrain((int)lroundf(3.0f * tl.rpmMul), 2, 6);
+    int16_t p = maxP;
+    int16_t r = (int16_t)constrain((int)lroundf(1.0f * tl.rpmMul), 1, 2);
+    const uint16_t rw = (uint16_t)constrain((int)lroundf(188.0f * tl.rpmMul), 120, 250);
+    const uint16_t rh = (uint16_t)constrain(6 * maxP + r * 2 + 6, 20, 44);
+    while (p > 2 && measureNdotBmpW(rbuf, p, r) > (int16_t)rw - 6) {
+      p--;
+    }
+    drawNdotSprCentered(tft, g_smallSpr, (int16_t)(UI_CX + tl.rpmDx),
+                        (int16_t)(66 + tl.rpmDy), rw, rh, rbuf, p, r,
+                        cut ? th.err : th.text, th.bg);
+    g_lastRpmNum = rpmShown;
+  }
+
+  /* Middle-left deep charcoal squircle with crisp white Ndot Speed */
+  const int spdInt = (int)lroundf(constrain(spdAnim, 0.0f, 999.0f));
+  if (g_ui.showSpeed && (force || spdInt != g_lastSpdNum)) {
+    char sbuf[28];
+    buildSpdLabel(spdInt, snap, sbuf, sizeof(sbuf));
+    const uint16_t bw = (uint16_t)constrain((int)lroundf(138.0f * tl.spdMul), 84, 196);
+    const uint16_t bh = (uint16_t)constrain((int)lroundf(106.0f * tl.spdMul), 64, 148);
+    int16_t p = (int16_t)constrain((int)lroundf(10.0f * tl.spdMul), 5, 14);
+    int16_t r = (int16_t)constrain((int)lroundf(4.0f * tl.spdMul), 2, 6);
+    while (p > 4 && measureNdotBmpW(sbuf, p, r) > (int16_t)bw - 18) {
+      p--;
+      r = max<int16_t>(2, (int16_t)((p * 38) / 100));
+    }
+    const int16_t rad = (int16_t)constrain((int)th.cardRadius, 0, (int)min(bw, bh) / 2);
+    drawNdotSprCentered(tft, g_spdSpr, (int16_t)(115 + tl.spdDx),
+                        (int16_t)(174 + tl.spdDy), bw, bh, sbuf, p, r,
+                        th.text, th.surface, rad);
+    g_lastSpdNum = spdInt;
+  }
+
+  /* Middle-right bold solid Nothing Red circle with huge white Ndot Gear */
+  if (g_ui.showGear &&
+      (force || snap.gear != g_lastGear || g_gearAnimTick > 0 || cutChanged)) {
+    const bool isN = (snap.gear == 0);
+    uint16_t fillCol = isN ? th.text : th.accent;
+    uint16_t fgCol = isN ? th.bg : th.text;
+    if (cut && g_ui.cutOffEn && cutPhase == 0) {
+      fillCol = th.text;
+      fgCol = th.err;
+    } else if (g_gearAnimTick > 0 && !isN) {
+      fillCol = uiColorLerp565(th.accent, th.text, (uint8_t)(g_gearAnimTick * 20u));
+    }
+    const uint16_t sz = (uint16_t)constrain((int)lroundf(106.0f * tl.gearMul), 64, 140);
+    int16_t p = (int16_t)constrain((int)lroundf(8.0f * tl.gearMul), 4, 12);
+    int16_t r = (int16_t)constrain((int)lroundf(3.0f * tl.gearMul), 2, 5);
+    char gbuf[24];
+    buildGearLabel(snap.gear, snap, gbuf, sizeof(gbuf));
+    while (p > 2 && measureNdotBmpW(gbuf, p, r) > (int16_t)sz - 18) {
+      p--;
+      r = max<int16_t>(1, (int16_t)((p * 38) / 100));
+    }
+    drawNdotSprCentered(tft, g_gearSpr, (int16_t)(259 + tl.gearDx),
+                        (int16_t)(174 + tl.gearDy), sz, sz, gbuf, p, r,
+                        fgCol, fillCol, 0, true);
+  }
+
+  /* Bottom-left stark off-white inverted stadium pill with black Ndot widget */
+  if (g_ui.showWidget) {
+    char rawWid[24];
+    char wbuf[28];
+    uint16_t wcol = th.text;
+    uiThemeFormatWidget(g_ui.widgetMode, snap.stats, th, rawWid, sizeof(rawWid),
+                        nullptr, 0, wcol);
+    buildWidLabel(rawWid, snap, wbuf, sizeof(wbuf));
+    if (force || wcol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
+      const uint16_t ww = (uint16_t)constrain((int)lroundf(134.0f * tl.widMul), 84, 196);
+      const uint16_t wh = (uint16_t)constrain((int)lroundf(52.0f * tl.widMul), 32, 72);
+      int16_t p = (int16_t)constrain((int)lroundf(3.0f * tl.widMul), 2, 5);
+      int16_t r = (int16_t)constrain((int)lroundf(1.0f * tl.widMul), 1, 2);
+      while (p > 2 && measureNdotBmpW(wbuf, p, r) > (int16_t)ww - 18) {
+        p--;
+      }
+      const uint16_t pillFg = (wcol == th.err) ? th.err : th.bg;
+      drawNdotSprCentered(tft, g_widSpr, (int16_t)(150 + tl.widDx),
+                          (int16_t)(272 + tl.widDy), ww, wh, wbuf, p, r,
+                          pillFg, th.text, (int16_t)(wh / 2));
+      strncpy(g_lastWid, wbuf, sizeof(g_lastWid) - 1);
+      g_lastWidCol = wcol;
+    }
+  }
+
+  /* Bottom-right solid charcoal circle with crisp red HB dot */
+  if (g_ui.showHb && (force || snap.hb != g_lastHb)) {
+    const int16_t hbx = clampPos(252 + tl.hbDx - 26, 52) + 26;
+    const int16_t hby = clampPos(272 + tl.hbDy - 26, 52) + 26;
+    tft.fillCircle(hbx, hby, 25, th.surface);
+    tft.fillCircle(hbx, hby, 9,
+                   snap.hb ? th.hb : uiColorLerp565(th.surface, th.dim, 60));
+  }
+
+  return g_gearAnimTick > 0 || cut;
+}
+
+/* ==================== THEMES 9 & 11: NOTHING CHRONO (DARK) & DAYLIGHT (WHITE) ==================== */
+static void drawNothingChronoTick(Tft &tft, int idx, const ThemeStyle &th,
+                                  int redStartIdx, int redEndIdx) {
+  const float deg = 90.0f - (float)idx * 6.0f;
+  const bool major = (idx % 5) == 0;
+  const bool inRed = (idx >= redStartIdx && idx <= redEndIdx);
+  const uint16_t col = inRed ? th.err : th.ok;
+  drawThickRadialBar(tft, major ? 151.0f : 158.0f, 169.0f, deg,
+                     major ? 1.6f : 1.0f, col);
+}
+
+static void drawNothingChronoChrome(Tft &tft, uint8_t themeId) {
+  const ThemeStyle th = uiThemeStyle(themeId);
+  tft.fillScreen(th.bg);
+  if (g_ui.showArc) {
+    /* 60 Swiss radial perimeter ticks; redline sits at indices 11..21 (2:00..4:30) */
+    for (int i = 0; i < 60; i++) {
+      drawNothingChronoTick(tft, i, th, 11, 21);
+    }
+  }
+}
+
+static bool updateNothingChrono(Tft &tft, uint8_t themeId, bool daylight,
+                                const ClusterSnapshot &snap, float rpmAnim,
+                                float spdAnim, bool cut, uint8_t cutPhase,
+                                bool force) {
+  const ThemeStyle th = uiThemeStyle(themeId);
+  const ThemeLayout tl = themeLayout(themeId);
+  const SmoothFontPair *sp = themeSmoothFonts();
+  const bool cutChanged = (cut != g_lastCut) || (cut && cutPhase != g_lastCutPhase);
+
+  /* Perimeter sharp Nothing Red RPM pointer sweeping 220° -> -40° (260° active sweep) */
+  if (g_ui.showArc) {
+    const float rpmMaxF = (float)max(100, g_ui.rpmMax);
+    const float rpmFrac = constrain(rpmAnim / rpmMaxF, 0.0f, 1.0f);
+    const int step = (int)lroundf(rpmFrac * 130.0f); /* 2° precision */
+    if (force || g_lastRpmW < 0 || step != g_lastRpmW || cutChanged) {
+      if (!force && g_lastRpmW >= 0 && g_lastRpmW != step) {
+        const float oldDeg = 220.0f - (float)g_lastRpmW * 2.0f;
+        drawThickRadialBar(tft, 126.0f, 170.0f, oldDeg, 3.2f, th.bg);
+        /* Restore ticks under erased needle */
+        int centerIdx = (int)lroundf((90.0f - oldDeg) / 6.0f);
+        for (int k = -2; k <= 2; k++) {
+          int ti = (centerIdx + k) % 60;
+          if (ti < 0) ti += 60;
+          drawNothingChronoTick(tft, ti, th, 11, 21);
+        }
+      }
+      const float newDeg = 220.0f - (float)step * 2.0f;
+      const uint16_t nCol =
+          (cut && g_ui.cutOffEn && cutPhase == 0) ? th.text : th.accent;
+      drawThickRadialBar(tft, 128.0f, 169.0f, newDeg, 2.1f, nCol);
+      g_lastRpmW = step;
+    }
+  }
+
+  /* Upper center Ndot RPM readout */
+  const int rpmShown = ((int)lroundf(rpmAnim) / 50) * 50;
+  if (g_ui.showRpm && (force || rpmShown != g_lastRpmNum || cut != g_lastCut)) {
+    char rbuf[28];
+    buildRpmLabel("%d RPM", rpmShown, snap, rbuf, sizeof(rbuf));
+    const int16_t maxP = (int16_t)constrain((int)lroundf(3.0f * tl.rpmMul), 2, 6);
+    int16_t p = maxP;
+    int16_t r = (int16_t)constrain((int)lroundf(1.0f * tl.rpmMul), 1, 2);
+    const uint16_t rw = (uint16_t)constrain((int)lroundf(184.0f * tl.rpmMul), 120, 240);
+    const uint16_t rh = (uint16_t)constrain(6 * maxP + r * 2 + 6, 20, 44);
+    while (p > 2 && measureNdotBmpW(rbuf, p, r) > (int16_t)rw - 6) {
+      p--;
+    }
+    drawNdotSprCentered(tft, g_smallSpr, (int16_t)(UI_CX + tl.rpmDx),
+                        (int16_t)(108 + tl.rpmDy), rw, rh, rbuf, p, r,
+                        cut ? th.err : th.text, th.bg);
+    g_lastRpmNum = rpmShown;
+  }
+
+  /* Dead-center massive Ndot Speed */
+  const int spdInt = (int)lroundf(constrain(spdAnim, 0.0f, 999.0f));
+  if (g_ui.showSpeed && (force || spdInt != g_lastSpdNum)) {
+    char sbuf[28];
+    buildSpdLabel(spdInt, snap, sbuf, sizeof(sbuf));
+    const int16_t maxP = (int16_t)constrain((int)lroundf(12.0f * tl.spdMul), 5, 16);
+    const int16_t maxR = (int16_t)constrain((int)lroundf(5.0f * tl.spdMul), 2, 7);
+    const uint16_t swBox = (uint16_t)constrain((int)lroundf(220.0f * tl.spdMul), 112, 256);
+    const uint16_t shBox = (uint16_t)constrain(6 * maxP + maxR * 2 + 8, 52, 118);
+    int16_t p = maxP;
+    int16_t r = maxR;
+    while (p > 4 && measureNdotBmpW(sbuf, p, r) > (int16_t)swBox - 6) {
+      p--;
+      r = max<int16_t>(2, (int16_t)((p * 4) / 10));
+    }
+    drawNdotSprCentered(tft, g_spdSpr, (int16_t)(UI_CX + tl.spdDx),
+                        (int16_t)(176 + tl.spdDy), swBox, shBox, sbuf, p, r,
+                        th.text, th.bg);
+    g_lastSpdNum = spdInt;
+  }
+
+  /* Lower row: Gear circle (left) + Widget pill (center) + HB circle (right) */
+  if (g_ui.showGear &&
+      (force || snap.gear != g_lastGear || g_gearAnimTick > 0 || cutChanged)) {
+    const bool isN = (snap.gear == 0);
+    uint16_t fillCol = daylight ? (isN ? th.accent : th.ring)
+                                : (isN ? th.text : th.accent);
+    uint16_t fgCol = daylight ? th.bg : (isN ? th.bg : th.text);
+    if (cut && g_ui.cutOffEn && cutPhase == 0) {
+      fillCol = th.err;
+      fgCol = daylight ? th.bg : th.text;
+    }
+    const uint16_t sz = (uint16_t)constrain((int)lroundf(48.0f * tl.gearMul), 34, 72);
+    int16_t p = (int16_t)constrain((int)lroundf(4.0f * tl.gearMul), 2, 6);
+    int16_t r = (int16_t)constrain((int)lroundf(1.0f * tl.gearMul), 1, 3);
+    char gbuf[24];
+    buildGearLabel(snap.gear, snap, gbuf, sizeof(gbuf));
+    while (p > 2 && measureNdotBmpW(gbuf, p, r) > (int16_t)sz - 10) {
+      p--;
+      r = 1;
+    }
+    drawNdotSprCentered(tft, g_gearSpr, (int16_t)(102 + tl.gearDx),
+                        (int16_t)(262 + tl.gearDy), sz, sz, gbuf, p, r,
+                        fgCol, fillCol, 0, true);
+  }
+
+  if (g_ui.showWidget) {
+    char rawWid[24];
+    char wbuf[28];
+    uint16_t wcol = th.text;
+    uiThemeFormatWidget(g_ui.widgetMode, snap.stats, th, rawWid, sizeof(rawWid),
+                        nullptr, 0, wcol);
+    buildWidLabel(rawWid, snap, wbuf, sizeof(wbuf));
+    if (force || wcol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
+      const uint16_t ww = (uint16_t)constrain((int)lroundf(104.0f * tl.widMul), 72, 152);
+      const uint16_t wh = (uint16_t)constrain((int)lroundf(44.0f * tl.widMul), 30, 62);
+      const uint16_t pillBg = daylight ? th.accent : th.text;
+      const uint16_t pillFg = daylight ? th.bg : th.bg;
+      if (daylight) {
+        int16_t p = (int16_t)constrain((int)lroundf(3.0f * tl.widMul), 2, 4);
+        int16_t r = 1;
+        while (p > 2 && measureNdotBmpW(wbuf, p, r) > (int16_t)ww - 14) {
+          p--;
+        }
+        drawNdotSprCentered(tft, g_widSpr, (int16_t)(180 + tl.widDx),
+                            (int16_t)(262 + tl.widDy), ww, wh, wbuf, p, r,
+                            pillFg, pillBg, (int16_t)(wh / 2));
+      } else {
+        if (ensureThemeSpr(tft, g_widSpr, ww, wh, sp->smallVlw)) {
+          tft.waitDMA();
+          LGFX_Sprite &spr = g_widSpr.spr;
+          spr.fillSprite(tft.color16to24(th.bg));
+          spr.fillRoundRect(0, 0, ww, wh, (int16_t)(wh / 2), tft.color16to24(pillBg));
+          spr.setTextSize(0.84f * tl.widMul);
+          spr.setTextColor(tft.color16to24(pillFg), tft.color16to24(pillBg));
+          spr.setTextDatum(lgfx::middle_center);
+          spr.drawString(wbuf, (int32_t)(ww / 2), (int32_t)(wh / 2));
+          spr.pushSprite(&tft, clampPos(180 - (int16_t)(ww / 2) + tl.widDx, ww),
+                         clampPos(262 - (int16_t)(wh / 2) + tl.widDy, wh));
+        }
+      }
+      strncpy(g_lastWid, wbuf, sizeof(g_lastWid) - 1);
+      g_lastWidCol = wcol;
+    }
+  }
+
+  if (g_ui.showHb && (force || snap.hb != g_lastHb)) {
+    const int16_t hbx = clampPos(258 + tl.hbDx - 22, 44) + 22;
+    const int16_t hby = clampPos(262 + tl.hbDy - 22, 44) + 22;
+    if (daylight) {
+      tft.fillCircle(hbx, hby, 21, th.ring);
+      tft.fillCircle(hbx, hby, 8,
+                     snap.hb ? th.hb : uiColorLerp565(th.ring, th.dim, 70));
+    } else {
+      tft.fillCircle(hbx, hby, 14, th.surface);
+      tft.fillCircle(hbx, hby, 8,
+                     snap.hb ? th.hb : uiColorLerp565(th.surface, th.dim, 60));
+    }
+  }
+
+  return g_gearAnimTick > 0 || cut;
+}
+
+/* ==================== THEME 10: NOTHING CONTRAST (TRI-TONE SOLID WEDGES) ==================== */
+static void drawNothingContrastChrome(Tft &tft) {
+  const ThemeStyle th = uiThemeStyle(THEME_NOTHING_CONTRAST);
+  tft.fillScreen(th.bg);
+
+  /* Subtle horizontal dotted divider */
+  for (int x = 112; x <= 248; x += 8) {
+    tft.fillCircle(x, 224, 1, th.border);
+  }
+
+  /* Two bold borderless solid tangent curved cards: Left = Nothing Red, Right = Stark White */
+  const float cardR = (float)th.cardRadius;
+  drawNothingCurvedCard(tft, 14, 234, 174, 354, cardR, 168.0f, th.accent,
+                        th.accent, th.bg);
+  drawNothingCurvedCard(tft, 186, 234, 346, 354, cardR, 168.0f, th.text,
+                        th.text, th.bg);
+}
+
+static void drawNothingContrastRpmCol(Tft &tft, int colIdx, int totalCols,
+                                      int redCol, bool lit, bool cut,
+                                      uint8_t cutPhase) {
+  const ThemeStyle th = uiThemeStyle(THEME_NOTHING_CONTRAST);
+  const float deg = 190.0f - ((float)colIdx / (float)(totalCols - 1)) * 200.0f;
+  uint16_t col = th.track;
+  if (lit) {
+    if (colIdx >= redCol) {
+      col = (cut && g_ui.cutOffEn && cutPhase == 0) ? th.text : th.err;
+    } else {
+      col = th.ok;
+    }
+  }
+  static constexpr float kRows[2] = {152.0f, 165.0f};
+  for (uint8_t r = 0; r < 2; r++) {
+    int16_t px, py;
+    polarPt(kRows[r], deg, px, py);
+    tft.fillCircle(px, py, 5, col);
+  }
+}
+
+static bool updateNothingContrast(Tft &tft, const ClusterSnapshot &snap,
+                                  float rpmAnim, float spdAnim, bool cut,
+                                  uint8_t cutPhase, uint8_t /*recPulse*/,
+                                  bool force) {
+  const ThemeStyle th = uiThemeStyle(THEME_NOTHING_CONTRAST);
+  const ThemeLayout tl = themeLayout(THEME_NOTHING_CONTRAST);
+  const SmoothFontPair *sp = themeSmoothFonts();
+
+  /* Top 2-row circular LED dot-matrix RPM arch (32 bold cols) */
+  static constexpr int kCols = 32;
+  const float rpmMaxF = (float)max(100, g_ui.rpmMax);
+  const float rpmFrac = constrain(rpmAnim / rpmMaxF, 0.0f, 1.0f);
+  const float redFrac = constrain((float)g_ui.rpmRed / rpmMaxF, 0.62f, 0.86f);
+  const int redCol = (int)lroundf(redFrac * (float)kCols);
+  const int litCnt = (int)lroundf(rpmFrac * (float)kCols);
+  const bool cutChanged = (cut != g_lastCut) || (cut && cutPhase != g_lastCutPhase);
+
+  if (g_ui.showArc) {
+    if (force || g_lastRpmW < 0 || cutChanged) {
+      for (int i = 0; i < kCols; i++) {
+        drawNothingContrastRpmCol(tft, i, kCols, redCol, i < litCnt, cut, cutPhase);
+      }
+    } else if (litCnt != g_lastRpmW) {
+      const int lo = min(litCnt, g_lastRpmW);
+      const int hi = max(litCnt, g_lastRpmW);
+      for (int i = lo; i < hi; i++) {
+        drawNothingContrastRpmCol(tft, i, kCols, redCol, i < litCnt, cut, cutPhase);
+      }
+    }
+    g_lastRpmW = litCnt;
+  }
+
+  /* Upper Ndot RPM readout */
+  const int rpmShown = ((int)lroundf(rpmAnim) / 50) * 50;
+  if (g_ui.showRpm && (force || rpmShown != g_lastRpmNum || cut != g_lastCut)) {
+    char rbuf[28];
+    buildRpmLabel("%d RPM", rpmShown, snap, rbuf, sizeof(rbuf));
+    const int16_t maxP = (int16_t)constrain((int)lroundf(4.0f * tl.rpmMul), 2, 7);
+    int16_t p = maxP;
+    int16_t r = (int16_t)constrain((int)lroundf(1.0f * tl.rpmMul), 1, 3);
+    const uint16_t rw = (uint16_t)constrain((int)lroundf(216.0f * tl.rpmMul), 132, 276);
+    const uint16_t rh = (uint16_t)constrain(6 * maxP + r * 2 + 6, 20, 52);
+    while (p > 2 && measureNdotBmpW(rbuf, p, r) > (int16_t)rw - 6) {
+      p--;
+      r = max<int16_t>(1, (int16_t)((p * 35) / 100));
+    }
+    drawNdotSprCentered(tft, g_smallSpr, (int16_t)(UI_CX + tl.rpmDx),
+                        (int16_t)(102 + tl.rpmDy), rw, rh, rbuf, p, r,
+                        cut ? th.err : uiColorLerp565(th.dim, th.text, 160), th.bg);
+    g_lastRpmNum = rpmShown;
+  }
+
+  /* Center giant wide Ndot Speed (236px fits 3 digits at 100% size) */
+  const int spdInt = (int)lroundf(constrain(spdAnim, 0.0f, 999.0f));
+  if (g_ui.showSpeed && (force || spdInt != g_lastSpdNum)) {
+    char sbuf[28];
+    buildSpdLabel(spdInt, snap, sbuf, sizeof(sbuf));
+    const int16_t maxP = (int16_t)constrain((int)lroundf(13.0f * tl.spdMul), 6, 17);
+    const int16_t maxR = (int16_t)constrain((int)lroundf(5.0f * tl.spdMul), 2, 7);
+    const uint16_t swBox = (uint16_t)constrain((int)lroundf(236.0f * tl.spdMul), 116, 268);
+    const uint16_t shBox = (uint16_t)constrain(6 * maxP + maxR * 2 + 8, 52, 122);
+    int16_t p = maxP;
+    int16_t r = maxR;
+    while (p > 4 && measureNdotBmpW(sbuf, p, r) > (int16_t)swBox - 6) {
+      p--;
+      r = max<int16_t>(2, (int16_t)((p * 4) / 10));
+    }
+    drawNdotSprCentered(tft, g_spdSpr, (int16_t)(UI_CX + tl.spdDx),
+                        (int16_t)(167 + tl.spdDy), swBox, shBox, sbuf, p, r,
+                        th.text, th.bg);
+    g_lastSpdNum = spdInt;
+  }
+
+  /* Left SOLID RED card: crisp white Ndot Gear */
+  if (g_ui.showGear &&
+      (force || snap.gear != g_lastGear || g_gearAnimTick > 0 || cutChanged)) {
+    int16_t gPitch = (int16_t)constrain((int)lroundf(8.0f * tl.gearMul), 4, 11);
+    int16_t gDotR = (int16_t)constrain((int)lroundf(3.0f * tl.gearMul), 2, 5);
+    char gbuf[24];
+    buildGearLabel(snap.gear, snap, gbuf, sizeof(gbuf));
+    const uint16_t gwBox = (uint16_t)constrain((int)lroundf(84.0f * tl.gearMul), 48, 112);
+    const uint16_t ghBox = (uint16_t)constrain(6 * gPitch + gDotR * 2 + 6, 36, 84);
+    while (gPitch > 2 && measureNdotBmpW(gbuf, gPitch, gDotR) > (int16_t)gwBox - 6) {
+      gPitch--;
+      gDotR = max<int16_t>(1, (int16_t)((gPitch * 38) / 100));
+    }
+    const uint16_t fg = (cut && cutPhase == 0) ? th.bg : th.text;
+    drawNdotSprCentered(tft, g_gearSpr, (int16_t)(124 + tl.gearDx),
+                        (int16_t)(286 + tl.gearDy), gwBox, ghBox, gbuf, gPitch,
+                        gDotR, fg, th.accent);
+  }
+
+  /* Right SOLID WHITE card: bold pure-black Widget value + red HB dot */
+  if (g_ui.showWidget) {
+    char rawWid[24];
+    char wbuf[28];
+    uint16_t wcol = th.bg;
+    uiThemeFormatWidget(g_ui.widgetMode, snap.stats, th, rawWid, sizeof(rawWid),
+                        nullptr, 0, wcol);
+    buildWidLabel(rawWid, snap, wbuf, sizeof(wbuf));
+    const uint16_t valCol = (wcol == th.err) ? th.err : th.bg;
+    if (force || valCol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
+      paintSprText(tft, g_widSpr, clampPos(198 + tl.widDx, 108),
+                   clampPos(254 + tl.widDy, 28), 108, 28, sp->smallVlw,
+                   0.98f * tl.widMul, wbuf, valCol, th.text,
+                   lgfx::middle_left, 0);
+      strncpy(g_lastWid, wbuf, sizeof(g_lastWid) - 1);
+      g_lastWidCol = valCol;
+    }
+  }
+
+  if (g_ui.showHb && (force || snap.hb != g_lastHb)) {
+    const int16_t hbx = clampPos(210 + tl.hbDx - 12, 24) + 12;
+    const int16_t hby = clampPos(308 + tl.hbDy - 12, 24) + 12;
+    tft.fillRect(hbx - 12, hby - 12, 24, 24, th.text);
+    tft.fillCircle(hbx, hby, 9,
+                   snap.hb ? th.hb : uiColorLerp565(th.text, th.dim, 75));
+  }
+
+  return g_gearAnimTick > 0 || cut;
+}
+
+/* ==================== THEME 12: NOTHING MATRIX (3x20 MATRIX + WHITE SPEED PILL) ==================== */
+static void drawNothingMatrixChrome(Tft &tft) {
+  const ThemeStyle th = uiThemeStyle(THEME_NOTHING_MATRIX);
+  tft.fillScreen(th.bg);
+  /* Top dark charcoal capsule framing the 3x20 dot-matrix RPM grid */
+  if (g_ui.showArc) {
+    tft.fillRoundRect(68, 78, 224, 38, 19, th.surface);
+  }
+}
+
+static void drawNothingMatrixRpmCol(Tft &tft, int col, int redCol, bool lit,
+                                    bool cut, uint8_t cutPhase) {
+  const ThemeStyle th = uiThemeStyle(THEME_NOTHING_MATRIX);
+  uint16_t col565 = th.track;
+  if (lit) {
+    if (col >= redCol) {
+      col565 = (cut && g_ui.cutOffEn && cutPhase == 0) ? th.text : th.err;
+    } else {
+      col565 = th.ok;
+    }
+  }
+  const int16_t x = (int16_t)(95 + col * 9);
+  tft.fillCircle(x, 88, 3, col565);
+  tft.fillCircle(x, 97, 3, col565);
+  tft.fillCircle(x, 106, 3, col565);
+}
+
+static bool updateNothingMatrix(Tft &tft, const ClusterSnapshot &snap,
+                                float rpmAnim, float spdAnim, bool cut,
+                                uint8_t cutPhase, uint8_t /*recPulse*/,
+                                bool force) {
+  const ThemeStyle th = uiThemeStyle(THEME_NOTHING_MATRIX);
+  const ThemeLayout tl = themeLayout(THEME_NOTHING_MATRIX);
+
+  /* Top 3x20 rectangular circular-dot-matrix RPM grid */
+  static constexpr int kCols = 20;
+  const float rpmMaxF = (float)max(100, g_ui.rpmMax);
+  const float rpmFrac = constrain(rpmAnim / rpmMaxF, 0.0f, 1.0f);
+  const float redFrac = constrain((float)g_ui.rpmRed / rpmMaxF, 0.62f, 0.86f);
+  const int redCol = (int)lroundf(redFrac * (float)kCols);
+  const int litCnt = (int)lroundf(rpmFrac * (float)kCols);
+  const bool cutChanged = (cut != g_lastCut) || (cut && cutPhase != g_lastCutPhase);
+
+  if (g_ui.showArc) {
+    if (force || g_lastRpmW < 0 || cutChanged) {
+      for (int i = 0; i < kCols; i++) {
+        drawNothingMatrixRpmCol(tft, i, redCol, i < litCnt, cut, cutPhase);
+      }
+    } else if (litCnt != g_lastRpmW) {
+      const int lo = min(litCnt, g_lastRpmW);
+      const int hi = max(litCnt, g_lastRpmW);
+      for (int i = lo; i < hi; i++) {
+        drawNothingMatrixRpmCol(tft, i, redCol, i < litCnt, cut, cutPhase);
+      }
+    }
+    g_lastRpmW = litCnt;
+  }
+
+  /* Top Ndot RPM value above the matrix pill */
+  const int rpmShown = ((int)lroundf(rpmAnim) / 50) * 50;
+  if (g_ui.showRpm && (force || rpmShown != g_lastRpmNum || cut != g_lastCut)) {
+    char rbuf[28];
+    buildRpmLabel("%d", rpmShown, snap, rbuf, sizeof(rbuf));
+    const int16_t maxP = (int16_t)constrain((int)lroundf(3.0f * tl.rpmMul), 2, 6);
+    int16_t p = maxP;
+    int16_t r = (int16_t)constrain((int)lroundf(1.0f * tl.rpmMul), 1, 2);
+    const uint16_t rw = (uint16_t)constrain((int)lroundf(176.0f * tl.rpmMul), 112, 236);
+    const uint16_t rh = (uint16_t)constrain(6 * maxP + r * 2 + 6, 20, 44);
+    while (p > 2 && measureNdotBmpW(rbuf, p, r) > (int16_t)rw - 6) {
+      p--;
+    }
+    drawNdotSprCentered(tft, g_smallSpr, (int16_t)(UI_CX + tl.rpmDx),
+                        (int16_t)(56 + tl.rpmDy), rw, rh, rbuf, p, r,
+                        cut ? th.err : th.text, th.bg);
+    g_lastRpmNum = rpmShown;
+  }
+
+  /* Middle-left STARK WHITE stadium pill with pure-black Ndot Speed */
+  const int spdInt = (int)lroundf(constrain(spdAnim, 0.0f, 999.0f));
+  if (g_ui.showSpeed && (force || spdInt != g_lastSpdNum)) {
+    char sbuf[28];
+    buildSpdLabel(spdInt, snap, sbuf, sizeof(sbuf));
+    const uint16_t bw = (uint16_t)constrain((int)lroundf(182.0f * tl.spdMul), 104, 224);
+    const uint16_t bh = (uint16_t)constrain((int)lroundf(96.0f * tl.spdMul), 60, 134);
+    int16_t p = (int16_t)constrain((int)lroundf(9.0f * tl.spdMul), 5, 13);
+    int16_t r = (int16_t)constrain((int)lroundf(3.0f * tl.spdMul), 2, 5);
+    while (p > 4 && measureNdotBmpW(sbuf, p, r) > (int16_t)bw - 24) {
+      p--;
+      r = max<int16_t>(2, (int16_t)((p * 36) / 100));
+    }
+    const int16_t rad = (int16_t)min<int>((int)bh / 2, max<int>(12, (int)th.cardRadius * 2));
+    drawNdotSprCentered(tft, g_spdSpr, (int16_t)(126 + tl.spdDx),
+                        (int16_t)(180 + tl.spdDy), bw, bh, sbuf, p, r,
+                        th.bg, th.text, rad);
+    g_lastSpdNum = spdInt;
+  }
+
+  /* Middle-right bold solid Nothing Red circle with huge white Ndot Gear */
+  if (g_ui.showGear &&
+      (force || snap.gear != g_lastGear || g_gearAnimTick > 0 || cutChanged)) {
+    const bool isN = (snap.gear == 0);
+    uint16_t fillCol = isN ? th.text : th.accent;
+    uint16_t fgCol = isN ? th.bg : th.text;
+    if (cut && g_ui.cutOffEn && cutPhase == 0) {
+      fillCol = th.text;
+      fgCol = th.err;
+    }
+    const uint16_t sz = (uint16_t)constrain((int)lroundf(98.0f * tl.gearMul), 62, 132);
+    int16_t p = (int16_t)constrain((int)lroundf(8.0f * tl.gearMul), 4, 11);
+    int16_t r = (int16_t)constrain((int)lroundf(3.0f * tl.gearMul), 2, 5);
+    char gbuf[24];
+    buildGearLabel(snap.gear, snap, gbuf, sizeof(gbuf));
+    while (p > 2 && measureNdotBmpW(gbuf, p, r) > (int16_t)sz - 16) {
+      p--;
+      r = max<int16_t>(1, (int16_t)((p * 38) / 100));
+    }
+    drawNdotSprCentered(tft, g_gearSpr, (int16_t)(274 + tl.gearDx),
+                        (int16_t)(180 + tl.gearDy), sz, sz, gbuf, p, r,
+                        fgCol, fillCol, 0, true);
+  }
+
+  /* Bottom-left dark charcoal stadium pill with crisp white Ndot widget */
+  if (g_ui.showWidget) {
+    char rawWid[24];
+    char wbuf[28];
+    uint16_t wcol = th.text;
+    uiThemeFormatWidget(g_ui.widgetMode, snap.stats, th, rawWid, sizeof(rawWid),
+                        nullptr, 0, wcol);
+    buildWidLabel(rawWid, snap, wbuf, sizeof(wbuf));
+    if (force || wcol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
+      const uint16_t ww = (uint16_t)constrain((int)lroundf(126.0f * tl.widMul), 82, 188);
+      const uint16_t wh = (uint16_t)constrain((int)lroundf(50.0f * tl.widMul), 32, 68);
+      int16_t p = (int16_t)constrain((int)lroundf(3.0f * tl.widMul), 2, 5);
+      int16_t r = (int16_t)constrain((int)lroundf(1.0f * tl.widMul), 1, 2);
+      while (p > 2 && measureNdotBmpW(wbuf, p, r) > (int16_t)ww - 18) {
+        p--;
+      }
+      const uint16_t pillFg = (wcol == th.err) ? th.err : th.text;
+      drawNdotSprCentered(tft, g_widSpr, (int16_t)(150 + tl.widDx),
+                          (int16_t)(274 + tl.widDy), ww, wh, wbuf, p, r,
+                          pillFg, th.surface, (int16_t)(wh / 2));
+      strncpy(g_lastWid, wbuf, sizeof(g_lastWid) - 1);
+      g_lastWidCol = wcol;
+    }
+  }
+
+  /* Bottom-right dark charcoal circle with crisp red HB dot */
+  if (g_ui.showHb && (force || snap.hb != g_lastHb)) {
+    const int16_t hbx = clampPos(250 + tl.hbDx - 25, 50) + 25;
+    const int16_t hby = clampPos(274 + tl.hbDy - 25, 50) + 25;
+    tft.fillCircle(hbx, hby, 24, th.surface);
+    tft.fillCircle(hbx, hby, 9,
+                   snap.hb ? th.hb : uiColorLerp565(th.surface, th.dim, 60));
+  }
+
+  return g_gearAnimTick > 0 || cut;
+}
+
 /* ==================== Public Entry Points ==================== */
 void uiThemeDrawChrome(Tft &tft, uint8_t themeId) {
   switch (themeId) {
@@ -2956,6 +3743,21 @@ void uiThemeDrawChrome(Tft &tft, uint8_t themeId) {
     break;
   case THEME_NOTHING_GLYPH:
     drawNothingChrome(tft);
+    break;
+  case THEME_NOTHING_MODULAR:
+    drawNothingModularChrome(tft);
+    break;
+  case THEME_NOTHING_CHRONO:
+    drawNothingChronoChrome(tft, THEME_NOTHING_CHRONO);
+    break;
+  case THEME_NOTHING_CONTRAST:
+    drawNothingContrastChrome(tft);
+    break;
+  case THEME_NOTHING_DAYLIGHT:
+    drawNothingChronoChrome(tft, THEME_NOTHING_DAYLIGHT);
+    break;
+  case THEME_NOTHING_MATRIX:
+    drawNothingMatrixChrome(tft);
     break;
   default:
     tft.fillScreen(COL_BG);
@@ -3027,6 +3829,26 @@ bool uiThemeUpdateMain(Tft &tft, const ClusterSnapshot &snap, bool force) {
   case THEME_NOTHING_GLYPH:
     busy = updateNothing(tft, snap, g_animRpm, g_animSpd, cut, cutPhase,
                          recPulse, force);
+    break;
+  case THEME_NOTHING_MODULAR:
+    busy = updateNothingModular(tft, snap, g_animRpm, g_animSpd, cut, cutPhase,
+                                recPulse, force);
+    break;
+  case THEME_NOTHING_CHRONO:
+    busy = updateNothingChrono(tft, THEME_NOTHING_CHRONO, false, snap,
+                               g_animRpm, g_animSpd, cut, cutPhase, force);
+    break;
+  case THEME_NOTHING_CONTRAST:
+    busy = updateNothingContrast(tft, snap, g_animRpm, g_animSpd, cut, cutPhase,
+                                 recPulse, force);
+    break;
+  case THEME_NOTHING_DAYLIGHT:
+    busy = updateNothingChrono(tft, THEME_NOTHING_DAYLIGHT, true, snap,
+                               g_animRpm, g_animSpd, cut, cutPhase, force);
+    break;
+  case THEME_NOTHING_MATRIX:
+    busy = updateNothingMatrix(tft, snap, g_animRpm, g_animSpd, cut, cutPhase,
+                               recPulse, force);
     break;
   default:
     break;

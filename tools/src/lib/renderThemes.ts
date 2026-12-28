@@ -279,7 +279,6 @@ export function getBaseThemeStyle(themeId: ThemeId): ThemeVisualStyle {
         solidHeaderBar: false,
       }
     case 7: /* Nothing Glyph */
-    default:
       return {
         bg: '#000000',
         surface: '#141414',
@@ -295,6 +294,112 @@ export function getBaseThemeStyle(themeId: ThemeId): ThemeVisualStyle {
         err: '#d71921',
         hb: '#d71921',
         cardRadius: 12,
+        bezelTicks: false,
+        splitBars: false,
+        headerPill: true,
+        solidHeaderBar: false,
+      }
+    case 8: /* Nothing Modular */
+      return {
+        bg: '#000000',
+        surface: '#1a1a1a',
+        surfaceAlt: '#262626',
+        border: '#2e2e2e',
+        ring: '#242424',
+        track: '#262626',
+        text: '#efefed',
+        dim: '#9a9a9a',
+        accent: '#d71921',
+        ok: '#efefed',
+        warn: '#efefed',
+        err: '#d71921',
+        hb: '#d71921',
+        cardRadius: 22,
+        bezelTicks: false,
+        splitBars: false,
+        headerPill: true,
+        solidHeaderBar: false,
+      }
+    case 9: /* Nothing Chrono */
+      return {
+        bg: '#000000',
+        surface: '#181818',
+        surfaceAlt: '#242424',
+        border: '#303030',
+        ring: '#efefed',
+        track: '#2a2a2a',
+        text: '#efefed',
+        dim: '#9a9a9a',
+        accent: '#d71921',
+        ok: '#efefed',
+        warn: '#efefed',
+        err: '#d71921',
+        hb: '#d71921',
+        cardRadius: 20,
+        bezelTicks: false,
+        splitBars: false,
+        headerPill: true,
+        solidHeaderBar: false,
+      }
+    case 10: /* Nothing Contrast */
+      return {
+        bg: '#000000',
+        surface: '#161616',
+        surfaceAlt: '#222222',
+        border: '#303030',
+        ring: '#262626',
+        track: '#242424',
+        text: '#f0f0ee',
+        dim: '#9a9a9a',
+        accent: '#d71921',
+        ok: '#f0f0ee',
+        warn: '#f0f0ee',
+        err: '#d71921',
+        hb: '#d71921',
+        cardRadius: 14,
+        bezelTicks: false,
+        splitBars: false,
+        headerPill: true,
+        solidHeaderBar: false,
+      }
+    case 11: /* Nothing Daylight */
+      return {
+        bg: '#f2f2f0',
+        surface: '#e2e2de',
+        surfaceAlt: '#d6d6d2',
+        border: '#c6c6c0',
+        ring: '#111111',
+        track: '#d0d0cc',
+        text: '#111111',
+        dim: '#62625e',
+        accent: '#d71921',
+        ok: '#111111',
+        warn: '#111111',
+        err: '#d71921',
+        hb: '#d71921',
+        cardRadius: 20,
+        bezelTicks: false,
+        splitBars: false,
+        headerPill: true,
+        solidHeaderBar: false,
+      }
+    case 12: /* Nothing Matrix */
+    default:
+      return {
+        bg: '#000000',
+        surface: '#161616',
+        surfaceAlt: '#222222',
+        border: '#2c2c2c',
+        ring: '#242424',
+        track: '#2a2a2a',
+        text: '#f0f0ee',
+        dim: '#9a9a9a',
+        accent: '#d71921',
+        ok: '#f0f0ee',
+        warn: '#f0f0ee',
+        err: '#d71921',
+        hb: '#d71921',
+        cardRadius: 24,
         bezelTicks: false,
         splitBars: false,
         headerPill: true,
@@ -385,7 +490,7 @@ export function getThemeLayout(themeId: ThemeId, config?: ClusterConfig): ThemeL
   }
 }
 
-/** Accurate clickable & draggable hitboxes for every theme (#1..#7) on the 360×360 canvas. */
+/** Accurate clickable & draggable hitboxes for every theme (#1..#12) on the 360×360 canvas. */
 export function getThemeBoxes(themeId: ThemeId, config?: ClusterConfig): Partial<Record<SelectionId, LayerBox>> {
   const tl = getThemeLayout(themeId, config)
   const showSpeed = config ? config.showSpeed : true
@@ -489,6 +594,39 @@ export function getThemeBoxes(themeId: ThemeId, config?: ClusterConfig): Partial
       add(showGear, mk('gear', 96, 264, 56, 64, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
       add(showWidget, mk('widget', 194, 240, 118, 60, tl.widDx, tl.widDy, true, true, tl.widMul))
       add(showHb, mk('hb', 194, 307, 24, 24, tl.hbDx, tl.hbDy, true, false))
+      return out
+    case 8: /* Nothing Modular */
+      add(showRpm, mk('rpm', 86, 50, 188, 32, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
+      add(showArc, mk('rpmArc', 76, 84, 208, 26))
+      add(showSpeed, mk('speed', 46, 121, 138, 106, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
+      add(showGear, mk('gear', 206, 121, 106, 106, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
+      add(showWidget, mk('widget', 83, 246, 134, 52, tl.widDx, tl.widDy, true, true, tl.widMul))
+      add(showHb, mk('hb', 226, 246, 52, 52, tl.hbDx, tl.hbDy, true, false))
+      return out
+    case 9: /* Nothing Chrono */
+    case 11: /* Nothing Daylight */
+      add(showArc, mk('rpmArc', 10, 10, 340, 340))
+      add(showRpm, mk('rpm', 88, 92, 184, 32, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
+      add(showSpeed, mk('speed', 70, 132, 220, 88, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
+      add(showGear, mk('gear', 78, 238, 48, 48, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
+      add(showWidget, mk('widget', 128, 240, 104, 44, tl.widDx, tl.widDy, true, true, tl.widMul))
+      add(showHb, mk('hb', 236, 240, 44, 44, tl.hbDx, tl.hbDy, true, false))
+      return out
+    case 10: /* Nothing Contrast */
+      add(showArc, mk('rpmArc', 10, 10, 340, 168))
+      add(showRpm, mk('rpm', 72, 86, 216, 32, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
+      add(showSpeed, mk('speed', 62, 120, 236, 94, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
+      add(showGear, mk('gear', 82, 250, 84, 72, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
+      add(showWidget, mk('widget', 194, 252, 112, 32, tl.widDx, tl.widDy, true, true, tl.widMul))
+      add(showHb, mk('hb', 198, 296, 24, 24, tl.hbDx, tl.hbDy, true, false))
+      return out
+    case 12: /* Nothing Matrix */
+      add(showRpm, mk('rpm', 92, 40, 176, 32, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
+      add(showArc, mk('rpmArc', 68, 78, 224, 38))
+      add(showSpeed, mk('speed', 35, 132, 182, 96, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
+      add(showGear, mk('gear', 225, 131, 98, 98, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
+      add(showWidget, mk('widget', 87, 249, 126, 50, tl.widDx, tl.widDy, true, true, tl.widMul))
+      add(showHb, mk('hb', 225, 249, 50, 50, tl.hbDx, tl.hbDy, true, false))
       return out
     default:
       return {}
@@ -1981,6 +2119,559 @@ function renderNothingGlyph(
   ctx.restore()
 }
 
+/* ==================== NOTHING OS 3.0 PACK (#8..#12) ==================== */
+
+function drawThickRadialBarCanvas(
+  ctx: CanvasRenderingContext2D,
+  r0: number,
+  r1: number,
+  deg: number,
+  halfW: number,
+  color: string,
+) {
+  const rad = deg * D2R
+  const cs = Math.cos(rad)
+  const sn = Math.sin(rad)
+  const px = -sn * halfW
+  const py = -cs * halfW
+  const x0 = UI_CX + cs * r0
+  const y0 = UI_CY - sn * r0
+  const x1 = UI_CX + cs * r1
+  const y1 = UI_CY - sn * r1
+  ctx.save()
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.moveTo(x0 - px, y0 - py)
+  ctx.lineTo(x0 + px, y0 + py)
+  ctx.lineTo(x1 + px, y1 + py)
+  ctx.lineTo(x1 - px, y1 - py)
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
+}
+
+function drawNdotCenteredBox(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  txt: string,
+  pitch: number,
+  dotR: number,
+  fg: string,
+  bg?: string,
+  pillR = 0,
+  isCircle = false,
+) {
+  if (bg) {
+    ctx.save()
+    ctx.fillStyle = bg
+    if (isCircle) {
+      ctx.beginPath()
+      ctx.arc(cx, cy, Math.min(w, h) / 2 - 1, 0, Math.PI * 2)
+      ctx.fill()
+    } else if (pillR > 0) {
+      ctx.beginPath()
+      ctx.roundRect(cx - w / 2, cy - h / 2, w, h, pillR)
+      ctx.fill()
+    } else {
+      ctx.fillRect(cx - w / 2, cy - h / 2, w, h)
+    }
+    ctx.restore()
+  }
+  const tw = measureNdotBmpW(txt, pitch, dotR)
+  const thPx = 6 * pitch + dotR * 2
+  const tx = Math.round(cx - tw / 2)
+  const ty = Math.round(cy - thPx / 2)
+  drawNdotBmpStr(ctx, tx, ty, txt, pitch, dotR === 1 ? 1.25 : dotR, fg)
+}
+
+function renderNothingModular(
+  ctx: CanvasRenderingContext2D,
+  c: ClusterConfig,
+  p: PreviewState,
+  stats: BoardStats,
+  anim: ThemeAnimState,
+  cutBright: boolean,
+) {
+  const th = getThemeStyle(8, c)
+  const tl = getThemeLayout(8, c)
+  const rpmMax = Math.max(100, c.rpmMax)
+  const rpmFrac = clamp(anim.rpm / rpmMax, 0, 1)
+  const redFrac = clamp(c.rpmRed / rpmMax, 0.62, 0.86)
+  const redThresh = c.cutOffEn && c.rpmCutOff > 0 ? c.rpmCutOff : c.rpmRed
+  const cut = redThresh > 0 && anim.rpm >= redThresh
+  const wBase = formatThemeWidget(c.widgetMode, stats, th)
+  const rpmShown = Math.round(anim.rpm / 50) * 50
+  const spdInt = Math.round(clamp(anim.spd, 0, 999))
+
+  /* Top 2-row horizontal dot-matrix RPM bar (22 cols) */
+  if (c.showArc) {
+    const cols = 22
+    const redCol = Math.round(redFrac * cols)
+    const litCnt = Math.round(rpmFrac * cols)
+    for (let i = 0; i < cols; i++) {
+      let col = th.track
+      if (i < litCnt) {
+        if (i >= redCol) col = cut && c.cutOffEn && cutBright ? th.text : th.err
+        else col = th.ok
+      }
+      const x = 86 + i * 9
+      ctx.fillStyle = col
+      ctx.beginPath()
+      ctx.arc(x, 92, 3.1, 0, Math.PI * 2)
+      ctx.arc(x, 102, 3.1, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  /* Top Ndot RPM readout */
+  if (c.showRpm) {
+    const rTxt = fmtRpmText(c, rpmShown, `${rpmShown} RPM`, spdInt, p.prevGear, stats, wBase.text)
+    const rw = clamp(Math.round(188 * tl.rpmMul), 120, 250)
+    let pitch = clamp(Math.round(3 * tl.rpmMul), 2, 6)
+    const dotR = clamp(Math.round(1 * tl.rpmMul), 1, 2)
+    while (pitch > 2 && measureNdotBmpW(rTxt, pitch, dotR) > rw - 6) pitch--
+    drawNdotCenteredBox(ctx, UI_CX + tl.rpmDx, 66 + tl.rpmDy, rw, 6 * pitch + dotR * 2 + 6, rTxt, pitch, dotR, cut ? th.err : th.text)
+  }
+
+  /* Middle-left deep charcoal squircle with crisp white Ndot Speed */
+  if (c.showSpeed) {
+    const sTxt = fmtSpdText(c, spdInt, rpmShown, p.prevGear, stats, wBase.text)
+    const bw = clamp(Math.round(138 * tl.spdMul), 84, 196)
+    const bh = clamp(Math.round(106 * tl.spdMul), 64, 148)
+    let pitch = clamp(Math.round(10 * tl.spdMul), 5, 14)
+    let dotR = clamp(Math.round(4 * tl.spdMul), 2, 6)
+    while (pitch > 4 && measureNdotBmpW(sTxt, pitch, dotR) > bw - 18) {
+      pitch--
+      dotR = Math.max(2, Math.floor((pitch * 38) / 100))
+    }
+    const rad = clamp(th.cardRadius, 0, Math.floor(Math.min(bw, bh) / 2))
+    drawNdotCenteredBox(ctx, 115 + tl.spdDx, 174 + tl.spdDy, bw, bh, sTxt, pitch, dotR, th.text, th.surface, rad)
+  }
+
+  /* Middle-right bold solid Nothing Red circle with huge white Ndot Gear */
+  if (c.showGear) {
+    const isN = p.prevGear === 0
+    let fillCol = isN ? th.text : th.accent
+    let fgCol = isN ? th.bg : th.text
+    if (cut && c.cutOffEn && cutBright) {
+      fillCol = th.text
+      fgCol = th.err
+    } else if (anim.gearAnim > 0.15 && !isN) {
+      fillCol = lerpColor(th.accent, th.text, anim.gearAnim * 0.55)
+    }
+    const sz = clamp(Math.round(106 * tl.gearMul), 64, 140)
+    let pitch = clamp(Math.round(8 * tl.gearMul), 4, 12)
+    let dotR = clamp(Math.round(3 * tl.gearMul), 2, 5)
+    const gTxt = fmtGearText(c, p.prevGear, rpmShown, spdInt, stats, wBase.text)
+    while (pitch > 2 && measureNdotBmpW(gTxt, pitch, dotR) > sz - 18) {
+      pitch--
+      dotR = Math.max(1, Math.floor((pitch * 38) / 100))
+    }
+    drawNdotCenteredBox(ctx, 259 + tl.gearDx, 174 + tl.gearDy, sz, sz, gTxt, pitch, dotR, fgCol, fillCol, 0, true)
+  }
+
+  /* Bottom-left stark off-white inverted stadium pill with black Ndot widget */
+  if (c.showWidget) {
+    const wTxt = fmtWidText(c, wBase.text, rpmShown, spdInt, p.prevGear, stats)
+    const ww = clamp(Math.round(134 * tl.widMul), 84, 196)
+    const wh = clamp(Math.round(52 * tl.widMul), 32, 72)
+    let pitch = clamp(Math.round(3 * tl.widMul), 2, 5)
+    const dotR = clamp(Math.round(1 * tl.widMul), 1, 2)
+    while (pitch > 2 && measureNdotBmpW(wTxt, pitch, dotR) > ww - 18) pitch--
+    const pillFg = wBase.color === th.err ? th.err : th.bg
+    drawNdotCenteredBox(ctx, 150 + tl.widDx, 272 + tl.widDy, ww, wh, wTxt, pitch, dotR, pillFg, th.text, wh / 2)
+  }
+
+  /* Bottom-right solid charcoal circle with crisp red HB dot */
+  if (c.showHb) {
+    const hbx = 252 + tl.hbDx
+    const hby = 272 + tl.hbDy
+    ctx.save()
+    ctx.fillStyle = th.surface
+    ctx.beginPath()
+    ctx.arc(hbx, hby, 25, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = p.prevHb ? th.hb : lerpColor(th.surface, th.dim, 0.24)
+    ctx.beginPath()
+    ctx.arc(hbx, hby, 9, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+}
+
+function renderNothingChrono(
+  ctx: CanvasRenderingContext2D,
+  themeId: 9 | 11,
+  daylight: boolean,
+  c: ClusterConfig,
+  p: PreviewState,
+  stats: BoardStats,
+  anim: ThemeAnimState,
+  cutBright: boolean,
+) {
+  const th = getThemeStyle(themeId, c)
+  const tl = getThemeLayout(themeId, c)
+  const ff = themeFontFamily(c)
+  const rpmMax = Math.max(100, c.rpmMax)
+  const rpmFrac = clamp(anim.rpm / rpmMax, 0, 1)
+  const redThresh = c.cutOffEn && c.rpmCutOff > 0 ? c.rpmCutOff : c.rpmRed
+  const cut = redThresh > 0 && anim.rpm >= redThresh
+  const wBase = formatThemeWidget(c.widgetMode, stats, th)
+  const rpmShown = Math.round(anim.rpm / 50) * 50
+  const spdInt = Math.round(clamp(anim.spd, 0, 999))
+
+  /* 60 Swiss radial perimeter ticks + sharp Nothing Red needle */
+  if (c.showArc) {
+    for (let i = 0; i < 60; i++) {
+      const deg = 90 - i * 6
+      const major = i % 5 === 0
+      const inRed = i >= 11 && i <= 21
+      drawThickRadialBarCanvas(ctx, major ? 151 : 158, 169, deg, major ? 1.6 : 1.0, inRed ? th.err : th.ok)
+    }
+    const needleDeg = 220 - rpmFrac * 260
+    const nCol = cut && c.cutOffEn && cutBright ? th.text : th.accent
+    drawThickRadialBarCanvas(ctx, 128, 169, needleDeg, 2.1, nCol)
+  }
+
+  /* Upper center Ndot RPM readout */
+  if (c.showRpm) {
+    const rTxt = fmtRpmText(c, rpmShown, `${rpmShown} RPM`, spdInt, p.prevGear, stats, wBase.text)
+    const rw = clamp(Math.round(184 * tl.rpmMul), 120, 240)
+    let pitch = clamp(Math.round(3 * tl.rpmMul), 2, 6)
+    const dotR = clamp(Math.round(1 * tl.rpmMul), 1, 2)
+    while (pitch > 2 && measureNdotBmpW(rTxt, pitch, dotR) > rw - 6) pitch--
+    drawNdotCenteredBox(ctx, UI_CX + tl.rpmDx, 108 + tl.rpmDy, rw, 6 * pitch + dotR * 2 + 6, rTxt, pitch, dotR, cut ? th.err : th.text)
+  }
+
+  /* Dead-center massive Ndot Speed */
+  if (c.showSpeed) {
+    const sTxt = fmtSpdText(c, spdInt, rpmShown, p.prevGear, stats, wBase.text)
+    const swBox = clamp(Math.round(220 * tl.spdMul), 112, 256)
+    let pitch = clamp(Math.round(12 * tl.spdMul), 5, 16)
+    let dotR = clamp(Math.round(5 * tl.spdMul), 2, 7)
+    while (pitch > 4 && measureNdotBmpW(sTxt, pitch, dotR) > swBox - 6) {
+      pitch--
+      dotR = Math.max(2, Math.floor((pitch * 4) / 10))
+    }
+    drawNdotCenteredBox(ctx, UI_CX + tl.spdDx, 176 + tl.spdDy, swBox, 6 * pitch + dotR * 2 + 8, sTxt, pitch, dotR, th.text)
+  }
+
+  /* Lower row: Gear circle (left) + Widget pill (center) + HB circle (right) */
+  if (c.showGear) {
+    const isN = p.prevGear === 0
+    let fillCol = daylight ? (isN ? th.accent : th.ring) : isN ? th.text : th.accent
+    let fgCol = daylight ? th.bg : isN ? th.bg : th.text
+    if (cut && c.cutOffEn && cutBright) {
+      fillCol = th.err
+      fgCol = daylight ? th.bg : th.text
+    }
+    const sz = clamp(Math.round(48 * tl.gearMul), 34, 72)
+    let pitch = clamp(Math.round(4 * tl.gearMul), 2, 6)
+    let dotR = clamp(Math.round(1 * tl.gearMul), 1, 3)
+    const gTxt = fmtGearText(c, p.prevGear, rpmShown, spdInt, stats, wBase.text)
+    while (pitch > 2 && measureNdotBmpW(gTxt, pitch, dotR) > sz - 10) {
+      pitch--
+      dotR = 1
+    }
+    drawNdotCenteredBox(ctx, 102 + tl.gearDx, 262 + tl.gearDy, sz, sz, gTxt, pitch, dotR, fgCol, fillCol, 0, true)
+  }
+
+  if (c.showWidget) {
+    const wTxt = fmtWidText(c, wBase.text, rpmShown, spdInt, p.prevGear, stats)
+    const ww = clamp(Math.round(104 * tl.widMul), 72, 152)
+    const wh = clamp(Math.round(44 * tl.widMul), 30, 62)
+    const pillBg = daylight ? th.accent : th.text
+    const pillFg = th.bg
+    if (daylight) {
+      let pitch = clamp(Math.round(3 * tl.widMul), 2, 4)
+      const dotR = 1
+      while (pitch > 2 && measureNdotBmpW(wTxt, pitch, dotR) > ww - 14) pitch--
+      drawNdotCenteredBox(ctx, 180 + tl.widDx, 262 + tl.widDy, ww, wh, wTxt, pitch, dotR, pillFg, pillBg, wh / 2)
+    } else {
+      ctx.save()
+      ctx.fillStyle = pillBg
+      ctx.beginPath()
+      ctx.roundRect(180 + tl.widDx - ww / 2, 262 + tl.widDy - wh / 2, ww, wh, wh / 2)
+      ctx.fill()
+      ctx.font = `700 ${Math.round(17 * tl.widMul)}px ${ff}`
+      ctx.fillStyle = pillFg
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(wTxt, 180 + tl.widDx, 262 + tl.widDy)
+      ctx.restore()
+    }
+  }
+
+  if (c.showHb) {
+    const hbx = 258 + tl.hbDx
+    const hby = 262 + tl.hbDy
+    ctx.save()
+    if (daylight) {
+      ctx.fillStyle = th.ring
+      ctx.beginPath()
+      ctx.arc(hbx, hby, 21, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = p.prevHb ? th.hb : lerpColor(th.ring, th.dim, 0.27)
+      ctx.beginPath()
+      ctx.arc(hbx, hby, 8, 0, Math.PI * 2)
+      ctx.fill()
+    } else {
+      ctx.fillStyle = th.surface
+      ctx.beginPath()
+      ctx.arc(hbx, hby, 14, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = p.prevHb ? th.hb : lerpColor(th.surface, th.dim, 0.24)
+      ctx.beginPath()
+      ctx.arc(hbx, hby, 8, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+}
+
+function renderNothingContrast(
+  ctx: CanvasRenderingContext2D,
+  c: ClusterConfig,
+  p: PreviewState,
+  stats: BoardStats,
+  anim: ThemeAnimState,
+  cutBright: boolean,
+) {
+  const th = getThemeStyle(10, c)
+  const tl = getThemeLayout(10, c)
+  const ff = themeFontFamily(c)
+  const rpmMax = Math.max(100, c.rpmMax)
+  const rpmFrac = clamp(anim.rpm / rpmMax, 0, 1)
+  const redFrac = clamp(c.rpmRed / rpmMax, 0.62, 0.86)
+  const redThresh = c.cutOffEn && c.rpmCutOff > 0 ? c.rpmCutOff : c.rpmRed
+  const cut = redThresh > 0 && anim.rpm >= redThresh
+  const wBase = formatThemeWidget(c.widgetMode, stats, th)
+  const rpmShown = Math.round(anim.rpm / 50) * 50
+  const spdInt = Math.round(clamp(anim.spd, 0, 999))
+
+  /* Top 2-row circular LED dot-matrix RPM arch (32 bold cols) */
+  if (c.showArc) {
+    const cols = 32
+    const redCol = Math.round(redFrac * cols)
+    const litCnt = Math.round(rpmFrac * cols)
+    const rows = [152, 165]
+    for (let i = 0; i < cols; i++) {
+      const deg = 190 - (i / (cols - 1)) * 200
+      let col = th.track
+      if (i < litCnt) {
+        if (i >= redCol) col = cut && c.cutOffEn && cutBright ? th.text : th.err
+        else col = th.ok
+      }
+      ctx.fillStyle = col
+      for (const r of rows) {
+        const [px, py] = polar(r, deg)
+        ctx.beginPath()
+        ctx.arc(px, py, 5, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+  }
+
+  /* Upper Ndot RPM readout */
+  if (c.showRpm) {
+    const rTxt = fmtRpmText(c, rpmShown, `${rpmShown} RPM`, spdInt, p.prevGear, stats, wBase.text)
+    const maxRw = clamp(Math.round(216 * tl.rpmMul), 132, 276)
+    let rPitch = clamp(Math.round(4 * tl.rpmMul), 2, 7)
+    let rDotR = clamp(Math.round(1 * tl.rpmMul), 1, 3)
+    while (rPitch > 2 && measureNdotBmpW(rTxt, rPitch, rDotR) > maxRw - 6) {
+      rPitch--
+      rDotR = Math.max(1, Math.floor((rPitch * 35) / 100))
+    }
+    const rCol = cut ? th.err : lerpColor(th.dim, th.text, 0.63)
+    drawNdotCenteredBox(ctx, UI_CX + tl.rpmDx, 102 + tl.rpmDy, maxRw, 6 * rPitch + rDotR * 2 + 6, rTxt, rPitch, rDotR, rCol)
+  }
+
+  /* Center giant wide Ndot Speed */
+  if (c.showSpeed) {
+    const spdStr = fmtSpdText(c, spdInt, rpmShown, p.prevGear, stats, wBase.text)
+    const maxSwBox = clamp(Math.round(236 * tl.spdMul), 116, 268)
+    let pitch = clamp(Math.round(13 * tl.spdMul), 6, 17)
+    let dotR = clamp(Math.round(5 * tl.spdMul), 2, 7)
+    while (pitch > 4 && measureNdotBmpW(spdStr, pitch, dotR) > maxSwBox - 6) {
+      pitch--
+      dotR = Math.max(2, Math.floor((pitch * 4) / 10))
+    }
+    drawNdotCenteredBox(ctx, UI_CX + tl.spdDx, 167 + tl.spdDy, maxSwBox, 6 * pitch + dotR * 2 + 8, spdStr, pitch, dotR, th.text)
+  }
+
+  /* Subtle horizontal dotted divider */
+  ctx.fillStyle = th.border
+  for (let x = 112; x <= 248; x += 8) {
+    ctx.beginPath()
+    ctx.arc(x, 224, 1.2, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  /* Two bold borderless solid curved cards: Left = Nothing Red, Right = Stark White */
+  drawNothingCurvedCardCanvas(ctx, 'left', 234, 174, th.cardRadius, 168, th.accent, th.accent)
+  drawNothingCurvedCardCanvas(ctx, 'right', 234, 186, th.cardRadius, 168, th.text, th.text)
+
+  /* Left SOLID RED card: crisp white Ndot Gear */
+  if (c.showGear) {
+    const gTxt = fmtGearText(c, p.prevGear, rpmShown, spdInt, stats, wBase.text)
+    const gwBox = clamp(Math.round(84 * tl.gearMul), 48, 112)
+    let gPitch = clamp(Math.round(8 * tl.gearMul), 4, 11)
+    let gDotR = clamp(Math.round(3 * tl.gearMul), 2, 5)
+    while (gPitch > 2 && measureNdotBmpW(gTxt, gPitch, gDotR) > gwBox - 6) {
+      gPitch--
+      gDotR = Math.max(1, Math.floor((gPitch * 38) / 100))
+    }
+    const fg = cut && cutBright ? th.bg : th.text
+    drawNdotCenteredBox(ctx, 124 + tl.gearDx, 286 + tl.gearDy, gwBox, 6 * gPitch + gDotR * 2 + 6, gTxt, gPitch, gDotR, fg)
+  }
+
+  /* Right SOLID WHITE card: bold pure-black Widget value + red HB dot */
+  if (c.showWidget) {
+    const wTxt = fmtWidText(c, wBase.text, rpmShown, spdInt, p.prevGear, stats)
+    const valCol = wBase.color === th.err ? th.err : th.bg
+    ctx.save()
+    ctx.font = `700 ${Math.round(21 * tl.widMul)}px ${ff}`
+    ctx.fillStyle = valCol
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(wTxt, 198 + tl.widDx, 268 + tl.widDy)
+    ctx.restore()
+  }
+
+  if (c.showHb) {
+    ctx.save()
+    ctx.fillStyle = p.prevHb ? th.hb : lerpColor(th.text, th.dim, 0.29)
+    ctx.beginPath()
+    ctx.arc(210 + tl.hbDx, 308 + tl.hbDy, 9, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+}
+
+function renderNothingMatrix(
+  ctx: CanvasRenderingContext2D,
+  c: ClusterConfig,
+  p: PreviewState,
+  stats: BoardStats,
+  anim: ThemeAnimState,
+  cutBright: boolean,
+) {
+  const th = getThemeStyle(12, c)
+  const tl = getThemeLayout(12, c)
+  const rpmMax = Math.max(100, c.rpmMax)
+  const rpmFrac = clamp(anim.rpm / rpmMax, 0, 1)
+  const redFrac = clamp(c.rpmRed / rpmMax, 0.62, 0.86)
+  const redThresh = c.cutOffEn && c.rpmCutOff > 0 ? c.rpmCutOff : c.rpmRed
+  const cut = redThresh > 0 && anim.rpm >= redThresh
+  const wBase = formatThemeWidget(c.widgetMode, stats, th)
+  const rpmShown = Math.round(anim.rpm / 50) * 50
+  const spdInt = Math.round(clamp(anim.spd, 0, 999))
+
+  /* Top Ndot RPM value above the matrix pill */
+  if (c.showRpm) {
+    const rTxt = fmtRpmText(c, rpmShown, `${rpmShown}`, spdInt, p.prevGear, stats, wBase.text)
+    const rw = clamp(Math.round(176 * tl.rpmMul), 112, 236)
+    let pitch = clamp(Math.round(3 * tl.rpmMul), 2, 6)
+    const dotR = clamp(Math.round(1 * tl.rpmMul), 1, 2)
+    while (pitch > 2 && measureNdotBmpW(rTxt, pitch, dotR) > rw - 6) pitch--
+    drawNdotCenteredBox(ctx, UI_CX + tl.rpmDx, 56 + tl.rpmDy, rw, 6 * pitch + dotR * 2 + 6, rTxt, pitch, dotR, cut ? th.err : th.text)
+  }
+
+  /* Top dark charcoal capsule + 3x20 dot-matrix RPM grid */
+  if (c.showArc) {
+    ctx.save()
+    ctx.fillStyle = th.surface
+    ctx.beginPath()
+    ctx.roundRect(68, 78, 224, 38, 19)
+    ctx.fill()
+    ctx.restore()
+
+    const cols = 20
+    const redCol = Math.round(redFrac * cols)
+    const litCnt = Math.round(rpmFrac * cols)
+    for (let i = 0; i < cols; i++) {
+      let col = th.track
+      if (i < litCnt) {
+        if (i >= redCol) col = cut && c.cutOffEn && cutBright ? th.text : th.err
+        else col = th.ok
+      }
+      const x = 95 + i * 9
+      ctx.fillStyle = col
+      ctx.beginPath()
+      ctx.arc(x, 88, 3.1, 0, Math.PI * 2)
+      ctx.arc(x, 97, 3.1, 0, Math.PI * 2)
+      ctx.arc(x, 106, 3.1, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  /* Middle-left STARK WHITE stadium pill with pure-black Ndot Speed */
+  if (c.showSpeed) {
+    const sTxt = fmtSpdText(c, spdInt, rpmShown, p.prevGear, stats, wBase.text)
+    const bw = clamp(Math.round(182 * tl.spdMul), 104, 224)
+    const bh = clamp(Math.round(96 * tl.spdMul), 60, 134)
+    let pitch = clamp(Math.round(9 * tl.spdMul), 5, 13)
+    let dotR = clamp(Math.round(3 * tl.spdMul), 2, 5)
+    while (pitch > 4 && measureNdotBmpW(sTxt, pitch, dotR) > bw - 24) {
+      pitch--
+      dotR = Math.max(2, Math.floor((pitch * 36) / 100))
+    }
+    const rad = Math.min(Math.floor(bh / 2), Math.max(12, th.cardRadius * 2))
+    drawNdotCenteredBox(ctx, 126 + tl.spdDx, 180 + tl.spdDy, bw, bh, sTxt, pitch, dotR, th.bg, th.text, rad)
+  }
+
+  /* Middle-right bold solid Nothing Red circle with huge white Ndot Gear */
+  if (c.showGear) {
+    const isN = p.prevGear === 0
+    let fillCol = isN ? th.text : th.accent
+    let fgCol = isN ? th.bg : th.text
+    if (cut && c.cutOffEn && cutBright) {
+      fillCol = th.text
+      fgCol = th.err
+    }
+    const sz = clamp(Math.round(98 * tl.gearMul), 62, 132)
+    let pitch = clamp(Math.round(8 * tl.gearMul), 4, 11)
+    let dotR = clamp(Math.round(3 * tl.gearMul), 2, 5)
+    const gTxt = fmtGearText(c, p.prevGear, rpmShown, spdInt, stats, wBase.text)
+    while (pitch > 2 && measureNdotBmpW(gTxt, pitch, dotR) > sz - 16) {
+      pitch--
+      dotR = Math.max(1, Math.floor((pitch * 38) / 100))
+    }
+    drawNdotCenteredBox(ctx, 274 + tl.gearDx, 180 + tl.gearDy, sz, sz, gTxt, pitch, dotR, fgCol, fillCol, 0, true)
+  }
+
+  /* Bottom-left dark charcoal stadium pill with crisp white Ndot widget */
+  if (c.showWidget) {
+    const wTxt = fmtWidText(c, wBase.text, rpmShown, spdInt, p.prevGear, stats)
+    const ww = clamp(Math.round(126 * tl.widMul), 82, 188)
+    const wh = clamp(Math.round(50 * tl.widMul), 32, 68)
+    let pitch = clamp(Math.round(3 * tl.widMul), 2, 5)
+    const dotR = clamp(Math.round(1 * tl.widMul), 1, 2)
+    while (pitch > 2 && measureNdotBmpW(wTxt, pitch, dotR) > ww - 18) pitch--
+    const pillFg = wBase.color === th.err ? th.err : th.text
+    drawNdotCenteredBox(ctx, 150 + tl.widDx, 274 + tl.widDy, ww, wh, wTxt, pitch, dotR, pillFg, th.surface, wh / 2)
+  }
+
+  /* Bottom-right dark charcoal circle with crisp red HB dot */
+  if (c.showHb) {
+    const hbx = 250 + tl.hbDx
+    const hby = 274 + tl.hbDy
+    ctx.save()
+    ctx.fillStyle = th.surface
+    ctx.beginPath()
+    ctx.arc(hbx, hby, 24, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = p.prevHb ? th.hb : lerpColor(th.surface, th.dim, 0.24)
+    ctx.beginPath()
+    ctx.arc(hbx, hby, 9, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+}
+
 export function renderThemedMain(
   ctx: CanvasRenderingContext2D,
   c: ClusterConfig,
@@ -2011,6 +2702,21 @@ export function renderThemedMain(
     case 7:
       renderNothingGlyph(ctx, c, p, stats, anim, cutBright)
       break
+    case 8:
+      renderNothingModular(ctx, c, p, stats, anim, cutBright)
+      break
+    case 9:
+      renderNothingChrono(ctx, 9, false, c, p, stats, anim, cutBright)
+      break
+    case 10:
+      renderNothingContrast(ctx, c, p, stats, anim, cutBright)
+      break
+    case 11:
+      renderNothingChrono(ctx, 11, true, c, p, stats, anim, cutBright)
+      break
+    case 12:
+      renderNothingMatrix(ctx, c, p, stats, anim, cutBright)
+      break
     default:
       break
   }
@@ -2027,7 +2733,7 @@ function drawThemedSubHeader(
 ) {
   const ff = themeFontFamily(c)
   drawBezelDecor(ctx, c, c.themeId)
-  if (!th.bezelTicks && !th.splitBars && c.themeId !== 6 && c.themeId !== 7) {
+  if (!th.bezelTicks && !th.splitBars && c.themeId < 6) {
     ctx.strokeStyle = th.ring
     ctx.lineWidth = 1.5
     ctx.beginPath()
@@ -2093,7 +2799,7 @@ function drawThemedRow(
     ctx.roundRect(52, y - 13, 256, 26, r)
   }
   ctx.fill()
-  if (c.themeId === 2 || c.themeId === 5 || c.themeId === 6 || c.themeId === 7) {
+  if (c.themeId === 2 || c.themeId === 5 || c.themeId >= 6) {
     ctx.strokeStyle = th.border
     ctx.lineWidth = 1
     ctx.stroke()

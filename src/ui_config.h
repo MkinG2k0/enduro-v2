@@ -45,7 +45,12 @@ enum ThemeId : uint8_t {
   THEME_NEON_SPLIT = 5,
   THEME_PIXEL_RETRO = 6,
   THEME_NOTHING_GLYPH = 7,
-  THEME_COUNT = 8,
+  THEME_NOTHING_MODULAR = 8,
+  THEME_NOTHING_CHRONO = 9,
+  THEME_NOTHING_CONTRAST = 10,
+  THEME_NOTHING_DAYLIGHT = 11,
+  THEME_NOTHING_MATRIX = 12,
+  THEME_COUNT = 13,
 };
 
 /* ---- v21: per-theme custom palette & card radius (themes 1..7) ---- */

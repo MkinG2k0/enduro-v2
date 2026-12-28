@@ -64,8 +64,7 @@ static void drawHeader(Tft &tft, const ThemeStyle &th, const char *title,
 
   if (themed) {
     uiThemeDrawBezelDecor(tft, UI_THEME_ID);
-    if (!th.bezelTicks && !th.splitBars && UI_THEME_ID != THEME_PIXEL_RETRO &&
-        UI_THEME_ID != THEME_NOTHING_GLYPH) {
+    if (!th.bezelTicks && !th.splitBars && UI_THEME_ID < THEME_PIXEL_RETRO) {
       tft.drawCircle(UI_CX, UI_CY, UI_RING_R, th.ring);
       arcFillSpanAt(tft, 174, 170, 128.0f, 52.0f, accent);
     }
@@ -127,7 +126,7 @@ static void drawRowBackdrop(Tft &tft, const ThemeStyle &th, int y,
     } else {
       tft.fillRoundRect(52, y - 13, 256, 26, r, th.surface);
       if (UI_THEME_ID == THEME_TACTICAL_PILL || UI_THEME_ID == THEME_NEON_SPLIT ||
-          UI_THEME_ID == THEME_NOTHING_GLYPH) {
+          UI_THEME_ID >= THEME_NOTHING_GLYPH) {
         tft.drawRoundRect(52, y - 13, 256, 26, r, th.border);
       }
     }

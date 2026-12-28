@@ -52,25 +52,32 @@ describe('Enduro v20 Serial Protocol, Themes & Sync', () => {
     expect(diffConfigKeys(custom, parsed)).toEqual([])
   })
 
-  it('defines all 8 themes with valid palette styles', () => {
-    expect(THEME_OPTIONS.map((t) => t.id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
-    for (const id of [1, 2, 3, 4, 5, 6, 7] as const) {
+  it('defines all 13 themes (including Nothing OS 3.0 pack #8..#12) with valid palette styles and hitboxes', () => {
+    expect(THEME_OPTIONS.map((t) => t.id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+    for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const) {
       const st = getThemeStyle(id)
-      expect(st.bg).toBe('#000000')
+      expect(st.bg).toBe(id === 11 ? '#f2f2f0' : '#000000')
       expect(st.accent.startsWith('#')).toBe(true)
       expect(st.surface.startsWith('#')).toBe(true)
+      const boxes = getThemeBoxes(id, { ...DEFAULTS, themeId: id })
+      expect(boxes.speed?.draggable).toBe(true)
+      expect(boxes.speed?.resizable).toBe(true)
+      expect(boxes.gear?.draggable).toBe(true)
+      expect(boxes.widget?.draggable).toBe(true)
+      expect(boxes.hb?.draggable).toBe(true)
     }
     expect(getThemeStyle(6).cardRadius).toBe(0)
     expect(getThemeStyle(7).accent).toBe('#d71921')
     expect(getThemeStyle(7).hb).toBe('#d71921')
+    expect(getThemeStyle(11).text).toBe('#111111')
     expect(getThemeStyle(4).hb).toBe('#ff6b00')
     expect(getThemeStyle(6).hb).toBe('#22ff66')
   })
 
-  it('roundtrips v21 custom theme overrides through TH / THK lines under kLineMax', () => {
+  it('roundtrips v24 custom theme overrides for themes #7 and #12 through TH / THK lines under kLineMax', () => {
     const custom = {
       ...DEFAULTS,
-      themeId: 7 as const,
+      themeId: 12 as const,
       themeCustom: {
         7: {
           enabled: true,
@@ -102,13 +109,43 @@ describe('Enduro v20 Serial Protocol, Themes & Sync', () => {
           gearPct: 110,
           widPct: 100,
         },
+        12: {
+          enabled: true,
+          bg: 0x0000,
+          surface: 0x18c3,
+          border: 0x3186,
+          ring: 0x2104,
+          track: 0x2945,
+          text: 0xf7be,
+          dim: 0x9cd3,
+          accent: 0xd0c4,
+          ok: 0x07e0,
+          warn: 0xffe0,
+          err: 0xf800,
+          hb: 0xd0c4,
+          cardRadius: 20,
+          spdDx: 6,
+          spdDy: -4,
+          rpmDx: 0,
+          rpmDy: 2,
+          gearDx: -5,
+          gearDy: 3,
+          widDx: 4,
+          widDy: -2,
+          hbDx: -4,
+          hbDy: 0,
+          spdPct: 105,
+          rpmPct: 100,
+          gearPct: 110,
+          widPct: 95,
+        },
       },
     }
     const thLines = buildThemeLines(custom)
-    expect(thLines.length).toBe(3)
+    expect(thLines.length).toBe(6)
     for (const l of thLines) {
       expect(l.length).toBeLessThan(150)
-      expect(l.startsWith('TH 7 ')).toBe(true)
+      expect(l.startsWith('TH 7 ') || l.startsWith('TH 12 ')).toBe(true)
     }
     const dump = [
       ...buildUiLines(custom).map((l) => l.replace(/^UI /, 'UIK ')),
@@ -121,6 +158,8 @@ describe('Enduro v20 Serial Protocol, Themes & Sync', () => {
     expect(style.hb).toBe('#00ffff')
     expect(parsed.themeCustom[7]?.spdDx).toBe(-12)
     expect(parsed.themeCustom[7]?.spdPct).toBe(115)
+    expect(parsed.themeCustom[12]?.spdDx).toBe(6)
+    expect(parsed.themeCustom[12]?.cardRadius).toBe(20)
   })
 
   it('detects exact diff count between local and board config', () => {
