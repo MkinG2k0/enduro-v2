@@ -522,9 +522,10 @@ export default function App() {
     }
     const ok = await ser.connect()
     if (ok) {
-      /* Give CDC a brief moment, then Pull current board config safely! */
+      /* Give CDC a brief moment, then Pull current board config safely and start live mirror! */
       await new Promise((r) => setTimeout(r, 150))
       await handlePullBoard()
+      setMirrorLive(true)
     }
   }
 

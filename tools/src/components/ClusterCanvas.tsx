@@ -566,7 +566,12 @@ export function ClusterCanvas({
   const showMirrorPanel = connected && (mirrorLive || mirrorFrame !== null)
 
   return (
-    <main className="studio-grid fixed inset-0 flex flex-col items-center justify-center overflow-y-auto overflow-x-hidden py-14 pb-20">
+    <main
+      className={cn(
+        'studio-grid fixed inset-0 flex flex-col items-center overflow-y-auto overflow-x-hidden py-14 pb-24',
+        showMirrorPanel ? 'justify-start' : 'justify-center',
+      )}
+    >
       {/* Screen switcher + Rotation indicator */}
       <div className="mb-3 flex flex-wrap items-center justify-center gap-3 text-xs text-zinc-400 select-none z-10 mt-10">
         <div className="flex items-center rounded-lg bg-zinc-900/90 border border-[var(--border)] p-0.5">
