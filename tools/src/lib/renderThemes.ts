@@ -486,9 +486,9 @@ export function getThemeBoxes(themeId: ThemeId, config?: ClusterConfig): Partial
       add(showArc, mk('rpmArc', 10, 10, 340, 168))
       add(showRpm, mk('rpm', 72, 86, 216, 32, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
       add(showSpeed, mk('speed', 62, 120, 236, 94, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
-      add(showGear, mk('gear', 96, 260, 72, 72, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
-      add(showWidget, mk('widget', 186, 236, 142, 66, tl.widDx, tl.widDy, true, true, tl.widMul))
-      add(showHb, mk('hb', 198, 304, 34, 24, tl.hbDx, tl.hbDy, true, false))
+      add(showGear, mk('gear', 96, 264, 56, 64, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
+      add(showWidget, mk('widget', 194, 240, 118, 60, tl.widDx, tl.widDy, true, true, tl.widMul))
+      add(showHb, mk('hb', 194, 307, 24, 24, tl.hbDx, tl.hbDy, true, false))
       return out
     default:
       return {}
@@ -1778,41 +1778,64 @@ function renderPixelRetro(
   }
 }
 
+/* Exact 4-arc tangent circle-conforming Nothing OS lower card (zero outer kink) */
 function drawNothingCurvedCardCanvas(
   ctx: CanvasRenderingContext2D,
-  x0: number,
+  side: 'left' | 'right',
   y0: number,
-  x1: number,
-  y1: number,
+  xInner: number,
   r: number,
   clipR: number,
   fill: string,
   stroke: string,
 ) {
+  const R = clipR - 0.8
+  const yTop = y0 + 0.8
+  const cr = clamp(r, 2, 22)
+  const rInner = R - cr
+  const dyTo = yTop + cr - UI_CY
+  const dxTo = Math.sqrt(Math.max(1, rInner * rInner - dyTo * dyTo))
+
   ctx.save()
   ctx.beginPath()
-  ctx.arc(UI_CX, UI_CY, clipR, 0, Math.PI * 2)
-  ctx.clip()
+  if (side === 'left') {
+    const xi = xInner - 0.8
+    const tiX = xi - cr
+    const tiY = yTop + cr
+    const biX = xi - cr
+    const dxBi = UI_CX - biX
+    const biY = UI_CY + Math.sqrt(Math.max(1, rInner * rInner - dxBi * dxBi))
+    const angBi = Math.atan2(biY - UI_CY, biX - UI_CX)
+    const toX = UI_CX - dxTo
+    const toY = yTop + cr
+    const angTo = Math.atan2(toY - UI_CY, toX - UI_CX)
 
+    ctx.arc(tiX, tiY, cr, -Math.PI / 2, 0)
+    ctx.arc(biX, biY, cr, 0, angBi)
+    ctx.arc(UI_CX, UI_CY, R, angBi, angTo)
+    ctx.arc(toX, toY, cr, angTo, -Math.PI / 2)
+  } else {
+    const xi = xInner + 0.8
+    const toX = UI_CX + dxTo
+    const toY = yTop + cr
+    const angTo = Math.atan2(toY - UI_CY, toX - UI_CX)
+    const biX = xi + cr
+    const dxBi = biX - UI_CX
+    const biY = UI_CY + Math.sqrt(Math.max(1, rInner * rInner - dxBi * dxBi))
+    const angBi = Math.atan2(biY - UI_CY, biX - UI_CX)
+    const tiX = xi + cr
+    const tiY = yTop + cr
+
+    ctx.arc(toX, toY, cr, -Math.PI / 2, angTo)
+    ctx.arc(UI_CX, UI_CY, R, angTo, angBi)
+    ctx.arc(biX, biY, cr, angBi, Math.PI)
+    ctx.arc(tiX, tiY, cr, Math.PI, Math.PI * 1.5)
+  }
+  ctx.closePath()
   ctx.fillStyle = fill
-  ctx.beginPath()
-  ctx.roundRect(x0, y0, x1 - x0, y1 - y0, r)
   ctx.fill()
-
   ctx.strokeStyle = stroke
   ctx.lineWidth = 1.6
-  ctx.beginPath()
-  ctx.roundRect(x0 + 0.8, y0 + 0.8, x1 - x0 - 1.6, y1 - y0 - 1.6, r)
-  ctx.stroke()
-
-  /* Crisp outer circular border along the clipped arc inside card X span */
-  ctx.beginPath()
-  ctx.roundRect(x0, y0, x1 - x0, y1 - y0, r)
-  ctx.clip()
-  ctx.strokeStyle = stroke
-  ctx.lineWidth = 1.6
-  ctx.beginPath()
-  ctx.arc(UI_CX, UI_CY, clipR - 0.8, 0, Math.PI * 2)
   ctx.stroke()
   ctx.restore()
 }
@@ -1905,22 +1928,22 @@ function renderNothingGlyph(
     ctx.fill()
   }
 
-  /* Two circle-conforming Nothing OS bottom cards */
-  drawNothingCurvedCardCanvas(ctx, 32, 236, 174, 348, th.cardRadius, 168, th.surface, th.border)
-  drawNothingCurvedCardCanvas(ctx, 186, 236, 328, 348, th.cardRadius, 168, th.surface, th.border)
+  /* Two mirror-symmetric circle-conforming Nothing OS bottom cards */
+  drawNothingCurvedCardCanvas(ctx, 'left', 234, 174, th.cardRadius, 168, th.surface, th.border)
+  drawNothingCurvedCardCanvas(ctx, 'right', 234, 186, th.cardRadius, 168, th.surface, th.border)
 
-  /* Left Card: GEAR + accent dot + huge Ndot gear digit */
+  /* Left Card: GEAR + accent dot + optically centered Ndot gear digit */
   if (c.showGear) {
     const isN = p.prevGear === 0
     ctx.save()
-    ctx.font = `600 13px ${ff}`
+    ctx.font = `600 12px ${ff}`
     ctx.fillStyle = th.dim
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
-    ctx.fillText('GEAR', 70, 254)
+    ctx.fillText('GEAR', 56, 252)
     ctx.fillStyle = isN ? th.ok : cut && cutBright ? th.text : th.accent
     ctx.beginPath()
-    ctx.arc(156, 254, 5, 0, Math.PI * 2)
+    ctx.arc(158, 252, 4.2, 0, Math.PI * 2)
     ctx.fill()
     ctx.restore()
 
@@ -1928,40 +1951,40 @@ function renderNothingGlyph(
     if (cut && !cutBright) gearCol = th.err
     else if (anim.gearAnim > 0.15) gearCol = lerpColor(th.text, th.accent, anim.gearAnim * 0.65)
     const gStr = gearText(p.prevGear)
-    const gPitch = clamp(Math.round(8 * tl7.gearMul), 4, 13)
+    const gPitch = clamp(Math.round(7 * tl7.gearMul), 4, 11)
     const gDotR = clamp(Math.round(3 * tl7.gearMul), 2, 5)
     const gw = measureNdotBmpW(gStr, gPitch, gDotR)
     const gh = 6 * gPitch + gDotR * 2
-    drawNdotBmpStr(ctx, Math.round(132 - gw / 2) + tl7.gearDx, Math.round(298 - gh / 2) + tl7.gearDy, gStr, gPitch, gDotR, gearCol)
+    drawNdotBmpStr(ctx, Math.round(124 - gw / 2) + tl7.gearDx, Math.round(296 - gh / 2) + tl7.gearDy, gStr, gPitch, gDotR, gearCol)
   }
 
-  /* Right Card: Widget label + REC + Widget value + HB icon */
+  /* Right Card: Widget label + REC (same y=252 row) + Widget value + HB circle (x=198 axis) */
   ctx.save()
   if (c.showWidget) {
-    ctx.font = `600 13px ${ff}`
+    ctx.font = `600 12px ${ff}`
     ctx.fillStyle = th.dim
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
-    ctx.fillText(wBase7.label === 'MOTO HRS' ? 'HOURS' : wBase7.label, 198 + tl7.widDx, 254 + tl7.widDy)
+    ctx.fillText(wBase7.label === 'MOTO HRS' ? 'HOURS' : wBase7.label, 198 + tl7.widDx, 252 + tl7.widDy)
 
-    ctx.font = `700 ${Math.round(22 * tl7.widMul)}px ${ff}`
+    ctx.font = `700 ${Math.round(21 * tl7.widMul)}px ${ff}`
     ctx.fillStyle = wBase7.color === th.err ? th.err : th.text
-    ctx.fillText(fmtWidText(c, wBase7.text, rpmShown7, spdInt7, p.prevGear, stats), 198 + tl7.widDx, 286 + tl7.widDy)
+    ctx.fillText(fmtWidText(c, wBase7.text, rpmShown7, spdInt7, p.prevGear, stats), 198 + tl7.widDx, 285 + tl7.widDy)
   }
 
   const recBlink = Math.sin(anim.timeSec * 4) >= 0
   ctx.fillStyle = c.logAuto ? (recBlink ? th.err : lerpColor(th.surface, th.err, 0.45)) : th.track
   ctx.beginPath()
-  ctx.arc(268, 254, 4.5, 0, Math.PI * 2)
+  ctx.arc(270, 252, 4.2, 0, Math.PI * 2)
   ctx.fill()
-  ctx.font = `700 11px ${ff}`
+  ctx.font = `600 10px ${ff}`
   ctx.fillStyle = c.logAuto ? th.text : th.dim
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
-  ctx.fillText('REC', 277, 254.5)
+  ctx.fillText('REC', 278, 252.5)
 
   if (c.showHb) {
-    drawHeadlightIcon(ctx, 216 + tl7.hbDx, 316 + tl7.hbDy, 1.05, p.prevHb ? th.hb : lerpColor(th.surface, th.dim, 0.32))
+    drawHeadlightIcon(ctx, 206 + tl7.hbDx, 319 + tl7.hbDy, 1.0, p.prevHb ? th.hb : lerpColor(th.surface, th.dim, 0.32))
   }
   ctx.restore()
 }

@@ -2606,7 +2606,8 @@ static bool updatePixelRetro(Tft &tft, const ClusterSnapshot &snap,
 }
 
 /* ==================== THEME 7: NOTHING GLYPH XL ==================== */
-/* Draws one circle-conforming Nothing OS lower card using clip-aware integer-first SDF. */
+/* Draws one circle-conforming Nothing OS lower card using clip-aware integer-first SDF
+ * with smooth-max corner fillets where the card meets the outer circular bezel. */
 static void drawNothingCurvedCard(Tft &tft, int x0, int y0, int x1, int y1,
                                   float cornerR, float outerClipR,
                                   uint16_t fillCol, uint16_t borderCol,
@@ -2626,12 +2627,16 @@ static void drawNothingCurvedCard(Tft &tft, int x0, int y0, int x1, int y1,
   const lgfx::swap565_t fSw = toSwap565(fillCol);
   const lgfx::swap565_t bSw = toSwap565(borderCol);
   const lgfx::swap565_t bgSw = toSwap565(bgCol);
+  const float cr = constrain(cornerR, 2.0f, 22.0f);
+  const float kSmooth = max(4.0f, cr * 1.45f);
+  const float invK = 1.0f / kSmooth;
   const int cx2 = x0 + x1;
   const int cy2 = y0 + y1;
-  const int r2 = (int)lroundf(cornerR * 2.0f);
+  const int r2 = (int)lroundf(cr * 2.0f);
   const int hx2 = (x1 - x0) - r2;
   const int hy2 = (y1 - y0) - r2;
-  const int rInSq = (int)((outerClipR - 2.0f) * (outerClipR - 2.0f));
+  const float rIn = outerClipR - kSmooth - 2.0f;
+  const int rInSq = (rIn > 0.0f) ? (int)(rIn * rIn) : 0;
   const int rOutSq = (int)((outerClipR + 1.0f) * (outerClipR + 1.0f));
   uint8_t bufIdx = 0;
 
@@ -2650,6 +2655,7 @@ static void drawNothingCurvedCard(Tft &tft, int x0, int y0, int x1, int y1,
         continue;
       }
       const int qx2 = abs(x * 2 - cx2) - hx2;
+      float dBox;
       if (qx2 <= 0 || qy2 <= 0) {
         const int dBox2 = ((qx2 > qy2) ? qx2 : qy2) - r2;
         if (dBox2 > 0) {
@@ -2660,23 +2666,24 @@ static void drawNothingCurvedCard(Tft &tft, int x0, int y0, int x1, int y1,
           row[i] = (dBox2 <= -4) ? fSw : bSw;
           continue;
         }
-        const float dBox = 0.5f * (float)dBox2;
-        const float dCirc = sqrtf((float)distSq) - outerClipR;
-        const float d = (dCirc > dBox) ? dCirc : dBox;
-        row[i] = (d <= -1.6f) ? fSw : (d <= 0.3f) ? bSw : bgSw;
-        continue;
-      }
-      const float dBox = 0.5f * sqrtf((float)(qx2 * qx2 + qy2Sq)) - cornerR;
-      if (dBox > 0.3f) {
-        row[i] = bgSw;
-        continue;
-      }
-      float d = dBox;
-      if (distSq >= rInSq) {
-        const float dCirc = sqrtf((float)distSq) - outerClipR;
-        if (dCirc > d) {
-          d = dCirc;
+        dBox = 0.5f * (float)dBox2;
+      } else {
+        dBox = 0.5f * sqrtf((float)(qx2 * qx2 + qy2Sq)) - cr;
+        if (dBox > 0.3f) {
+          row[i] = bgSw;
+          continue;
         }
+        if (distSq < rInSq) {
+          row[i] = (dBox <= -1.6f) ? fSw : bSw;
+          continue;
+        }
+      }
+      const float dCirc = sqrtf((float)distSq) - outerClipR;
+      const float diff = fabsf(dCirc - dBox);
+      float d = (dCirc > dBox) ? dCirc : dBox;
+      if (diff < kSmooth) {
+        const float h = (kSmooth - diff) * invK;
+        d += h * h * kSmooth * 0.25f;
       }
       row[i] = (d <= -1.6f) ? fSw : (d <= 0.3f) ? bSw : bgSw;
     }
@@ -2696,20 +2703,20 @@ static void drawNothingChrome(Tft &tft) {
     tft.fillCircle(x, 224, 1, th.border);
   }
 
-  /* Two circle-conforming Nothing OS bottom cards */
+  /* Two mirror-symmetric circle-conforming Nothing OS bottom cards (no outer kink) */
   const float cardR = (float)th.cardRadius;
-  drawNothingCurvedCard(tft, 32, 236, 174, 348, cardR, 168.0f, th.surface,
+  drawNothingCurvedCard(tft, 14, 234, 174, 354, cardR, 168.0f, th.surface,
                         th.border, th.bg);
-  drawNothingCurvedCard(tft, 186, 236, 328, 348, cardR, 168.0f, th.surface,
+  drawNothingCurvedCard(tft, 186, 234, 346, 354, cardR, 168.0f, th.surface,
                         th.border, th.bg);
 
-  /* Static GEAR label inside left card */
+  /* Static GEAR label inside left card (exact same y=252 baseline & size as HOURS) */
   if (g_ui.showGear) {
     tft.loadFont(getUiSmoothSmallFont());
-    tft.setTextSize(0.66f);
+    tft.setTextSize(0.62f);
     tft.setTextColor((uint16_t)th.dim, (uint16_t)th.surface);
     tft.setTextDatum(lgfx::middle_left);
-    tft.drawString("GEAR", 70, 254);
+    tft.drawString("GEAR", 56, 252);
     tft.unloadFont();
   }
 }
@@ -2741,10 +2748,10 @@ static void drawNothingGearNdot(Tft &tft, int gear, bool cut, uint8_t cutPhase,
   const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
   const bool isN = (gear == 0);
 
-  /* Accent dot at top-right of left card */
+  /* Accent dot at top-right of left card (same y=252 row as GEAR / HOURS / REC) */
   const uint16_t dotCol =
       isN ? th.ok : (cut && cutPhase == 0 ? th.text : th.accent);
-  tft.fillCircle(156, 254, 5, dotCol);
+  tft.fillCircle(158, 252, 4, dotCol);
 
   uint16_t glyphCol = th.text;
   if (cut && cutPhase != 0) {
@@ -2753,10 +2760,10 @@ static void drawNothingGearNdot(Tft &tft, int gear, bool cut, uint8_t cutPhase,
     glyphCol = uiColorLerp565(th.text, th.accent, (uint8_t)(animTick * 24u));
   }
 
-  const int16_t gPitch = (int16_t)constrain((int)lroundf(8.0f * tl.gearMul), 4, 12);
+  const int16_t gPitch = (int16_t)constrain((int)lroundf(7.0f * tl.gearMul), 4, 11);
   const int16_t gDotR = (int16_t)constrain((int)lroundf(3.0f * tl.gearMul), 2, 5);
-  const uint16_t gwBox = (uint16_t)constrain(6 * gPitch + gDotR * 2 + 6, 32, 76);
-  const uint16_t ghBox = (uint16_t)constrain(6 * gPitch + gDotR * 2 + 8, 36, 86);
+  const uint16_t gwBox = (uint16_t)constrain(5 * gPitch + gDotR * 2 + 6, 32, 72);
+  const uint16_t ghBox = (uint16_t)constrain(6 * gPitch + gDotR * 2 + 6, 36, 80);
   if (!ensureThemeSpr(tft, g_gearSpr, gwBox, ghBox, nullptr)) {
     return;
   }
@@ -2772,8 +2779,8 @@ static void drawNothingGearNdot(Tft &tft, int gear, bool cut, uint8_t cutPhase,
   const int16_t gh = 6 * gPitch + gDotR * 2;
   drawNdotBmpStr(spr, ((int16_t)gwBox - gw) / 2, ((int16_t)ghBox - gh) / 2,
                  gbuf, gPitch, gDotR, kCol);
-  spr.pushSprite(&tft, clampPos(132 - (int16_t)(gwBox / 2) + tl.gearDx, gwBox),
-                 clampPos(298 - (int16_t)(ghBox / 2) + tl.gearDy, ghBox));
+  spr.pushSprite(&tft, clampPos(124 - (int16_t)(gwBox / 2) + tl.gearDx, gwBox),
+                 clampPos(296 - (int16_t)(ghBox / 2) + tl.gearDy, ghBox));
 }
 
 static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
@@ -2895,26 +2902,26 @@ static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
       const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
       const char *shortLbl =
           (strcmp(wlbl, "MOTO HRS") == 0) ? "HOURS" : wlbl;
-      const int16_t lx = clampPos(196 + tl.widDx, 66);
-      const int16_t ly = clampPos(244 + tl.widDy, 18);
-      tft.fillRect(lx, ly, 66, 18, th.surface);
+      const int16_t lx = clampPos(198 + tl.widDx, 64);
+      const int16_t ly = clampPos(243 + tl.widDy, 18);
+      tft.fillRect(lx, ly, 64, 18, th.surface);
       tft.loadFont(getUiSmoothSmallFont());
       tft.setTextSize(0.62f);
       tft.setTextColor((uint16_t)th.dim, (uint16_t)th.surface);
       tft.setTextDatum(lgfx::middle_left);
-      tft.drawString(shortLbl, lx + 2, ly + 10);
+      tft.drawString(shortLbl, lx, ly + 9);
       tft.unloadFont();
 
-      paintSprText(tft, g_widSpr, clampPos(196 + tl.widDx, 102),
+      paintSprText(tft, g_widSpr, clampPos(198 + tl.widDx, 102),
                    clampPos(272 + tl.widDy, 26), 102, 26, sp->smallVlw,
-                   0.96f * tl.widMul, wbuf, valCol, th.surface,
-                   lgfx::middle_left, 2);
+                   0.94f * tl.widMul, wbuf, valCol, th.surface,
+                   lgfx::middle_left, 0);
       strncpy(g_lastWid, wbuf, sizeof(g_lastWid) - 1);
       g_lastWidCol = valCol;
     }
   }
 
-  /* REC indicator inside right card */
+  /* REC indicator inside right card (smooth font aligned on y=252 with HOURS/GEAR) */
   if (force || snap.recActive != g_lastRec ||
       (snap.recActive && recPulse != g_lastRecPulse)) {
     const uint16_t rDot =
@@ -2922,17 +2929,22 @@ static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
             ? ((recPulse < 2) ? th.err : uiColorLerp565(th.surface, th.err, 120))
             : th.track;
     const uint16_t rTxt = snap.recActive ? th.text : th.dim;
-    tft.fillRect(262, 244, 46, 18, th.surface);
-    tft.fillCircle(268, 254, 4, rDot);
-    drawTinyLabel(tft, 277, 254, "REC", rTxt, th.surface, lgfx::middle_left);
+    tft.fillRect(264, 243, 48, 18, th.surface);
+    tft.fillCircle(270, 252, 4, rDot);
+    tft.loadFont(getUiSmoothSmallFont());
+    tft.setTextSize(0.50f);
+    tft.setTextColor((uint16_t)rTxt, (uint16_t)th.surface);
+    tft.setTextDatum(lgfx::middle_left);
+    tft.drawString("REC", 278, 252);
+    tft.unloadFont();
   }
 
-  /* HB icon inside right card */
+  /* HB circle indicator aligned on the x=198 content axis inside right card */
   if (g_ui.showHb && (force || snap.hb != g_lastHb)) {
     const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
-    const int16_t hbx = clampPos(216 + tl.hbDx - 16, 32) + 16;
-    const int16_t hby = clampPos(316 + tl.hbDy - 12, 24) + 12;
-    tft.fillRect(hbx - 18, hby - 12, 34, 24, th.surface);
+    const int16_t hbx = clampPos(206 + tl.hbDx - 12, 24) + 12;
+    const int16_t hby = clampPos(319 + tl.hbDy - 12, 24) + 12;
+    tft.fillRect(hbx - 12, hby - 12, 24, 24, th.surface);
     uiDrawIconHighBeam(tft, hbx, hby,
                        snap.hb ? th.hb : uiColorLerp565(th.surface, th.dim, 80),
                        th.surface);
