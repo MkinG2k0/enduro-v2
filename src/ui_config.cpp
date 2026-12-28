@@ -2,9 +2,12 @@
 
 #include <EEPROM.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 
-/* GC9B72 360×360 — preset from Enduro Studio (v21) */
+#include "stats.h"
+
+/* GC9B72 360×360 — preset from Enduro Studio (v22) */
 static const UiCfg kUiDefaults = {
     12000, 5000, 8000, 1000, 165, 15, 220.0f, 260.0f, 3.5f, 2.0f,
     false /* rev */, false /* sym */, false, true /* ticks */, true, true, true,
@@ -30,9 +33,11 @@ static const UiCfg kUiDefaults = {
     15 /* serviceIntHr */, true /* bootLogo */, true /* logAuto */,
     2 /* logHz */,
     /* v20: visual theme & smooth animations */
-    THEME_CLASSIC /* themeId */, true /* smoothAnim */,
+    THEME_NOTHING_GLYPH /* themeId */, true /* smoothAnim */,
     /* v21: per-theme custom overrides (all disabled = built-in defaults) */
     {},
+    /* v22: custom text templates */
+    "${value_1} RPM", "", "", "",
 };
 
 UiCfg g_ui = kUiDefaults;
@@ -40,9 +45,10 @@ UiCfg g_ui = kUiDefaults;
 static constexpr int kEepromBase = 0;
 static constexpr uint16_t kEepromMagic = 0xE201;
 static constexpr uint8_t kEepromVerV19 = 19;
-static constexpr uint8_t kEepromVerPrev = 20; /* v20 -> v21 migration */
-static constexpr uint8_t kEepromVer = 21;     /* v21: themeCustom[7] */
-static constexpr size_t kEepromBytes = 768;
+static constexpr uint8_t kEepromVerV20 = 20;
+static constexpr uint8_t kEepromVerPrev = 21; /* v21 -> v22 migration */
+static constexpr uint8_t kEepromVer = 22;     /* v22: custom text templates */
+static constexpr size_t kEepromBytes = 1024;
 
 struct EepromUiHdr {
   uint16_t magic;
@@ -166,7 +172,7 @@ void uiCfgSanitize(UiCfg &c) {
   }
   /* v20 */
   if (c.themeId >= THEME_COUNT) {
-    c.themeId = THEME_CLASSIC;
+    c.themeId = THEME_NOTHING_GLYPH;
   }
   /* v21 */
   for (uint8_t i = 0; i < THEME_COUNT - 1; i++) {
@@ -192,6 +198,105 @@ void uiCfgSanitize(UiCfg &c) {
     ov.gearPct = clPct(ov.gearPct);
     ov.widPct = clPct(ov.widPct);
   }
+  /* v22: guarantee NUL-terminated printable ASCII templates */
+  auto cleanStr = [](char *s, size_t cap) {
+    s[cap - 1] = 0;
+    for (size_t i = 0; s[i] != 0; i++) {
+      const uint8_t ch = (uint8_t)s[i];
+      if (ch < 32 || ch > 126) {
+        s[i] = ' ';
+      }
+    }
+  };
+  cleanStr(c.fmtRpm, sizeof(c.fmtRpm));
+  cleanStr(c.fmtSpd, sizeof(c.fmtSpd));
+  cleanStr(c.fmtGear, sizeof(c.fmtGear));
+  cleanStr(c.fmtWid, sizeof(c.fmtWid));
+}
+
+void uiFormatTemplate(const char *tmpl, const char *primary, int rpm, int speed,
+                      int gear, const StatsView *stats, const char *widVal,
+                      char *out, size_t cap) {
+  if (out == nullptr || cap == 0) {
+    return;
+  }
+  if (tmpl == nullptr || tmpl[0] == 0) {
+    strncpy(out, primary ? primary : "", cap - 1);
+    out[cap - 1] = 0;
+    return;
+  }
+  size_t w = 0;
+  const char *p = tmpl;
+  while (*p && w + 1 < cap) {
+    if (p[0] == '$' && p[1] == '{') {
+      const char *end = strchr(p + 2, '}');
+      if (end != nullptr) {
+        char tok[16];
+        const size_t tlen = (size_t)(end - (p + 2));
+        const size_t cpy = (tlen < sizeof(tok) - 1) ? tlen : (sizeof(tok) - 1);
+        memcpy(tok, p + 2, cpy);
+        tok[cpy] = 0;
+
+        char val[24];
+        val[0] = 0;
+        const int rpmQ = (max(0, rpm) / 50) * 50;
+        const int spdC = constrain(speed, 0, 999);
+        if (strcasecmp(tok, "value_1") == 0 || strcasecmp(tok, "value") == 0 ||
+            strcasecmp(tok, "val") == 0 || strcasecmp(tok, "v") == 0) {
+          strncpy(val, primary ? primary : "", sizeof(val) - 1);
+          val[sizeof(val) - 1] = 0;
+        } else if (strcasecmp(tok, "rpm") == 0) {
+          snprintf(val, sizeof(val), "%d", rpmQ);
+        } else if (strcasecmp(tok, "rpm_k") == 0) {
+          const int tenths = (rpmQ + 50) / 100;
+          snprintf(val, sizeof(val), "%d.%d", tenths / 10, tenths % 10);
+        } else if (strcasecmp(tok, "spd") == 0 || strcasecmp(tok, "speed") == 0) {
+          snprintf(val, sizeof(val), "%d", spdC);
+        } else if (strcasecmp(tok, "gear") == 0) {
+          val[0] = (gear < 0 || gear > 6) ? '-' : (gear == 0 ? 'N' : (char)('0' + gear));
+          val[1] = 0;
+        } else if (strcasecmp(tok, "wid") == 0 || strcasecmp(tok, "widget") == 0) {
+          strncpy(val, widVal ? widVal : "", sizeof(val) - 1);
+          val[sizeof(val) - 1] = 0;
+        } else if (stats != nullptr) {
+          if (strcasecmp(tok, "hrs") == 0 || strcasecmp(tok, "hours") == 0) {
+            const uint32_t t = stats->engineSec / 360u;
+            snprintf(val, sizeof(val), "%lu.%lu", (unsigned long)(t / 10u),
+                     (unsigned long)(t % 10u));
+          } else if (strcasecmp(tok, "odo") == 0) {
+            snprintf(val, sizeof(val), "%lu",
+                     (unsigned long)(stats->odoMeters / 1000u));
+          } else if (strcasecmp(tok, "tripa") == 0) {
+            const uint32_t hm = stats->tripAMeters / 100u;
+            snprintf(val, sizeof(val), "%lu.%lu", (unsigned long)(hm / 10u),
+                     (unsigned long)(hm % 10u));
+          } else if (strcasecmp(tok, "tripb") == 0) {
+            const uint32_t hm = stats->tripBMeters / 100u;
+            snprintf(val, sizeof(val), "%lu.%lu", (unsigned long)(hm / 10u),
+                     (unsigned long)(hm % 10u));
+          } else if (strcasecmp(tok, "maxspd") == 0) {
+            snprintf(val, sizeof(val), "%u", (unsigned)stats->maxSpeedKmh);
+          } else if (strcasecmp(tok, "svc") == 0) {
+            if (stats->svcDue) {
+              strncpy(val, "DUE!", sizeof(val) - 1);
+              val[sizeof(val) - 1] = 0;
+            } else {
+              const uint32_t rt = (uint32_t)stats->svcRemSec / 360u;
+              snprintf(val, sizeof(val), "%lu.%lu", (unsigned long)(rt / 10u),
+                       (unsigned long)(rt % 10u));
+            }
+          }
+        }
+        for (size_t i = 0; val[i] && w + 1 < cap; i++) {
+          out[w++] = val[i];
+        }
+        p = end + 1;
+        continue;
+      }
+    }
+    out[w++] = *p++;
+  }
+  out[w] = 0;
 }
 
 void uiCfgReset() { g_ui = kUiDefaults; }
@@ -220,8 +325,27 @@ bool uiCfgLoad() {
     return true;
   }
 
-  /* Seamless v20 → v21 migration (keeps all v20 settings, zeroes themeCustom) */
+  /* Seamless v21 → v22 migration (keeps all v21 settings + custom themes) */
   if (hdr.ver == kEepromVerPrev) {
+    static constexpr size_t kV21Size = offsetof(UiCfg, fmtRpm);
+    UiCfg cfg = kUiDefaults;
+    uint8_t *dst = reinterpret_cast<uint8_t *>(&cfg);
+    for (size_t i = 0; i < kV21Size; i++) {
+      dst[i] = EEPROM.read(cfgAddr + (int)i);
+    }
+    uint16_t stored = 0;
+    EEPROM.get(cfgAddr + (int)kV21Size, stored);
+    const uint16_t expect = crc16(dst, kV21Size);
+    if (stored != expect) {
+      return false;
+    }
+    uiCfgSanitize(cfg);
+    g_ui = cfg;
+    return true;
+  }
+
+  /* Seamless v20 → v22 migration (keeps all v20 settings, zeroes themeCustom) */
+  if (hdr.ver == kEepromVerV20) {
     static constexpr size_t kV20Size = offsetof(UiCfg, themeCustom);
     UiCfg cfg = kUiDefaults;
     uint8_t *dst = reinterpret_cast<uint8_t *>(&cfg);

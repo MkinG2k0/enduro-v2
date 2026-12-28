@@ -9,7 +9,7 @@ import {
   parseStatsLine,
   parseUiDumpLines,
 } from './serial'
-import { DEFAULTS, DEFAULT_STATS, THEME_OPTIONS, diffConfigKeys } from './types'
+import { DEFAULTS, DEFAULT_STATS, THEME_OPTIONS, diffConfigKeys, formatUiTemplate } from './types'
 import { exportCppDefaults, exportJsonConfig, parseJsonConfig } from './exportCpp'
 import { formatWidgetPreview } from './renderCluster'
 import { getThemeBoxes, getThemeStyle } from './renderThemes'
@@ -240,5 +240,29 @@ describe('Enduro v20 Serial Protocol, Themes & Sync', () => {
     expect(scaled.speed?.cy).toBeCloseTo((base.speed?.cy ?? 0) + 15, 2)
     expect(scaled.speed?.w).toBeCloseTo((base.speed?.w ?? 0) * 1.4, 2)
     expect(scaled.speed?.h).toBeCloseTo((base.speed?.h ?? 0) * 1.4, 2)
+  })
+
+  it('expands v22 text templates and roundtrips fmtRpm/fmtSpd/fmtGear/fmtWid with spaces', () => {
+    expect(formatUiTemplate('${value_1} RPM', '3900', 3900, 72, 3, DEFAULT_STATS, '12.4 H')).toBe('3900 RPM')
+    expect(formatUiTemplate('${rpm_k}k / ${spd}', '3900', 3900, 72, 3, DEFAULT_STATS, '12.4 H')).toBe('3.9k / 72')
+    expect(formatUiTemplate('ODO ${odo} A ${tripA}', '12.4 H', 3900, 72, 0, DEFAULT_STATS, '12.4 H')).toBe('ODO 1420 A 45.2')
+
+    const custom = {
+      ...DEFAULTS,
+      fmtRpm: '${value_1} RPM',
+      fmtSpd: '${value_1} KM/H',
+      fmtGear: 'G${value_1}',
+      fmtWid: '${hrs}H ${tripA}',
+    }
+    const uiLines = buildUiLines(custom)
+    for (const l of uiLines) {
+      expect(l.length).toBeLessThan(150)
+    }
+    const parsed = parseUiDumpLines(uiLines.map((l) => l.replace(/^UI /, 'UIK ')))
+    expect(diffConfigKeys(custom, parsed)).toEqual([])
+    expect(parsed.fmtRpm).toBe('${value_1} RPM')
+    expect(parsed.fmtSpd).toBe('${value_1} KM/H')
+    expect(parsed.fmtGear).toBe('G${value_1}')
+    expect(parsed.fmtWid).toBe('${hrs}H ${tripA}')
   })
 })

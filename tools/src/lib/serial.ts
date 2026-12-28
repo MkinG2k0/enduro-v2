@@ -13,6 +13,19 @@ import {
   formatHex565,
 } from './types'
 
+export function encodeFmtStr(s: string | undefined, maxLen = 19): string {
+  const clean = (s ?? '').replace(/[^\x20-\x7e]/g, '').slice(0, maxLen)
+  return clean.replace(/[% =]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'))
+}
+
+export function decodeFmtStr(raw: string, maxLen = 19): string {
+  const decoded = raw.replace(/%([0-9a-fA-F]{2})/g, (_m, hex: string) => {
+    const code = parseInt(hex, 16)
+    return code >= 32 && code <= 126 ? String.fromCharCode(code) : ''
+  })
+  return decoded.replace(/[^\x20-\x7e]/g, '').slice(0, maxLen)
+}
+
 /* Every emitted command line stays well under firmware kLineMax (160 chars). */
 export function buildUiLines(c: ClusterConfig): string[] {
   const b = (v: boolean) => (v ? 1 : 0)
@@ -38,6 +51,8 @@ export function buildUiLines(c: ClusterConfig): string[] {
     `UI nightAutoHb=${b(c.nightAutoHb)} showWidget=${b(c.showWidget)} widgetMode=${c.widgetMode} widgetX=${c.widgetX}`,
     `UI widgetY=${c.widgetY} szWidget=${c.szWidget} serviceIntHr=${c.serviceIntHr} bootLogo=${b(c.bootLogo)}`,
     `UI logAuto=${b(c.logAuto)} logHz=${c.logHz} themeId=${c.themeId} smoothAnim=${b(c.smoothAnim)}`,
+    `UI fmtRpm=${encodeFmtStr(c.fmtRpm, 19)} fmtSpd=${encodeFmtStr(c.fmtSpd, 19)}`,
+    `UI fmtGear=${encodeFmtStr(c.fmtGear, 15)} fmtWid=${encodeFmtStr(c.fmtWid, 19)}`,
   ]
 }
 
@@ -158,6 +173,10 @@ const KEY_MAP: Record<string, keyof ClusterConfig> = {
   logHz: 'logHz',
   themeId: 'themeId',
   smoothAnim: 'smoothAnim',
+  fmtRpm: 'fmtRpm',
+  fmtSpd: 'fmtSpd',
+  fmtGear: 'fmtGear',
+  fmtWid: 'fmtWid',
 }
 
 export function parseKvTokens(line: string): Record<string, string> {
@@ -244,6 +263,9 @@ export function parseUiDumpLines(lines: string[]): ClusterConfig {
       const defVal = DEFAULTS[target]
       if (typeof defVal === 'boolean') {
         res[target] = raw === '1' || raw.toLowerCase() === 'true'
+      } else if (typeof defVal === 'string') {
+        const maxLen = target === 'fmtGear' ? 15 : 19
+        res[target] = decodeFmtStr(raw, maxLen)
       } else if (raw.startsWith('0x') || raw.startsWith('0X')) {
         res[target] = parseInt(raw, 16) & 0xffff
       } else {

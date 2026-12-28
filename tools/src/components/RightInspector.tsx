@@ -48,6 +48,7 @@ import {
   DiagTelemetry,
   FONT_OPTIONS,
   PALETTE_FIELDS,
+  PreviewState,
   SelectionId,
   THEME_COLOR_FIELDS,
   THEME_HARMONY_PRESETS,
@@ -58,15 +59,18 @@ import {
   ThemeOverride,
   WIDGET_OPTIONS,
   formatHex565,
+  formatUiTemplate,
   hexToRgb565,
   rgb565ToHex,
   wheelCircumferenceM,
 } from '@/lib/types'
+import { formatWidgetPreview } from '@/lib/renderCluster'
 import { getBaseThemeStyle } from '@/lib/renderThemes'
 import { cn } from '@/lib/utils'
 
 interface RightInspectorProps {
   config: ClusterConfig
+  preview: PreviewState
   selected: SelectionId
   onChange: (patch: Partial<ClusterConfig>, commit?: boolean) => void
   onSelect: (id: SelectionId) => void
@@ -128,6 +132,7 @@ const META: Record<SelectionId, { title: string; subtitle: string; icon: typeof 
 
 export function RightInspector({
   config,
+  preview,
   selected,
   onChange,
   onSelect,
@@ -360,6 +365,28 @@ export function RightInspector({
                   <ColorRow label="Цвет текста" value={config.colText} onChange={(v) => onChange({ colText: v })} />
                 </>
               )}
+              <Separator />
+              <TextTemplateEditor
+                value={config.fmtSpd}
+                maxLen={19}
+                placeholder="По умолчанию: ${value_1}"
+                previewText={formatUiTemplate(
+                  config.fmtSpd || '${value_1}',
+                  String(Math.round(preview.prevSpd)),
+                  preview.prevRpm,
+                  preview.prevSpd,
+                  preview.prevGear,
+                  stats,
+                  formatWidgetPreview(config.widgetMode, stats, config).text,
+                )}
+                presets={[
+                  { label: 'Только цифры', tmpl: '' },
+                  { label: '72 KM/H', tmpl: '${value_1} KM/H' },
+                  { label: '72 km/h', tmpl: '${value_1} km/h' },
+                ]}
+                tokens={['${value_1}', '${spd}', '${rpm}', '${gear}', '${hrs}']}
+                onChange={(v) => onChange({ fmtSpd: v })}
+              />
             </>
           )}
 
@@ -423,6 +450,30 @@ export function RightInspector({
                   <ColorRow label="Вторичный цвет" value={config.colDim} onChange={(v) => onChange({ colDim: v })} />
                 </>
               )}
+              <Separator />
+              <TextTemplateEditor
+                value={config.fmtRpm}
+                maxLen={19}
+                placeholder="Напр.: ${value_1} RPM"
+                previewText={formatUiTemplate(
+                  config.fmtRpm || (config.themeId === 3 || config.themeId === 7 ? '${value_1} RPM' : '${value_1}'),
+                  String(Math.floor(Math.max(0, preview.prevRpm) / 50) * 50),
+                  preview.prevRpm,
+                  preview.prevSpd,
+                  preview.prevGear,
+                  stats,
+                  formatWidgetPreview(config.widgetMode, stats, config).text,
+                )}
+                presets={[
+                  { label: 'Авто (тема)', tmpl: '' },
+                  { label: '6500 RPM', tmpl: '${value_1} RPM' },
+                  { label: '6500', tmpl: '${value_1}' },
+                  { label: '6.5k RPM', tmpl: '${rpm_k}k RPM' },
+                  { label: 'RPM 6500', tmpl: 'RPM ${value_1}' },
+                ]}
+                tokens={['${value_1}', '${rpm}', '${rpm_k}', '${spd}', '${gear}']}
+                onChange={(v) => onChange({ fmtRpm: v })}
+              />
             </>
           )}
 
@@ -497,6 +548,28 @@ export function RightInspector({
                   <ColorRow label="Ошибка (-)" value={config.colErr} onChange={(v) => onChange({ colErr: v })} />
                 </>
               )}
+              <Separator />
+              <TextTemplateEditor
+                value={config.fmtGear}
+                maxLen={15}
+                placeholder="По умолчанию: ${value_1}"
+                previewText={formatUiTemplate(
+                  config.fmtGear || '${value_1}',
+                  preview.prevGear === 0 ? 'N' : String(preview.prevGear),
+                  preview.prevRpm,
+                  preview.prevSpd,
+                  preview.prevGear,
+                  stats,
+                  formatWidgetPreview(config.widgetMode, stats, config).text,
+                )}
+                presets={[
+                  { label: 'Авто (N/1..6)', tmpl: '' },
+                  { label: 'G3', tmpl: 'G${value_1}' },
+                  { label: '[3]', tmpl: '[${value_1}]' },
+                ]}
+                tokens={['${value_1}', '${gear}', '${rpm_k}']}
+                onChange={(v) => onChange({ fmtGear: v })}
+              />
             </>
           )}
 
@@ -571,6 +644,30 @@ export function RightInspector({
                   />
                 </>
               )}
+              <Separator />
+              <TextTemplateEditor
+                value={config.fmtWid}
+                maxLen={19}
+                placeholder="Авто по режиму виджета"
+                previewText={formatUiTemplate(
+                  config.fmtWid || '${value_1}',
+                  formatWidgetPreview(config.widgetMode, stats, config).text,
+                  preview.prevRpm,
+                  preview.prevSpd,
+                  preview.prevGear,
+                  stats,
+                  formatWidgetPreview(config.widgetMode, stats, config).text,
+                )}
+                presets={[
+                  { label: 'Авто (режим)', tmpl: '' },
+                  { label: '12.4 H', tmpl: '${hrs} H' },
+                  { label: 'A 45.2 km', tmpl: 'A ${tripA} km' },
+                  { label: 'ODO 1420', tmpl: 'ODO ${odo}' },
+                  { label: 'MAX 112', tmpl: 'MAX ${maxSpd}' },
+                ]}
+                tokens={['${value_1}', '${hrs}', '${odo}', '${tripA}', '${tripB}', '${maxSpd}', '${svc}', '${rpm}']}
+                onChange={(v) => onChange({ fmtWid: v })}
+              />
               <Separator />
               <SectionTitle>Сервисные напоминания</SectionTitle>
               <SliderRow
@@ -1155,6 +1252,94 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
     <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
       {children}
+    </div>
+  )
+}
+
+function TextTemplateEditor({
+  value,
+  maxLen,
+  placeholder,
+  previewText,
+  presets,
+  tokens,
+  onChange,
+}: {
+  value: string
+  maxLen: number
+  placeholder: string
+  previewText: string
+  presets: { label: string; tmpl: string }[]
+  tokens: string[]
+  onChange: (v: string) => void
+}) {
+  const clean = (raw: string) => raw.replace(/[^\x20-\x7e]/g, '').slice(0, maxLen)
+  const insertToken = (tok: string) => {
+    const next = clean(value ? `${value}${value.endsWith(' ') ? '' : ' '}${tok}` : tok)
+    onChange(next)
+  }
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <SectionTitle>Конструктор текста</SectionTitle>
+        {value && (
+          <button
+            type="button"
+            onClick={() => onChange('')}
+            className="text-[10px] text-zinc-400 hover:text-blue-400 cursor-pointer"
+          >
+            Сбросить
+          </button>
+        )}
+      </div>
+      <div className="space-y-1.5">
+        <Input
+          value={value}
+          maxLength={maxLen}
+          placeholder={placeholder}
+          onChange={(e) => onChange(clean(e.target.value))}
+          className="font-mono text-[11px]"
+        />
+        <div className="flex items-center justify-between rounded-md border border-[var(--border)] bg-[#0f1116] px-2.5 py-1 text-[10.5px]">
+          <span className="text-zinc-500">Предпросмотр:</span>
+          <span className="font-mono font-semibold text-zinc-100 truncate max-w-[170px]">{previewText || '—'}</span>
+        </div>
+      </div>
+      <div className="space-y-1">
+        <div className="text-[9.5px] text-zinc-500">Переменные (клик вставит):</div>
+        <div className="flex flex-wrap gap-1">
+          {tokens.map((tok) => (
+            <button
+              key={tok}
+              type="button"
+              onClick={() => insertToken(tok)}
+              className="rounded border border-[var(--border)] bg-zinc-900/70 hover:bg-blue-500/20 hover:border-blue-500/50 px-1.5 py-0.5 text-[10px] font-mono text-blue-300 transition-colors cursor-pointer"
+            >
+              {tok}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="space-y-1">
+        <div className="text-[9.5px] text-zinc-500">Быстрые шаблоны:</div>
+        <div className="flex flex-wrap gap-1">
+          {presets.map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => onChange(p.tmpl)}
+              className={cn(
+                'rounded-md border px-2 py-0.5 text-[10px] transition-colors cursor-pointer',
+                value === p.tmpl
+                  ? 'bg-blue-500/20 border-blue-500/50 text-blue-200'
+                  : 'bg-zinc-900/60 border-[var(--border)] text-zinc-400 hover:text-white',
+              )}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

@@ -318,24 +318,33 @@ void uiPaintSpeed(Tft &tft, int speedKmh) {
   if (!UI_SHOW_SPEED) {
     return;
   }
-  char buf[8];
+  char raw[8];
+  char buf[28];
   if (speedKmh < 0) {
     speedKmh = 0;
   }
   if (speedKmh > 999) {
     speedKmh = 999;
   }
-  itoa(speedKmh, buf, 10);
+  itoa(speedKmh, raw, 10);
+  if (g_ui.fmtSpd[0] != 0) {
+    uiFormatTemplate(g_ui.fmtSpd, raw, 0, speedKmh, -1, nullptr, g_lastWidText,
+                     buf, sizeof(buf));
+  } else {
+    strncpy(buf, raw, sizeof(buf) - 1);
+    buf[sizeof(buf) - 1] = 0;
+  }
+  const char *sample = (g_ui.fmtSpd[0] != 0) ? buf : "888";
 
   const SmoothFontPair *sp = getSmoothFontPair(g_ui.fontId);
   if (sp != nullptr) {
     /* Native 64px VLW: szSpeed=3.05 → ~1.52× (~97px smooth!), szSpeed=2.0 → 1.0× */
-    paintSmoothLabel(tft, g_spdSpr, g_spdSlot, sp->largeVlw, buf, "888",
-                     nullptr, UI_SPD_X, UI_SPD_Y, UI_FONT_SIZE_SPEED * 0.50f,
+    paintSmoothLabel(tft, g_spdSpr, g_spdSlot, sp->largeVlw, buf, sample,
+                     "888", UI_SPD_X, UI_SPD_Y, UI_FONT_SIZE_SPEED * 0.50f,
                      COL_TEXT, true);
   } else {
-    paintBitmapLabel(tft, g_spdSpr, g_spdSlot, uiFontFace(), buf, "999",
-                     nullptr, UI_SPD_X, UI_SPD_Y, UI_FONT_SIZE_SPEED, COL_TEXT,
+    paintBitmapLabel(tft, g_spdSpr, g_spdSlot, uiFontFace(), buf, sample,
+                     "999", UI_SPD_X, UI_SPD_Y, UI_FONT_SIZE_SPEED, COL_TEXT,
                      true);
   }
 }
@@ -344,19 +353,29 @@ void uiPaintRpmNum(Tft &tft, int rpm) {
   if (!UI_SHOW_RPM) {
     return;
   }
-  char buf[8];
-  itoa(rpm, buf, 10);
-  const char *sample = (UI_RPM_MAX >= 10000) ? "88888" : "8888";
+  char raw[12];
+  char buf[28];
+  itoa(rpm, raw, 10);
+  if (g_ui.fmtRpm[0] != 0) {
+    uiFormatTemplate(g_ui.fmtRpm, raw, rpm, 0, -1, nullptr, g_lastWidText, buf,
+                     sizeof(buf));
+  } else {
+    strncpy(buf, raw, sizeof(buf) - 1);
+    buf[sizeof(buf) - 1] = 0;
+  }
+  const char *sample =
+      (g_ui.fmtRpm[0] != 0) ? "88888 RPM"
+                            : ((UI_RPM_MAX >= 10000) ? "88888" : "8888");
 
   const SmoothFontPair *sp = getSmoothFontPair(g_ui.fontId);
   if (sp != nullptr) {
     /* Native 24px VLW: szRpm=0.8 → ~1.07× (1:1 crisp anti-aliased!) */
     paintSmoothLabel(tft, g_rpmSpr, g_rpmSlot, sp->smallVlw, buf, sample,
-                     nullptr, UI_RPM_X, UI_RPM_Y, UI_FONT_SIZE_RPM * 1.33f,
+                     buf, UI_RPM_X, UI_RPM_Y, UI_FONT_SIZE_RPM * 1.33f,
                      COL_DIM, false);
   } else {
     paintBitmapLabel(tft, g_rpmSpr, g_rpmSlot, uiFontFace(), buf, sample,
-                     nullptr, UI_RPM_X, UI_RPM_Y, UI_FONT_SIZE_RPM, COL_DIM,
+                     buf, UI_RPM_X, UI_RPM_Y, UI_FONT_SIZE_RPM, COL_DIM,
                      false);
   }
 }
@@ -365,29 +384,39 @@ void uiPaintGear(Tft &tft, int gear) {
   if (!UI_SHOW_GEAR) {
     return;
   }
-  char gbuf[2];
+  char raw[2];
+  char gbuf[24];
   uint16_t gcol = COL_OK;
   if (gear < 0 || gear > 6) {
-    gbuf[0] = '-';
-    gbuf[1] = 0;
+    raw[0] = '-';
+    raw[1] = 0;
     gcol = COL_ERR;
   } else if (gear == 0) {
-    gbuf[0] = 'N';
-    gbuf[1] = 0;
+    raw[0] = 'N';
+    raw[1] = 0;
     gcol = COL_ACCENT;
   } else {
-    gbuf[0] = (char)('0' + gear);
-    gbuf[1] = 0;
+    raw[0] = (char)('0' + gear);
+    raw[1] = 0;
+  }
+  if (g_ui.fmtGear[0] != 0) {
+    uiFormatTemplate(g_ui.fmtGear, raw, 0, 0, gear, nullptr, g_lastWidText,
+                     gbuf, sizeof(gbuf));
+  } else {
+    strncpy(gbuf, raw, sizeof(gbuf) - 1);
+    gbuf[sizeof(gbuf) - 1] = 0;
   }
 
   const SmoothFontPair *sp = getSmoothFontPair(g_ui.fontId);
   if (sp != nullptr) {
     /* Native 64px VLW: szGear=1.8 → 0.90× (~58px razor-sharp!) */
-    paintSmoothLabel(tft, g_gearSpr, g_gearSlot, sp->largeVlw, gbuf, "N", "8",
+    paintSmoothLabel(tft, g_gearSpr, g_gearSlot, sp->largeVlw, gbuf,
+                     g_ui.fmtGear[0] != 0 ? gbuf : "N", "8",
                      UI_GEAR_X, UI_GEAR_Y, UI_FONT_SIZE_GEAR * 0.50f, gcol,
                      false);
   } else {
-    paintBitmapLabel(tft, g_gearSpr, g_gearSlot, uiFontFace(), gbuf, "N", "8",
+    paintBitmapLabel(tft, g_gearSpr, g_gearSlot, uiFontFace(), gbuf,
+                     g_ui.fmtGear[0] != 0 ? gbuf : "N", "8",
                      UI_GEAR_X, UI_GEAR_Y, UI_FONT_SIZE_GEAR, gcol, false);
   }
 }
@@ -457,9 +486,16 @@ void uiPaintWidget(Tft &tft, uint8_t widgetMode, const StatsView &st) {
   if (!UI_SHOW_WIDGET) {
     return;
   }
-  char buf[24];
+  char raw[24];
+  char buf[28];
   uint16_t col = COL_DIM;
-  formatWidgetText(widgetMode, st, buf, sizeof(buf), col);
+  formatWidgetText(widgetMode, st, raw, sizeof(raw), col);
+  if (g_ui.fmtWid[0] != 0) {
+    uiFormatTemplate(g_ui.fmtWid, raw, 0, 0, -1, &st, raw, buf, sizeof(buf));
+  } else {
+    strncpy(buf, raw, sizeof(buf) - 1);
+    buf[sizeof(buf) - 1] = 0;
+  }
   if (g_widSlot.valid && col == g_lastWidCol &&
       strcmp(buf, g_lastWidText) == 0) {
     return;
@@ -471,7 +507,8 @@ void uiPaintWidget(Tft &tft, uint8_t widgetMode, const StatsView &st) {
   /* Always use crisp 8-bit anti-aliased small VLW for telemetry widget! */
   const SmoothFontPair *sp = getSmoothFontPair(g_ui.fontId);
   const uint8_t *wVlw = (sp != nullptr) ? sp->smallVlw : getUiSmoothSmallFont();
-  paintSmoothLabel(tft, g_widSpr, g_widSlot, wVlw, buf, "ODO 88888", "SVC DUE!",
+  paintSmoothLabel(tft, g_widSpr, g_widSlot, wVlw, buf,
+                   g_ui.fmtWid[0] != 0 ? buf : "ODO 88888", "SVC DUE!",
                    UI_WIDGET_X, UI_WIDGET_Y, UI_FONT_SIZE_WIDGET * 1.15f, col,
                    true);
 }

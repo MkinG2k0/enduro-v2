@@ -5,10 +5,15 @@ function fLit(n: number): string {
   return s.includes('.') ? `${s}f` : `${s}.0f`
 }
 
+function cStrLit(s: string | undefined, maxLen = 19): string {
+  const clean = (s ?? '').replace(/[^\x20-\x7e]/g, '').slice(0, maxLen).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+  return `"${clean}"`
+}
+
 export function exportCppDefaults(c: ClusterConfig): string {
   const now = new Date().toISOString()
   const b = (v: boolean) => (v ? 'true' : 'false')
-  return `/* Paste into src/ui_config.cpp kUiDefaults (v21) — ${now} */
+  return `/* Paste into src/ui_config.cpp kUiDefaults (v22) — ${now} */
 static const UiCfg kUiDefaults = {
     ${c.rpmMax}, ${c.rpmWarn}, ${c.rpmRed}, ${c.rpmDiv}, ${c.rOut}, ${c.thick},
     ${fLit(c.start)}, ${fLit(c.sweep)}, ${fLit(c.gap)}, ${fLit(c.step)},
@@ -51,6 +56,8 @@ ${([1, 2, 3, 4, 5, 6, 7] as CustomThemeId[])
   })
   .join('\n')}
     },
+    /* v22: custom text templates */
+    ${cStrLit(c.fmtRpm, 19)}, ${cStrLit(c.fmtSpd, 19)}, ${cStrLit(c.fmtGear, 15)}, ${cStrLit(c.fmtWid, 19)},
 };
 `
 }

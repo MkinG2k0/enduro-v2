@@ -312,6 +312,11 @@ export interface ClusterConfig {
   smoothAnim: boolean
   /* v21: full per-theme editor overrides (themes 1..7) */
   themeCustom: ThemeCustomMap
+  /* v22: custom text format templates (empty = theme default) */
+  fmtRpm: string
+  fmtSpd: string
+  fmtGear: string
+  fmtWid: string
 }
 
 export interface PreviewState {
@@ -521,9 +526,13 @@ export const DEFAULTS: ClusterConfig = {
   bootLogo: true,
   logAuto: true,
   logHz: 2,
-  themeId: 0,
+  themeId: 7,
   smoothAnim: true,
   themeCustom: {},
+  fmtRpm: '${value_1} RPM',
+  fmtSpd: '',
+  fmtGear: '',
+  fmtWid: '',
 }
 
 export const DEFAULT_PREVIEW: PreviewState = {
@@ -548,16 +557,18 @@ export const DEFAULT_STATS: BoardStats = {
 }
 
 export const BUILTIN_PROFILES: Record<string, ClusterConfig> = {
-  'Тема · Apex Halo': { ...DEFAULTS, themeId: 1, smoothAnim: true },
-  'Тема · Tactical Pill': { ...DEFAULTS, themeId: 2, smoothAnim: true },
-  'Тема · Pixel Pods': { ...DEFAULTS, themeId: 3, smoothAnim: true },
-  'Тема · Rally Horizon': { ...DEFAULTS, themeId: 4, smoothAnim: true },
-  'Тема · Neon Split': { ...DEFAULTS, themeId: 5, smoothAnim: true },
-  'Тема · Pixel 8-Bit': { ...DEFAULTS, themeId: 6, smoothAnim: true },
-  'Тема · Nothing Glyph': { ...DEFAULTS, themeId: 7, smoothAnim: true },
-  'Classic · дефолт': { ...DEFAULTS, themeId: 0 },
+  'Тема · Nothing Glyph (дефолт)': { ...DEFAULTS, themeId: 7, smoothAnim: true, fmtRpm: '${value_1} RPM' },
+  'Тема · Pixel 8-Bit': { ...DEFAULTS, themeId: 6, smoothAnim: true, fmtRpm: '' },
+  'Тема · Apex Halo': { ...DEFAULTS, themeId: 1, smoothAnim: true, fmtRpm: '' },
+  'Тема · Tactical Pill': { ...DEFAULTS, themeId: 2, smoothAnim: true, fmtRpm: '' },
+  'Тема · Pixel Pods': { ...DEFAULTS, themeId: 3, smoothAnim: true, fmtRpm: '${value_1} RPM' },
+  'Тема · Rally Horizon': { ...DEFAULTS, themeId: 4, smoothAnim: true, fmtRpm: '' },
+  'Тема · Neon Split': { ...DEFAULTS, themeId: 5, smoothAnim: true, fmtRpm: '' },
+  'Classic · дефолт': { ...DEFAULTS, themeId: 0, fmtRpm: '' },
   'Classic · отсечка': {
     ...DEFAULTS,
+    themeId: 0,
+    fmtRpm: '',
     cutOffEn: true,
     rpmCutOff: 8000,
     cutOffMs: 120,
@@ -565,6 +576,8 @@ export const BUILTIN_PROFILES: Record<string, ClusterConfig> = {
   },
   'Спорт · Chakra Petch (гладкий)': {
     ...DEFAULTS,
+    themeId: 0,
+    fmtRpm: '',
     fontId: 11,
     szSpeed: 3.05,
     szRpm: 0.8,
@@ -576,6 +589,8 @@ export const BUILTIN_PROFILES: Record<string, ClusterConfig> = {
   },
   'Сай-фай · Orbitron (гладкий)': {
     ...DEFAULTS,
+    themeId: 0,
+    fmtRpm: '',
     fontId: 12,
     szSpeed: 2.8,
     szRpm: 0.75,
@@ -586,6 +601,8 @@ export const BUILTIN_PROFILES: Record<string, ClusterConfig> = {
   },
   'Мотард · 17" неон': {
     ...DEFAULTS,
+    themeId: 0,
+    fmtRpm: '',
     wheelRadiusMm: 300,
     spdMax: 160,
     spdMono: false,
@@ -599,6 +616,8 @@ export const BUILTIN_PROFILES: Record<string, ClusterConfig> = {
   },
   'Минимал · эндуро': {
     ...DEFAULTS,
+    themeId: 0,
+    fmtRpm: '',
     showSpdArc: false,
     showRpm: false,
     szSpeed: 3.4,
@@ -610,6 +629,8 @@ export const BUILTIN_PROFILES: Record<string, ClusterConfig> = {
   },
   'Ночной трейл': {
     ...DEFAULTS,
+    themeId: 0,
+    fmtRpm: '',
     nightMode: true,
     brightNight: 30,
     colOk: 0x04E0,
@@ -649,6 +670,55 @@ export function clampNum(v: number, lo: number, hi: number): number {
 
 export function wheelCircumferenceM(radiusMm: number): number {
   return 2 * Math.PI * (radiusMm / 1000)
+}
+
+export function formatUiTemplate(
+  tmpl: string | undefined,
+  primary: string,
+  rpm: number,
+  spd: number,
+  gear: number,
+  stats?: BoardStats,
+  widVal?: string,
+): string {
+  if (!tmpl) return primary
+  const rpmQ = Math.floor(Math.max(0, rpm) / 50) * 50
+  const spdC = Math.max(0, Math.min(999, Math.round(spd)))
+  const gStr = gear < 0 || gear > 6 ? '-' : gear === 0 ? 'N' : String(gear)
+  return tmpl.replace(/\$\{([^}]+)\}/g, (_m, rawTok: string) => {
+    const tok = rawTok.trim().toLowerCase()
+    if (tok === 'value_1' || tok === 'value' || tok === 'val' || tok === 'v') return primary
+    if (tok === 'rpm') return String(rpmQ)
+    if (tok === 'rpm_k') {
+      const tenths = Math.floor((rpmQ + 50) / 100)
+      return `${Math.floor(tenths / 10)}.${tenths % 10}`
+    }
+    if (tok === 'spd' || tok === 'speed') return String(spdC)
+    if (tok === 'gear') return gStr
+    if (tok === 'wid' || tok === 'widget') return widVal ?? ''
+    if (stats) {
+      if (tok === 'hrs' || tok === 'hours') {
+        const t = Math.floor(stats.engSec / 360)
+        return `${Math.floor(t / 10)}.${t % 10}`
+      }
+      if (tok === 'odo') return String(Math.floor(stats.odoM / 1000))
+      if (tok === 'tripa') {
+        const hm = Math.floor(stats.tripAM / 100)
+        return `${Math.floor(hm / 10)}.${hm % 10}`
+      }
+      if (tok === 'tripb') {
+        const hm = Math.floor(stats.tripBM / 100)
+        return `${Math.floor(hm / 10)}.${hm % 10}`
+      }
+      if (tok === 'maxspd') return String(stats.maxSpd)
+      if (tok === 'svc') {
+        if (stats.svcRemSec <= 0) return 'DUE!'
+        const rt = Math.floor(stats.svcRemSec / 360)
+        return `${Math.floor(rt / 10)}.${rt % 10}`
+      }
+    }
+    return ''
+  })
 }
 
 export function diffConfigKeys(a: ClusterConfig, b: ClusterConfig): (keyof ClusterConfig)[] {

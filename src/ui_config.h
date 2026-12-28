@@ -1,7 +1,7 @@
 /**
  * Enduro UI config — defaults match Enduro Studio (tools/).
  * Runtime fields live in g_ui (Serial / Web Serial can update).
- * Version: v21
+ * Version: v22
  */
 #pragma once
 
@@ -166,13 +166,24 @@ struct UiCfg {
   bool smoothAnim;      /* EMA arc smoothing + gear shift pop animations */
   /* ---- v21: full per-theme editor overrides (themes 1..7) ---- */
   ThemeOverride themeCustom[THEME_COUNT - 1];
+  /* ---- v22: custom text format templates (empty = theme default) ---- */
+  char fmtRpm[20];
+  char fmtSpd[20];
+  char fmtGear[16];
+  char fmtWid[20];
 };
+
+struct StatsView;
 
 extern UiCfg g_ui;
 
 void uiCfgReset();
 /** Clamp loaded/runtime fields to safe bounds (no div0 / huge sprites). */
 void uiCfgSanitize(UiCfg &c);
+/** Expand template tokens like ${value_1}, ${rpm}, ${rpm_k}, ${spd}, ${gear}, ${hrs}, ${odo}, ${tripA}, ${tripB}, ${maxSpd}, ${svc}, ${wid}. */
+void uiFormatTemplate(const char *tmpl, const char *primary, int rpm, int speed,
+                      int gear, const StatsView *stats, const char *widVal,
+                      char *out, size_t cap);
 /** Load from EEPROM; false → leave g_ui as defaults. */
 bool uiCfgLoad();
 /** Persist current g_ui to EEPROM. */

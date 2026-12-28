@@ -11,6 +11,7 @@ import {
   UI_CY,
   UI_RING_R,
   UI_SIZE,
+  formatUiTemplate,
   rgb565ToHex,
 } from './types'
 import {
@@ -610,12 +611,18 @@ export function renderCluster(
       }
     }
 
+    const wInfoBase = formatWidgetPreview(c.widgetMode, stats, c)
+    const rpmShown = Math.floor(Math.max(0, p.prevRpm) / 50) * 50
+    const spd = Math.max(0, Math.min(999, Math.round(p.prevSpd)))
+
     /* RPM digits */
     if (c.showRpm) {
-      const rpmShown = Math.floor(Math.max(0, p.prevRpm) / 50) * 50
+      const rpmTxt = c.fmtRpm
+        ? formatUiTemplate(c.fmtRpm, String(rpmShown), rpmShown, spd, p.prevGear, stats, wInfoBase.text)
+        : String(rpmShown)
       const box = drawTextAnchored(
         ctx,
-        String(rpmShown),
+        rpmTxt,
         c.rpmX,
         c.rpmY,
         c.fontId,
@@ -628,10 +635,12 @@ export function renderCluster(
 
     /* Speed digits */
     if (c.showSpeed) {
-      const spd = Math.max(0, Math.min(999, Math.round(p.prevSpd)))
+      const spdTxt = c.fmtSpd
+        ? formatUiTemplate(c.fmtSpd, String(spd), rpmShown, spd, p.prevGear, stats, wInfoBase.text)
+        : String(spd)
       const box = drawTextAnchored(
         ctx,
-        String(spd),
+        spdTxt,
         c.spdX,
         c.spdY,
         c.fontId,
@@ -644,12 +653,15 @@ export function renderCluster(
 
     /* Gear label */
     if (c.showGear) {
-      const gTxt =
+      const gRaw =
         p.prevGear < 0 || p.prevGear > 6
           ? '-'
           : p.prevGear === 0
             ? 'N'
             : String(p.prevGear)
+      const gTxt = c.fmtGear
+        ? formatUiTemplate(c.fmtGear, gRaw, rpmShown, spd, p.prevGear, stats, wInfoBase.text)
+        : gRaw
       const gCol =
         p.prevGear < 0 || p.prevGear > 6
           ? rgb565ToHex(c.colErr)
@@ -662,16 +674,18 @@ export function renderCluster(
 
     /* v19 Telemetry Widget slot */
     if (c.showWidget) {
-      const wInfo = formatWidgetPreview(c.widgetMode, stats, c)
+      const wTxt = c.fmtWid
+        ? formatUiTemplate(c.fmtWid, wInfoBase.text, rpmShown, spd, p.prevGear, stats, wInfoBase.text)
+        : wInfoBase.text
       const wFontId = c.fontId >= 8 ? c.fontId : 8
       const box = drawTextAnchored(
         ctx,
-        wInfo.text,
+        wTxt,
         c.widgetX,
         c.widgetY,
         wFontId,
         c.szWidget * 0.9,
-        wInfo.color,
+        wInfoBase.color,
         true,
       )
       boxes.widget = { ...box, id: 'widget' }

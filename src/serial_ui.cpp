@@ -49,6 +49,49 @@ static void printHex565(uint16_t c) {
   Serial.print(b);
 }
 
+static int hexNib(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
+}
+
+static void decodeFmtStr(const char *src, char *dst, size_t cap) {
+  size_t w = 0;
+  for (size_t i = 0; src[i] != 0 && w + 1 < cap; i++) {
+    if (src[i] == '%' && src[i + 1] && src[i + 2]) {
+      const int hi = hexNib(src[i + 1]);
+      const int lo = hexNib(src[i + 2]);
+      if (hi >= 0 && lo >= 0) {
+        const uint8_t ch = (uint8_t)((hi << 4) | lo);
+        if (ch >= 32 && ch <= 126) {
+          dst[w++] = (char)ch;
+        }
+        i += 2;
+        continue;
+      }
+    }
+    const uint8_t ch = (uint8_t)src[i];
+    if (ch >= 32 && ch <= 126) {
+      dst[w++] = (char)ch;
+    }
+  }
+  dst[w] = 0;
+}
+
+static void printFmtEncoded(const char *s) {
+  for (size_t i = 0; s[i] != 0; i++) {
+    const char ch = s[i];
+    if (ch == ' ' || ch == '%' || ch == '=') {
+      char b[4];
+      snprintf(b, sizeof(b), "%%%02X", (unsigned)(uint8_t)ch);
+      Serial.print(b);
+    } else {
+      Serial.print(ch);
+    }
+  }
+}
+
 static bool setKey(const char *k, const char *v) {
   const float fv = parseF(v);
   const long iv = atol(v);
@@ -230,6 +273,14 @@ static bool setKey(const char *k, const char *v) {
     g_ui.themeId = (iv >= 0 && iv < (long)THEME_COUNT) ? (uint8_t)iv : 0;
   } else if (!strcmp(k, "smoothAnim")) {
     g_ui.smoothAnim = iv != 0;
+  } else if (!strcmp(k, "fmtRpm")) {
+    decodeFmtStr(v, g_ui.fmtRpm, sizeof(g_ui.fmtRpm));
+  } else if (!strcmp(k, "fmtSpd")) {
+    decodeFmtStr(v, g_ui.fmtSpd, sizeof(g_ui.fmtSpd));
+  } else if (!strcmp(k, "fmtGear")) {
+    decodeFmtStr(v, g_ui.fmtGear, sizeof(g_ui.fmtGear));
+  } else if (!strcmp(k, "fmtWid")) {
+    decodeFmtStr(v, g_ui.fmtWid, sizeof(g_ui.fmtWid));
   } else {
     return false;
   }
@@ -375,6 +426,14 @@ void serialUiDump() {
   Serial.print(F(" logHz=")); Serial.print(g_ui.logHz);
   Serial.print(F(" themeId=")); Serial.print(g_ui.themeId);
   Serial.print(F(" smoothAnim=")); Serial.println(g_ui.smoothAnim ? 1 : 0);
+
+  Serial.print(F("UIK fmtRpm=")); printFmtEncoded(g_ui.fmtRpm);
+  Serial.print(F(" fmtSpd=")); printFmtEncoded(g_ui.fmtSpd);
+  Serial.println();
+
+  Serial.print(F("UIK fmtGear=")); printFmtEncoded(g_ui.fmtGear);
+  Serial.print(F(" fmtWid=")); printFmtEncoded(g_ui.fmtWid);
+  Serial.println();
 
   for (uint8_t id = 1; id < THEME_COUNT; id++) {
     const ThemeOverride &ov = g_ui.themeCustom[id - 1];

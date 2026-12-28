@@ -11,6 +11,7 @@ import {
   UI_CY,
   UI_RING_R,
   UI_SIZE,
+  formatUiTemplate,
   rgb565ToHex,
 } from './types'
 import type { LayerBox } from './renderCluster'
@@ -97,6 +98,56 @@ function themeFontFamily(c: ClusterConfig): string {
 function gearText(g: number): string {
   if (g < 0 || g > 6) return '-'
   return g === 0 ? 'N' : String(g)
+}
+
+function fmtRpmText(
+  c: ClusterConfig,
+  rpmShown: number,
+  defaultStr: string,
+  spd: number,
+  gear: number,
+  stats: BoardStats,
+  widVal: string,
+): string {
+  if (!c.fmtRpm) return defaultStr
+  return formatUiTemplate(c.fmtRpm, String(rpmShown), rpmShown, spd, gear, stats, widVal)
+}
+
+function fmtSpdText(
+  c: ClusterConfig,
+  spdInt: number,
+  rpmShown: number,
+  gear: number,
+  stats: BoardStats,
+  widVal: string,
+): string {
+  if (!c.fmtSpd) return String(spdInt)
+  return formatUiTemplate(c.fmtSpd, String(spdInt), rpmShown, spdInt, gear, stats, widVal)
+}
+
+function fmtGearText(
+  c: ClusterConfig,
+  gear: number,
+  rpmShown: number,
+  spd: number,
+  stats: BoardStats,
+  widVal: string,
+): string {
+  const base = gearText(gear)
+  if (!c.fmtGear) return base
+  return formatUiTemplate(c.fmtGear, base, rpmShown, spd, gear, stats, widVal)
+}
+
+function fmtWidText(
+  c: ClusterConfig,
+  baseWid: string,
+  rpmShown: number,
+  spd: number,
+  gear: number,
+  stats: BoardStats,
+): string {
+  if (!c.fmtWid) return baseWid
+  return formatUiTemplate(c.fmtWid, baseWid, rpmShown, spd, gear, stats, baseWid)
 }
 
 export function getBaseThemeStyle(themeId: ThemeId): ThemeVisualStyle {
@@ -700,21 +751,26 @@ function renderApexHalo(
 
   /* Top RPM + REC dot */
   const tl = getThemeLayout(1, c)
+  const wBase1 = formatThemeWidget(c.widgetMode, stats, th)
+  const rpmShown1 = Math.round(anim.rpm / 50) * 50
+  const spdInt1 = Math.round(anim.spd)
   if (c.showRpm) {
     ctx.save()
     ctx.font = `600 ${Math.round(18 * tl.rpmMul)}px ${ff}`
     ctx.fillStyle = cut ? th.err : th.dim
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(String(Math.round(anim.rpm / 50) * 50), UI_CX + tl.rpmDx, 87 + tl.rpmDy)
-    ctx.font = `600 10px ${ff}`
-    ctx.fillStyle = th.dim
-    ctx.fillText('RPM', UI_CX + tl.rpmDx, 105 + tl.rpmDy)
-    ctx.fillStyle = th.err
-    ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(anim.timeSec * 3.5))
-    ctx.beginPath()
-    ctx.arc(UI_CX + 56 + tl.rpmDx, 87 + tl.rpmDy, 3.8, 0, Math.PI * 2)
-    ctx.fill()
+    ctx.fillText(fmtRpmText(c, rpmShown1, String(rpmShown1), spdInt1, p.prevGear, stats, wBase1.text), UI_CX + tl.rpmDx, 87 + tl.rpmDy)
+    if (!c.fmtRpm) {
+      ctx.font = `600 10px ${ff}`
+      ctx.fillStyle = th.dim
+      ctx.fillText('RPM', UI_CX + tl.rpmDx, 105 + tl.rpmDy)
+      ctx.fillStyle = th.err
+      ctx.globalAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(anim.timeSec * 3.5))
+      ctx.beginPath()
+      ctx.arc(UI_CX + 56 + tl.rpmDx, 87 + tl.rpmDy, 3.8, 0, Math.PI * 2)
+      ctx.fill()
+    }
     ctx.restore()
   }
 
@@ -725,7 +781,7 @@ function renderApexHalo(
     ctx.fillStyle = th.text
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(String(Math.round(anim.spd)), UI_CX + tl.spdDx, 172 + tl.spdDy)
+    ctx.fillText(fmtSpdText(c, spdInt1, rpmShown1, p.prevGear, stats, wBase1.text), UI_CX + tl.spdDx, 172 + tl.spdDy)
 
     ctx.fillStyle = th.track
     ctx.beginPath()
@@ -759,7 +815,7 @@ function renderApexHalo(
     ctx.fillStyle = isN ? th.accent : th.text
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(gearText(p.prevGear), 0, 1)
+    ctx.fillText(fmtGearText(c, p.prevGear, rpmShown1, spdInt1, stats, wBase1.text), 0, 1)
     ctx.restore()
   }
 
@@ -771,13 +827,12 @@ function renderApexHalo(
 
   /* Widget */
   if (c.showWidget) {
-    const w = formatThemeWidget(c.widgetMode, stats, th)
     ctx.save()
     ctx.font = `600 ${Math.round(14 * tl.widMul)}px ${ff}`
-    ctx.fillStyle = w.color
+    ctx.fillStyle = wBase1.color
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(w.text, UI_CX + tl.widDx, 322 + tl.widDy)
+    ctx.fillText(fmtWidText(c, wBase1.text, rpmShown1, spdInt1, p.prevGear, stats), UI_CX + tl.widDx, 322 + tl.widDy)
     ctx.restore()
   }
 }
@@ -849,6 +904,9 @@ function renderTacticalPill(
   ctx.stroke()
 
   const tl2 = getThemeLayout(2, c)
+  const wBase2 = formatThemeWidget(c.widgetMode, stats, th)
+  const rpmShown2 = Math.round(anim.rpm / 50) * 50
+  const spdInt2 = Math.round(anim.spd)
   if (c.showGear) {
     const gScale = (1 + anim.gearAnim * 0.1) * tl2.gearMul
     ctx.fillStyle = p.prevGear === 0 ? lerpColor(th.surface, th.accent, 0.18) : th.surfaceAlt
@@ -871,7 +929,7 @@ function renderTacticalPill(
     ctx.fillStyle = p.prevGear === 0 ? th.accent : th.text
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(gearText(p.prevGear), 0, 1)
+    ctx.fillText(fmtGearText(c, p.prevGear, rpmShown2, spdInt2, stats, wBase2.text), 0, 1)
   }
   ctx.restore()
 
@@ -917,7 +975,7 @@ function renderTacticalPill(
     ctx.fillStyle = th.text
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(String(Math.round(anim.spd)), 198 + tl2.spdDx, 181 + tl2.spdDy)
+    ctx.fillText(fmtSpdText(c, spdInt2, rpmShown2, p.prevGear, stats, wBase2.text), 198 + tl2.spdDx, 181 + tl2.spdDy)
   }
   ctx.restore()
 
@@ -928,10 +986,12 @@ function renderTacticalPill(
     ctx.fillStyle = cut ? th.err : th.ok
     ctx.textAlign = 'right'
     ctx.textBaseline = 'middle'
-    ctx.fillText(String(Math.round(anim.rpm / 50) * 50), 166 + tl2.rpmDx, 258 + tl2.rpmDy)
-    ctx.font = `600 10px ${ff}`
-    ctx.fillStyle = th.dim
-    ctx.fillText('RPM', 166 + tl2.rpmDx, 277 + tl2.rpmDy)
+    ctx.fillText(fmtRpmText(c, rpmShown2, String(rpmShown2), spdInt2, p.prevGear, stats, wBase2.text), 166 + tl2.rpmDx, 258 + tl2.rpmDy)
+    if (!c.fmtRpm) {
+      ctx.font = `600 10px ${ff}`
+      ctx.fillStyle = th.dim
+      ctx.fillText('RPM', 166 + tl2.rpmDx, 277 + tl2.rpmDy)
+    }
   }
 
   ctx.strokeStyle = th.border
@@ -942,14 +1002,13 @@ function renderTacticalPill(
   ctx.stroke()
 
   if (c.showWidget) {
-    const w = formatThemeWidget(c.widgetMode, stats, th)
     ctx.font = `700 ${Math.round(18 * tl2.widMul)}px ${ff}`
-    ctx.fillStyle = w.color
+    ctx.fillStyle = wBase2.color
     ctx.textAlign = 'left'
-    ctx.fillText(w.text, 192 + tl2.widDx, 258 + tl2.widDy)
+    ctx.fillText(fmtWidText(c, wBase2.text, rpmShown2, spdInt2, p.prevGear, stats), 192 + tl2.widDx, 258 + tl2.widDy)
     ctx.font = `600 10px ${ff}`
     ctx.fillStyle = th.dim
-    ctx.fillText(w.label, 192 + tl2.widDx, 277 + tl2.widDy)
+    ctx.fillText(wBase2.label, 192 + tl2.widDx, 277 + tl2.widDy)
   }
 
   ctx.fillStyle = th.surface
@@ -1027,13 +1086,16 @@ function renderPixelPods(
 
   /* Top RPM */
   const tl3 = getThemeLayout(3, c)
+  const wBase3 = formatThemeWidget(c.widgetMode, stats, th)
+  const rpmShown3 = Math.round(anim.rpm / 50) * 50
+  const spdInt3 = Math.round(anim.spd)
   if (c.showRpm) {
     ctx.save()
     ctx.font = `700 ${Math.round(17 * tl3.rpmMul)}px ${ff}`
     ctx.fillStyle = accent
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(`${Math.round(anim.rpm / 50) * 50} RPM`, UI_CX + tl3.rpmDx, 70 + tl3.rpmDy)
+    ctx.fillText(fmtRpmText(c, rpmShown3, `${rpmShown3} RPM`, spdInt3, p.prevGear, stats, wBase3.text), UI_CX + tl3.rpmDx, 70 + tl3.rpmDy)
     ctx.restore()
   }
 
@@ -1053,10 +1115,12 @@ function renderPixelPods(
     ctx.fillStyle = cut ? lerpColor(th.err, th.text, 0.55) : th.text
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(String(Math.round(anim.spd)), 123 + tl3.spdDx, 174 + tl3.spdDy)
-    ctx.font = `700 11px ${ff}`
-    ctx.fillStyle = cut ? th.err : th.ok
-    ctx.fillText('KM/H', 123 + tl3.spdDx, 210 + tl3.spdDy)
+    ctx.fillText(fmtSpdText(c, spdInt3, rpmShown3, p.prevGear, stats, wBase3.text), 123 + tl3.spdDx, 174 + tl3.spdDy)
+    if (!c.fmtSpd) {
+      ctx.font = `700 11px ${ff}`
+      ctx.fillStyle = cut ? th.err : th.ok
+      ctx.fillText('KM/H', 123 + tl3.spdDx, 210 + tl3.spdDy)
+    }
     ctx.restore()
   }
 
@@ -1109,16 +1173,15 @@ function renderPixelPods(
   /* Bottom Widget Pill + HB Circle Pod */
   ctx.save()
   if (c.showWidget) {
-    const w = formatThemeWidget(c.widgetMode, stats, th)
     ctx.fillStyle = th.surface
     ctx.beginPath()
     ctx.roundRect(96 + tl3.widDx, 256 + tl3.widDy, 116, 38, 19)
     ctx.fill()
     ctx.font = `700 ${Math.round(15 * tl3.widMul)}px ${ff}`
-    ctx.fillStyle = w.color
+    ctx.fillStyle = wBase3.color
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(w.text, 154 + tl3.widDx, 275 + tl3.widDy)
+    ctx.fillText(fmtWidText(c, wBase3.text, rpmShown3, spdInt3, p.prevGear, stats), 154 + tl3.widDx, 275 + tl3.widDy)
   }
 
   if (c.showHb) {
@@ -1203,16 +1266,21 @@ function renderRallyHorizon(
 
   /* Left giant Speed + Right vertical KTM Gear Badge */
   const tl4 = getThemeLayout(4, c)
+  const wBase4 = formatThemeWidget(c.widgetMode, stats, th)
+  const rpmShown4 = Math.round(anim.rpm / 50) * 50
+  const spdInt4 = Math.round(anim.spd)
   ctx.save()
   if (c.showSpeed) {
     ctx.font = `900 ${Math.round(90 * tl4.spdMul)}px ${ff}`
     ctx.fillStyle = th.text
     ctx.textAlign = 'right'
     ctx.textBaseline = 'middle'
-    ctx.fillText(String(Math.round(anim.spd)), 212 + tl4.spdDx, 184 + tl4.spdDy)
-    ctx.font = `700 11px ${ff}`
-    ctx.fillStyle = th.dim
-    ctx.fillText('KM/H', 208 + tl4.spdDx, 232 + tl4.spdDy)
+    ctx.fillText(fmtSpdText(c, spdInt4, rpmShown4, p.prevGear, stats, wBase4.text), 212 + tl4.spdDx, 184 + tl4.spdDy)
+    if (!c.fmtSpd) {
+      ctx.font = `700 11px ${ff}`
+      ctx.fillStyle = th.dim
+      ctx.fillText('KM/H', 208 + tl4.spdDx, 232 + tl4.spdDy)
+    }
   }
 
   if (c.showGear) {
@@ -1230,7 +1298,7 @@ function renderRallyHorizon(
     ctx.fillStyle = th.bg
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(gearText(p.prevGear), 0, -4)
+    ctx.fillText(fmtGearText(c, p.prevGear, rpmShown4, spdInt4, stats, wBase4.text), 0, -4)
     ctx.font = `800 9px ${ff}`
     ctx.fillStyle = th.bg
     ctx.globalAlpha = 0.72
@@ -1249,15 +1317,14 @@ function renderRallyHorizon(
   ctx.stroke()
 
   if (c.showWidget) {
-    const w = formatThemeWidget(c.widgetMode, stats, th)
     ctx.font = `700 ${Math.round(17 * tl4.widMul)}px ${ff}`
-    ctx.fillStyle = w.color
+    ctx.fillStyle = wBase4.color
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
-    ctx.fillText(w.text, 82 + tl4.widDx, 282 + tl4.widDy)
+    ctx.fillText(fmtWidText(c, wBase4.text, rpmShown4, spdInt4, p.prevGear, stats), 82 + tl4.widDx, 282 + tl4.widDy)
     ctx.font = `600 10px ${ff}`
     ctx.fillStyle = th.dim
-    ctx.fillText(w.label, 82 + tl4.widDx, 302 + tl4.widDy)
+    ctx.fillText(wBase4.label, 82 + tl4.widDx, 302 + tl4.widDy)
   }
 
   if (c.showRpm) {
@@ -1265,10 +1332,12 @@ function renderRallyHorizon(
     ctx.fillStyle = cut ? th.err : th.ok
     ctx.textAlign = 'right'
     ctx.textBaseline = 'middle'
-    ctx.fillText(String(Math.round(anim.rpm / 50) * 50), 274 + tl4.rpmDx, 282 + tl4.rpmDy)
-    ctx.font = `600 10px ${ff}`
-    ctx.fillStyle = th.dim
-    ctx.fillText('RPM', 274 + tl4.rpmDx, 302 + tl4.rpmDy)
+    ctx.fillText(fmtRpmText(c, rpmShown4, String(rpmShown4), spdInt4, p.prevGear, stats, wBase4.text), 274 + tl4.rpmDx, 282 + tl4.rpmDy)
+    if (!c.fmtRpm) {
+      ctx.font = `600 10px ${ff}`
+      ctx.fillStyle = th.dim
+      ctx.fillText('RPM', 274 + tl4.rpmDx, 302 + tl4.rpmDy)
+    }
   }
 
   if (c.showHb) {
@@ -1338,16 +1407,21 @@ function renderNeonSplit(
 
   /* Top RPM */
   const tl5 = getThemeLayout(5, c)
+  const wBase5 = formatThemeWidget(c.widgetMode, stats, th)
+  const rpmShown5 = Math.round(anim.rpm / 50) * 50
+  const spdInt5 = Math.round(anim.spd)
   if (c.showRpm) {
     ctx.save()
     ctx.font = `700 ${Math.round(19 * tl5.rpmMul)}px ${ff}`
     ctx.fillStyle = cut ? th.err : lerpColor(th.ok, th.text, 0.35)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(String(Math.round(anim.rpm / 50) * 50), UI_CX + tl5.rpmDx, 90 + tl5.rpmDy)
-    ctx.font = `600 10px ${ff}`
-    ctx.fillStyle = th.dim
-    ctx.fillText('RPM', UI_CX + tl5.rpmDx, 108 + tl5.rpmDy)
+    ctx.fillText(fmtRpmText(c, rpmShown5, String(rpmShown5), spdInt5, p.prevGear, stats, wBase5.text), UI_CX + tl5.rpmDx, 90 + tl5.rpmDy)
+    if (!c.fmtRpm) {
+      ctx.font = `600 10px ${ff}`
+      ctx.fillStyle = th.dim
+      ctx.fillText('RPM', UI_CX + tl5.rpmDx, 108 + tl5.rpmDy)
+    }
     ctx.restore()
   }
 
@@ -1358,11 +1432,13 @@ function renderNeonSplit(
     ctx.fillStyle = th.text
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(String(Math.round(anim.spd)), UI_CX - 4 + tl5.spdDx, 174 + tl5.spdDy)
-    ctx.font = `700 11px ${ff}`
-    ctx.fillStyle = th.accent
-    ctx.textAlign = 'left'
-    ctx.fillText('KM/H', 262 + tl5.spdDx, 194 + tl5.spdDy)
+    ctx.fillText(fmtSpdText(c, spdInt5, rpmShown5, p.prevGear, stats, wBase5.text), UI_CX - 4 + tl5.spdDx, 174 + tl5.spdDy)
+    if (!c.fmtSpd) {
+      ctx.font = `700 11px ${ff}`
+      ctx.fillStyle = th.accent
+      ctx.textAlign = 'left'
+      ctx.fillText('KM/H', 262 + tl5.spdDx, 194 + tl5.spdDy)
+    }
     ctx.restore()
   }
 
@@ -1386,19 +1462,18 @@ function renderNeonSplit(
     ctx.fillStyle = th.text
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(gearText(p.prevGear), 0, 1)
+    ctx.fillText(fmtGearText(c, p.prevGear, rpmShown5, spdInt5, stats, wBase5.text), 0, 1)
     ctx.restore()
   }
 
   /* Bottom right Widget + HB status */
   ctx.save()
   if (c.showWidget) {
-    const w = formatThemeWidget(c.widgetMode, stats, th)
     ctx.font = `700 ${Math.round(17 * tl5.widMul)}px ${ff}`
-    ctx.fillStyle = w.color
+    ctx.fillStyle = wBase5.color
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
-    ctx.fillText(w.text, 172 + tl5.widDx, 248 + tl5.widDy)
+    ctx.fillText(fmtWidText(c, wBase5.text, rpmShown5, spdInt5, p.prevGear, stats), 172 + tl5.widDx, 248 + tl5.widDy)
   }
   if (c.showHb) {
     ctx.font = `600 10px ${ff}`
@@ -1431,12 +1506,14 @@ const BMP_FONT_5X7: Record<string, number[]> = {
   G: [0x0e, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0f],
   H: [0x11, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11],
   I: [0x0e, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0e],
+  J: [0x07, 0x02, 0x02, 0x02, 0x12, 0x12, 0x0c],
   K: [0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11],
   L: [0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1f],
   M: [0x11, 0x1b, 0x15, 0x15, 0x11, 0x11, 0x11],
   N: [0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11],
   O: [0x0e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e],
   P: [0x1e, 0x11, 0x11, 0x1e, 0x10, 0x10, 0x10],
+  Q: [0x0e, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0d],
   R: [0x1e, 0x11, 0x11, 0x1e, 0x14, 0x12, 0x11],
   S: [0x0f, 0x10, 0x10, 0x0e, 0x01, 0x01, 0x1e],
   T: [0x1f, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04],
@@ -1445,6 +1522,7 @@ const BMP_FONT_5X7: Record<string, number[]> = {
   W: [0x11, 0x11, 0x11, 0x15, 0x15, 0x1b, 0x11],
   X: [0x11, 0x11, 0x0a, 0x04, 0x0a, 0x11, 0x11],
   Y: [0x11, 0x11, 0x0a, 0x04, 0x04, 0x04, 0x04],
+  Z: [0x1f, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1f],
   '.': [0x00, 0x00, 0x00, 0x00, 0x00, 0x0c, 0x0c],
   ':': [0x00, 0x0c, 0x0c, 0x00, 0x0c, 0x0c, 0x00],
   '/': [0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x10],
@@ -1576,22 +1654,33 @@ function renderPixelRetro(
 
   /* Top numeric RPM + stepped-pixel REC dot */
   const tl6 = getThemeLayout(6, c)
+  const wBase6 = formatThemeWidget(c.widgetMode, stats, th)
+  const rpmShown6 = Math.round(anim.rpm / 50) * 50
+  const spdInt6 = Math.round(clamp(anim.spd, 0, 999))
   if (c.showRpm) {
-    const rpmStr = String(Math.round(anim.rpm / 50) * 50)
     const numSc = clamp(Math.round(4 * tl6.rpmMul), 2, 6)
     const lblSc = clamp(Math.round(3 * tl6.rpmMul), 2, 5)
     const dotSz = clamp(Math.round(12 * tl6.rpmMul), 6, 18)
-    const numW = measurePixelBmpW(rpmStr, numSc)
-    const lblW = measurePixelBmpW('RPM', lblSc)
-    const totalW = numW + 10 + lblW + 10 + dotSz
-    const topX0 = Math.round(180 - totalW / 2) + tl6.rpmDx
-    const topY = Math.round(56 - (7 * numSc) / 2) + tl6.rpmDy
-    drawPixelBmpStr(ctx, topX0, topY, rpmStr, numSc, cut ? th.err : th.text)
-    drawPixelBmpStr(ctx, topX0 + numW + 10, topY + Math.max(0, 7 * (numSc - lblSc)), 'RPM', lblSc, th.dim)
+    if (c.fmtRpm) {
+      const rTxt = fmtRpmText(c, rpmShown6, String(rpmShown6), spdInt6, p.prevGear, stats, wBase6.text)
+      let sc = numSc
+      while (sc > 2 && measurePixelBmpW(rTxt, sc) > 250) sc--
+      const tw = measurePixelBmpW(rTxt, sc)
+      drawPixelBmpStr(ctx, Math.round(UI_CX - tw / 2) + tl6.rpmDx, Math.round(56 - (7 * sc) / 2) + tl6.rpmDy, rTxt, sc, cut ? th.err : th.text)
+    } else {
+      const rpmStr = String(rpmShown6)
+      const numW = measurePixelBmpW(rpmStr, numSc)
+      const lblW = measurePixelBmpW('RPM', lblSc)
+      const totalW = numW + 10 + lblW + 10 + dotSz
+      const topX0 = Math.round(180 - totalW / 2) + tl6.rpmDx
+      const topY = Math.round(56 - (7 * numSc) / 2) + tl6.rpmDy
+      drawPixelBmpStr(ctx, topX0, topY, rpmStr, numSc, cut ? th.err : th.text)
+      drawPixelBmpStr(ctx, topX0 + numW + 10, topY + Math.max(0, 7 * (numSc - lblSc)), 'RPM', lblSc, th.dim)
 
-    const recBlink = Math.sin(anim.timeSec * 4) >= 0
-    const recCol = c.logAuto ? (recBlink ? th.err : lerpColor(th.bg, th.err, 0.5)) : th.track
-    fillSteppedBox(ctx, topX0 + numW + 10 + lblW + 10, Math.round(56 - dotSz / 2) + tl6.rpmDy, dotSz, dotSz, Math.max(2, Math.round(dotSz / 4)), recCol)
+      const recBlink = Math.sin(anim.timeSec * 4) >= 0
+      const recCol = c.logAuto ? (recBlink ? th.err : lerpColor(th.bg, th.err, 0.5)) : th.track
+      fillSteppedBox(ctx, topX0 + numW + 10 + lblW + 10, Math.round(56 - dotSz / 2) + tl6.rpmDy, dotSz, dotSz, Math.max(2, Math.round(dotSz / 4)), recCol)
+    }
   }
 
   /* Top 14-segment horizontal square-pixel RPM bar (NO ARCS) */
@@ -1615,18 +1704,21 @@ function renderPixelRetro(
 
   /* Center-left giant 8-bit Speed + KM/H */
   if (c.showSpeed) {
-    const spdInt = Math.round(clamp(anim.spd, 0, 999))
-    const spdStr = String(spdInt)
-    const baseSc = spdInt >= 100 ? 9 : 12
-    const spdScale = clamp(Math.round(baseSc * tl6.spdMul), 5, 18)
+    const spdStr = fmtSpdText(c, spdInt6, rpmShown6, p.prevGear, stats, wBase6.text)
+    const baseSc = spdStr.length >= 3 ? 9 : 12
+    let spdScale = clamp(Math.round(baseSc * tl6.spdMul), 5, 16)
+    const maxW = clamp(Math.round(168 * tl6.spdMul), 92, 224)
+    while (spdScale > 3 && measurePixelBmpW(spdStr, spdScale) > maxW - 6) spdScale--
     const sw = measurePixelBmpW(spdStr, spdScale)
     const sh = 7 * spdScale
     const sx = Math.round(122 - sw / 2) + tl6.spdDx
     const sy = Math.round(172 - sh / 2) + tl6.spdDy
     drawPixelBmpStr(ctx, sx, sy, spdStr, spdScale, th.text, lerpColor(th.bg, th.ok, 0.24))
-    const kmhSc = clamp(Math.round(3 * tl6.spdMul), 2, 5)
-    const kmhW = measurePixelBmpW('KM/H', kmhSc)
-    drawPixelBmpStr(ctx, Math.round(166 - kmhW / 2) + tl6.spdDx, sy + sh + Math.max(4, Math.round(8 * tl6.spdMul)), 'KM/H', kmhSc, th.ok)
+    if (!c.fmtSpd) {
+      const kmhSc = clamp(Math.round(3 * tl6.spdMul), 2, 5)
+      const kmhW = measurePixelBmpW('KM/H', kmhSc)
+      drawPixelBmpStr(ctx, Math.round(166 - kmhW / 2) + tl6.spdDx, sy + sh + Math.max(4, Math.round(8 * tl6.spdMul)), 'KM/H', kmhSc, th.ok)
+    }
   }
 
   /* Center-right giant stepped-corner Gear block */
@@ -1660,13 +1752,15 @@ function renderPixelRetro(
 
   /* Bottom-left 8-bit Widget */
   if (c.showWidget) {
-    const w = formatThemeWidget(c.widgetMode, stats, th)
-    const baseWSc = w.text.length <= 7 ? 3 : 2
-    const wScale = clamp(Math.round(baseWSc * tl6.widMul), 1, 5)
-    const ww = measurePixelBmpW(w.text, wScale)
+    const wTxt = fmtWidText(c, wBase6.text, rpmShown6, spdInt6, p.prevGear, stats)
+    const baseWSc = wTxt.length <= 7 ? 3 : 2
+    let wScale = clamp(Math.round(baseWSc * tl6.widMul), 1, 5)
+    const maxWW = clamp(Math.round(144 * tl6.widMul), 84, 210)
+    while (wScale > 1 && measurePixelBmpW(wTxt, wScale) > maxWW - 6) wScale--
+    const ww = measurePixelBmpW(wTxt, wScale)
     const wh = 7 * wScale
     const wx = Math.round(136 - ww / 2) + tl6.widDx
-    drawPixelBmpStr(ctx, wx, Math.round(291 - wh / 2) + tl6.widDy, w.text, wScale, w.color)
+    drawPixelBmpStr(ctx, wx, Math.round(291 - wh / 2) + tl6.widDy, wTxt, wScale, wBase6.color)
   }
 
   /* Bottom-right sharp pixel High-Beam badge */
@@ -1761,30 +1855,33 @@ function renderNothingGlyph(
     }
   }
 
-  /* Upper RPM numeric + accent dot */
+  /* Upper RPM numeric (centered, no red dot; supports custom text template) */
   const tl7 = getThemeLayout(7, c)
+  const wBase7 = formatThemeWidget(c.widgetMode, stats, th)
+  const rpmShown7 = Math.round(anim.rpm / 50) * 50
+  const spdInt7 = Math.round(clamp(anim.spd, 0, 999))
   if (c.showRpm) {
     ctx.save()
     ctx.font = `600 ${Math.round(19 * tl7.rpmMul)}px ${ff}`
     ctx.fillStyle = cut ? th.err : lerpColor(th.dim, th.text, 0.5)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(`${Math.round(anim.rpm / 50) * 50} RPM`, 170 + tl7.rpmDx, 105 + tl7.rpmDy)
-    ctx.fillStyle = th.accent
-    ctx.beginPath()
-    ctx.arc(238 + tl7.rpmDx, 105 + tl7.rpmDy, clamp(5 * tl7.rpmMul, 3, 8), 0, Math.PI * 2)
-    ctx.fill()
+    ctx.fillText(fmtRpmText(c, rpmShown7, `${rpmShown7} RPM`, spdInt7, p.prevGear, stats, wBase7.text), UI_CX + tl7.rpmDx, 105 + tl7.rpmDy)
     ctx.restore()
   }
 
   /* Center MASSIVE Ndot circular-dot-matrix Speed */
   if (c.showSpeed) {
-    const spdInt = Math.round(clamp(anim.spd, 0, 999))
-    const spdStr = String(spdInt)
-    const basePitch = spdInt >= 100 ? 10 : 13
-    const baseDotR = spdInt >= 100 ? 4 : 5
-    const pitch = clamp(Math.round(basePitch * tl7.spdMul), 6, 17)
-    const dotR = clamp(Math.round(baseDotR * tl7.spdMul), 2, 7)
+    const spdStr = fmtSpdText(c, spdInt7, rpmShown7, p.prevGear, stats, wBase7.text)
+    const basePitch = spdStr.length >= 3 ? 10 : 13
+    const baseDotR = spdStr.length >= 3 ? 4 : 5
+    const maxSwBox = clamp(Math.round(200 * tl7.spdMul), 104, 248)
+    let pitch = clamp(Math.round(basePitch * tl7.spdMul), 5, 17)
+    let dotR = clamp(Math.round(baseDotR * tl7.spdMul), 2, 7)
+    while (pitch > 4 && measureNdotBmpW(spdStr, pitch, dotR) > maxSwBox - 6) {
+      pitch--
+      dotR = Math.max(2, Math.floor((pitch * 4) / 10))
+    }
     const sw = measureNdotBmpW(spdStr, pitch, dotR)
     const sh = 6 * pitch + dotR * 2
     const sx = Math.round(UI_CX - sw / 2) + tl7.spdDx
@@ -1833,16 +1930,15 @@ function renderNothingGlyph(
   /* Right Card: Widget label + REC + Widget value + HB icon */
   ctx.save()
   if (c.showWidget) {
-    const w = formatThemeWidget(c.widgetMode, stats, th)
     ctx.font = `600 13px ${ff}`
     ctx.fillStyle = th.dim
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
-    ctx.fillText(w.label === 'MOTO HRS' ? 'HOURS' : w.label, 198 + tl7.widDx, 254 + tl7.widDy)
+    ctx.fillText(wBase7.label === 'MOTO HRS' ? 'HOURS' : wBase7.label, 198 + tl7.widDx, 254 + tl7.widDy)
 
     ctx.font = `700 ${Math.round(22 * tl7.widMul)}px ${ff}`
-    ctx.fillStyle = w.color === th.err ? th.err : th.text
-    ctx.fillText(w.text, 198 + tl7.widDx, 286 + tl7.widDy)
+    ctx.fillStyle = wBase7.color === th.err ? th.err : th.text
+    ctx.fillText(fmtWidText(c, wBase7.text, rpmShown7, spdInt7, p.prevGear, stats), 198 + tl7.widDx, 286 + tl7.widDy)
   }
 
   const recBlink = Math.sin(anim.timeSec * 4) >= 0

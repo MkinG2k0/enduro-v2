@@ -684,6 +684,7 @@ export default function App() {
 
         <RightInspector
           config={config}
+          preview={preview}
           selected={selected}
           onChange={commitConfig}
           onSelect={setSelected}
