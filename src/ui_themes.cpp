@@ -2824,23 +2824,18 @@ static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
     g_lastRpmNum = rpmShown;
   }
 
-  /* Center MASSIVE Ndot circular-dot-matrix Speed (constant sprite height prevents 99<->100 ghosting) */
+  /* Center MASSIVE Ndot circular-dot-matrix Speed (wide 236px box fits 3 digits at full size) */
   const int spdInt = (int)lroundf(constrain(spdAnim, 0.0f, 999.0f));
   if (g_ui.showSpeed && (force || spdInt != g_lastSpdNum)) {
     const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
     const int16_t maxPitch = (int16_t)constrain((int)lroundf(13.0f * tl.spdMul), 6, 17);
     const int16_t maxDotR = (int16_t)constrain((int)lroundf(5.0f * tl.spdMul), 2, 7);
-    const uint16_t swBox = (uint16_t)constrain((int)lroundf(200.0f * tl.spdMul), 104, 248);
+    const uint16_t swBox = (uint16_t)constrain((int)lroundf(236.0f * tl.spdMul), 116, 268);
     const uint16_t shBox = (uint16_t)constrain(6 * maxPitch + maxDotR * 2 + 8, 52, 122);
     char sbuf[28];
     buildSpdLabel(spdInt, snap, sbuf, sizeof(sbuf));
-    const size_t slen = strlen(sbuf);
-    int16_t pitch = (slen >= 3)
-                        ? (int16_t)constrain((int)lroundf(10.0f * tl.spdMul), 5, 17)
-                        : maxPitch;
-    int16_t dotR = (slen >= 3)
-                       ? (int16_t)constrain((int)lroundf(4.0f * tl.spdMul), 2, 7)
-                       : maxDotR;
+    int16_t pitch = maxPitch;
+    int16_t dotR = maxDotR;
     while (pitch > 4 && measureNdotBmpW(sbuf, pitch, dotR) > (int16_t)swBox - 6) {
       pitch--;
       dotR = max<int16_t>(2, (int16_t)((pitch * 4) / 10));

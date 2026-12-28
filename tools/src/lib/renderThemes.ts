@@ -485,7 +485,7 @@ export function getThemeBoxes(themeId: ThemeId, config?: ClusterConfig): Partial
     case 7: /* Nothing Glyph */
       add(showArc, mk('rpmArc', 10, 10, 340, 168))
       add(showRpm, mk('rpm', 92, 92, 176, 26, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
-      add(showSpeed, mk('speed', 80, 120, 200, 94, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
+      add(showSpeed, mk('speed', 62, 120, 236, 94, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
       add(showGear, mk('gear', 96, 260, 72, 72, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
       add(showWidget, mk('widget', 186, 236, 142, 66, tl.widDx, tl.widDy, true, true, tl.widMul))
       add(showHb, mk('hb', 198, 304, 34, 24, tl.hbDx, tl.hbDy, true, false))
@@ -1870,14 +1870,12 @@ function renderNothingGlyph(
     ctx.restore()
   }
 
-  /* Center MASSIVE Ndot circular-dot-matrix Speed */
+  /* Center MASSIVE Ndot circular-dot-matrix Speed (wide 236px box fits 3 digits at full size) */
   if (c.showSpeed) {
     const spdStr = fmtSpdText(c, spdInt7, rpmShown7, p.prevGear, stats, wBase7.text)
-    const basePitch = spdStr.length >= 3 ? 10 : 13
-    const baseDotR = spdStr.length >= 3 ? 4 : 5
-    const maxSwBox = clamp(Math.round(200 * tl7.spdMul), 104, 248)
-    let pitch = clamp(Math.round(basePitch * tl7.spdMul), 5, 17)
-    let dotR = clamp(Math.round(baseDotR * tl7.spdMul), 2, 7)
+    const maxSwBox = clamp(Math.round(236 * tl7.spdMul), 116, 268)
+    let pitch = clamp(Math.round(13 * tl7.spdMul), 6, 17)
+    let dotR = clamp(Math.round(5 * tl7.spdMul), 2, 7)
     while (pitch > 4 && measureNdotBmpW(spdStr, pitch, dotR) > maxSwBox - 6) {
       pitch--
       dotR = Math.max(2, Math.floor((pitch * 4) / 10))
