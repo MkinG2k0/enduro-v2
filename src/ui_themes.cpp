@@ -2414,14 +2414,22 @@ static bool updatePixelRetro(Tft &tft, const ClusterSnapshot &snap,
     g_lastRpmNum = rpmShown;
   }
 
-  /* Center-left giant 8-bit Speed */
+  /* Center-left giant 8-bit Speed (constant sprite height prevents 99<->100 ghosting) */
   const int spdInt = (int)lroundf(constrain(spdAnim, 0.0f, 999.0f));
   if (g_ui.showSpeed && (force || spdInt != g_lastSpdNum)) {
     const ThemeLayout tl = themeLayout(THEME_PIXEL_RETRO);
-    const int16_t baseSc = (spdInt >= 100) ? 9 : 12;
-    const int16_t sc = (int16_t)constrain((int)lroundf((float)baseSc * tl.spdMul), 5, 16);
+    const int16_t maxSc = (int16_t)constrain((int)lroundf(12.0f * tl.spdMul), 5, 16);
     const uint16_t swBox = (uint16_t)constrain((int)lroundf(168.0f * tl.spdMul), 92, 224);
-    const uint16_t shBox = (uint16_t)constrain(7 * sc + 10, 48, 124);
+    const uint16_t shBox = (uint16_t)constrain(7 * maxSc + 10, 48, 124);
+    int16_t sc = (spdInt >= 100)
+                     ? (int16_t)constrain((int)lroundf(9.0f * tl.spdMul), 5, 16)
+                     : maxSc;
+    if (spdInt >= 100) {
+      const int16_t fitSc = max<int16_t>(4, (int16_t)((swBox - 8) / 17));
+      if (sc > fitSc) {
+        sc = fitSc;
+      }
+    }
     if (ensureThemeSpr(tft, g_spdSpr, swBox, shBox, nullptr)) {
       tft.waitDMA();
       const uint32_t kBlk = tft.color16to24(th.bg);
@@ -2458,10 +2466,11 @@ static bool updatePixelRetro(Tft &tft, const ClusterSnapshot &snap,
                         nullptr, 0, wcol);
     if (force || wcol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
       const ThemeLayout tl = themeLayout(THEME_PIXEL_RETRO);
+      const int16_t maxWSc = (int16_t)constrain((int)lroundf(3.0f * tl.widMul), 1, 5);
       const int16_t baseSc = (strlen(wbuf) <= 7) ? 3 : 2;
       const int16_t sc = (int16_t)constrain((int)lroundf((float)baseSc * tl.widMul), 1, 5);
       const uint16_t wwBox = (uint16_t)constrain((int)lroundf(144.0f * tl.widMul), 84, 210);
-      const uint16_t whBox = (uint16_t)constrain(7 * sc + 10, 24, 48);
+      const uint16_t whBox = (uint16_t)constrain(7 * maxWSc + 10, 24, 48);
       if (ensureThemeSpr(tft, g_widSpr, wwBox, whBox, nullptr)) {
         tft.waitDMA();
         const uint32_t kBlk = tft.color16to24(th.bg);
@@ -2704,16 +2713,27 @@ static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
     g_lastRpmNum = rpmShown;
   }
 
-  /* Center MASSIVE Ndot circular-dot-matrix Speed */
+  /* Center MASSIVE Ndot circular-dot-matrix Speed (constant sprite height prevents 99<->100 ghosting) */
   const int spdInt = (int)lroundf(constrain(spdAnim, 0.0f, 999.0f));
   if (g_ui.showSpeed && (force || spdInt != g_lastSpdNum)) {
     const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
-    const int16_t basePitch = (spdInt >= 100) ? 10 : 13;
-    const int16_t baseDotR = (spdInt >= 100) ? 4 : 5;
-    const int16_t pitch = (int16_t)constrain((int)lroundf((float)basePitch * tl.spdMul), 6, 17);
-    const int16_t dotR = (int16_t)constrain((int)lroundf((float)baseDotR * tl.spdMul), 2, 7);
+    const int16_t maxPitch = (int16_t)constrain((int)lroundf(13.0f * tl.spdMul), 6, 17);
+    const int16_t maxDotR = (int16_t)constrain((int)lroundf(5.0f * tl.spdMul), 2, 7);
     const uint16_t swBox = (uint16_t)constrain((int)lroundf(176.0f * tl.spdMul), 96, 226);
-    const uint16_t shBox = (uint16_t)constrain(6 * pitch + dotR * 2 + 8, 52, 122);
+    const uint16_t shBox = (uint16_t)constrain(6 * maxPitch + maxDotR * 2 + 8, 52, 122);
+    int16_t pitch = (spdInt >= 100)
+                        ? (int16_t)constrain((int)lroundf(10.0f * tl.spdMul), 6, 17)
+                        : maxPitch;
+    int16_t dotR = (spdInt >= 100)
+                       ? (int16_t)constrain((int)lroundf(4.0f * tl.spdMul), 2, 7)
+                       : maxDotR;
+    if (spdInt >= 100) {
+      const int16_t fitPitch = max<int16_t>(5, (int16_t)((swBox - 12) / 16));
+      if (pitch > fitPitch) {
+        pitch = fitPitch;
+        dotR = max<int16_t>(2, (int16_t)((pitch * 4) / 10));
+      }
+    }
     if (ensureThemeSpr(tft, g_spdSpr, swBox, shBox, nullptr)) {
       tft.waitDMA();
       const uint32_t kBlk = tft.color16to24(th.bg);
