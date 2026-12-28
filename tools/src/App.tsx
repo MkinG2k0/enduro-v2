@@ -5,7 +5,7 @@ import { LeftSidebar } from '@/components/LeftSidebar'
 import { RightInspector } from '@/components/RightInspector'
 import { ClusterCanvas } from '@/components/ClusterCanvas'
 import { ExportDialog } from '@/components/ExportDialog'
-import { EnduroSerial, buildSetLine, buildThemeResetLine } from '@/lib/serial'
+import { CapturedFrame, EnduroSerial, buildSetLine, buildThemeResetLine } from '@/lib/serial'
 import {
   BUILTIN_PROFILES,
   BlackboxFile,
@@ -131,6 +131,13 @@ export default function App() {
   const [bbRows, setBbRows] = useState<BlackboxRow[]>([])
   const [bbLoading, setBbLoading] = useState(false)
 
+  /* Real-time RP2040 display mirror state */
+  const [mirrorLive, setMirrorLive] = useState(false)
+  const [mirrorScale, setMirrorScale] = useState<1 | 2>(2)
+  const [mirrorFrame, setMirrorFrame] = useState<CapturedFrame | null>(null)
+  const [mirrorFps, setMirrorFps] = useState(0)
+  const [mirrorErr, setMirrorErr] = useState<string | null>(null)
+
   const diffKeys = useMemo(
     () => (boardConfig ? diffConfigKeys(config, boardConfig) : []),
     [config, boardConfig],
@@ -156,6 +163,9 @@ export default function App() {
         if (!isConn) {
           setBoardConfig(null)
           setDiag(null)
+          setMirrorLive(false)
+          setMirrorFrame(null)
+          setMirrorErr(null)
         }
       },
       onDiag: (d) => setDiag(d),
@@ -186,6 +196,54 @@ export default function App() {
       serialRef.current.send('DIAG 0').catch(() => {})
     }
   }, [selected, connected])
+
+  /* Real-time pull-based RP2040 framebuffer mirror loop */
+  useEffect(() => {
+    if (!connected || !mirrorLive) return
+    let cancelled = false
+    let emaFps = 0
+    const run = async () => {
+      while (!cancelled && serialRef.current?.isConnected) {
+        if (serialRef.current.isBusy) {
+          await new Promise((r) => setTimeout(r, 30))
+          continue
+        }
+        try {
+          const t0 = performance.now()
+          const frame = await serialRef.current.captureScreen(mirrorScale)
+          if (cancelled) break
+          const dt = Math.max(1, performance.now() - t0)
+          const instFps = 1000 / dt
+          emaFps = emaFps === 0 ? instFps : emaFps * 0.65 + instFps * 0.35
+          setMirrorFrame(frame)
+          setMirrorFps(emaFps)
+          setMirrorErr(null)
+        } catch (err) {
+          if (cancelled) break
+          setMirrorErr(err instanceof Error ? err.message : String(err))
+          await new Promise((r) => setTimeout(r, 400))
+        }
+        /* Brief yield so live USB edits & sliders can interleave cleanly */
+        await new Promise((r) => setTimeout(r, 12))
+      }
+    }
+    run()
+    return () => {
+      cancelled = true
+    }
+  }, [connected, mirrorLive, mirrorScale])
+
+  const handleMirrorSnap = useCallback(async () => {
+    const ser = serialRef.current
+    if (!ser?.isConnected) return
+    setMirrorErr(null)
+    try {
+      const frame = await ser.captureScreen(1)
+      setMirrorFrame(frame)
+    } catch (err) {
+      setMirrorErr(err instanceof Error ? err.message : String(err))
+    }
+  }, [])
 
   /* Schedule debounced Web Serial push */
   const schedulePush = useCallback(() => {
@@ -638,6 +696,15 @@ export default function App() {
           onChangePreview={handlePreviewChange}
           onRotateNext={() => commitConfig({ rotation: ((config.rotation + 1) % 4) as 0 | 1 | 2 | 3 })}
           onRotatePrev={() => commitConfig({ rotation: ((config.rotation + 3) % 4) as 0 | 1 | 2 | 3 })}
+          connected={connected}
+          mirrorLive={mirrorLive}
+          mirrorScale={mirrorScale}
+          mirrorFrame={mirrorFrame}
+          mirrorFps={mirrorFps}
+          mirrorErr={mirrorErr}
+          onMirrorLiveChange={setMirrorLive}
+          onMirrorScaleChange={setMirrorScale}
+          onMirrorSnap={handleMirrorSnap}
         />
 
         <TopToolbar

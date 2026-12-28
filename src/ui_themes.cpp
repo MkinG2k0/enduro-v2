@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "screen_capture.h"
 #include "smooth_fonts.h"
 #include "ui_arc.h"
 #include "ui_colors.h"
@@ -2327,7 +2328,7 @@ static void drawPixelRetroChrome(Tft &tft) {
     const int16_t sy = (int16_t)(172 - baseSh / 2) + tl.spdDy;
     const int16_t kx = clampPos((int16_t)(166 - kmhW / 2) + tl.spdDx, kmhW);
     const int16_t ky = clampPos(sy + baseSh + max<int16_t>(4, (int16_t)lroundf(8.0f * tl.spdMul)), kmhH);
-    drawPixelBmpStr(tft, kx, ky, "KM/H", kmhSc, (uint32_t)th.ok);
+    drawPixelBmpStr(tft, kx, ky, "KM/H", kmhSc, tft.color16to24(th.ok));
   }
 
   /* Horizontal square-pixel divider */
@@ -2409,7 +2410,7 @@ static void drawPixelHeadlightBadge(Tft &tft, bool hbOn) {
   const int16_t bx = clampPos(216 + tl.hbDx, 62);
   const int16_t by = clampPos(270 + tl.hbDy, 42);
   tft.fillRect(bx, by, 62, 42, th.bg);
-  fillSteppedBox(tft, bx, by, 62, 42, 4, (uint32_t)bgCol);
+  fillSteppedBox(tft, bx, by, 62, 42, 4, tft.color16to24(bgCol));
   tft.fillCircle(bx + 31, by + 21, 9, fgCol);
 }
 
@@ -2597,21 +2598,7 @@ static bool updatePixelRetro(Tft &tft, const ClusterSnapshot &snap,
 }
 
 /* ==================== THEME 7: NOTHING GLYPH XL ==================== */
-static float sdfRoundRect(float px, float py, float x0, float y0, float x1,
-                          float y1, float r) {
-  const float cx = 0.5f * (x0 + x1);
-  const float cy = 0.5f * (y0 + y1);
-  const float hx = 0.5f * (x1 - x0) - r;
-  const float hy = 0.5f * (y1 - y0) - r;
-  const float qx = fabsf(px - cx) - hx;
-  const float qy = fabsf(py - cy) - hy;
-  const float ox = (qx > 0.0f) ? qx : 0.0f;
-  const float oy = (qy > 0.0f) ? qy : 0.0f;
-  const float inside = fminf(fmaxf(qx, qy), 0.0f);
-  return sqrtf(ox * ox + oy * oy) + inside - r;
-}
-
-/* Draws one circle-conforming Nothing OS lower card using exact SDF scanlines. */
+/* Draws one circle-conforming Nothing OS lower card using clip-aware integer-first SDF. */
 static void drawNothingCurvedCard(Tft &tft, int x0, int y0, int x1, int y1,
                                   float cornerR, float outerClipR,
                                   uint16_t fillCol, uint16_t borderCol,
@@ -2620,28 +2607,70 @@ static void drawNothingCurvedCard(Tft &tft, int x0, int y0, int x1, int y1,
   if (w <= 0 || w > UI_SIZE) {
     return;
   }
+  int32_t clipX = 0, clipY = 0, clipW = UI_SIZE, clipH = UI_SIZE;
+  tft.getClipRect(&clipX, &clipY, &clipW, &clipH);
+  const int yStart = max(y0, (int)clipY);
+  const int yEnd = min(y1, (int)(clipY + clipH - 1));
+  if (yStart > yEnd) {
+    return;
+  }
+
   const lgfx::swap565_t fSw = toSwap565(fillCol);
   const lgfx::swap565_t bSw = toSwap565(borderCol);
   const lgfx::swap565_t bgSw = toSwap565(bgCol);
+  const int cx2 = x0 + x1;
+  const int cy2 = y0 + y1;
+  const int r2 = (int)lroundf(cornerR * 2.0f);
+  const int hx2 = (x1 - x0) - r2;
+  const int hy2 = (y1 - y0) - r2;
+  const int rInSq = (int)((outerClipR - 2.0f) * (outerClipR - 2.0f));
+  const int rOutSq = (int)((outerClipR + 1.0f) * (outerClipR + 1.0f));
   uint8_t bufIdx = 0;
 
-  for (int y = y0; y <= y1; y++) {
+  for (int y = yStart; y <= yEnd; y++) {
     lgfx::swap565_t *row = g_arcLineBuf[bufIdx];
-    const float dy = (float)y - (float)UI_CY;
+    const int dy = y - UI_CY;
+    const int dySq = dy * dy;
+    const int qy2 = abs(y * 2 - cy2) - hy2;
+    const int qy2Sq = (qy2 > 0) ? (qy2 * qy2) : 0;
     for (int i = 0; i < w; i++) {
       const int x = x0 + i;
-      const float dx = (float)x - (float)UI_CX;
-      const float dCirc = sqrtf(dx * dx + dy * dy) - outerClipR;
-      const float dBox = sdfRoundRect((float)x, (float)y, (float)x0, (float)y0,
-                                      (float)x1, (float)y1, cornerR);
-      const float d = fmaxf(dCirc, dBox);
-      if (d <= -1.6f) {
-        row[i] = fSw;
-      } else if (d <= 0.3f) {
-        row[i] = bSw;
-      } else {
+      const int dx = x - UI_CX;
+      const int distSq = dx * dx + dySq;
+      if (distSq > rOutSq) {
         row[i] = bgSw;
+        continue;
       }
+      const int qx2 = abs(x * 2 - cx2) - hx2;
+      if (qx2 <= 0 || qy2 <= 0) {
+        const int dBox2 = ((qx2 > qy2) ? qx2 : qy2) - r2;
+        if (dBox2 > 0) {
+          row[i] = bgSw;
+          continue;
+        }
+        if (distSq < rInSq) {
+          row[i] = (dBox2 <= -4) ? fSw : bSw;
+          continue;
+        }
+        const float dBox = 0.5f * (float)dBox2;
+        const float dCirc = sqrtf((float)distSq) - outerClipR;
+        const float d = (dCirc > dBox) ? dCirc : dBox;
+        row[i] = (d <= -1.6f) ? fSw : (d <= 0.3f) ? bSw : bgSw;
+        continue;
+      }
+      const float dBox = 0.5f * sqrtf((float)(qx2 * qx2 + qy2Sq)) - cornerR;
+      if (dBox > 0.3f) {
+        row[i] = bgSw;
+        continue;
+      }
+      float d = dBox;
+      if (distSq >= rInSq) {
+        const float dCirc = sqrtf((float)distSq) - outerClipR;
+        if (dCirc > d) {
+          d = dCirc;
+        }
+      }
+      row[i] = (d <= -1.6f) ? fSw : (d <= 0.3f) ? bSw : bgSw;
     }
     tft.pushImageDMA(x0, y, w, 1, row);
     bufIdx ^= 1u;
@@ -2952,14 +2981,17 @@ bool uiThemeUpdateMain(Tft &tft, const ClusterSnapshot &snap, bool force) {
     g_gearAnimTick = 8;
   }
 
-  /* Shift-light / redline pulse phase */
+  /* Shift-light / redline pulse phase (frozen across strip-capture bands so no tearing) */
+  const bool capActive = screenCaptureBusy();
   const int redThresh =
       (g_ui.cutOffEn && g_ui.rpmCutOff > 0) ? g_ui.rpmCutOff : g_ui.rpmRed;
   const bool cut = (redThresh > 0 && g_animRpm >= (float)redThresh);
   const uint16_t period = (g_ui.cutOffMs < 60) ? 60 : (uint16_t)g_ui.cutOffMs;
   const uint8_t cutPhase =
-      cut ? (uint8_t)((millis() / period) % 3u) : 0u;
-  const uint8_t recPulse = (uint8_t)((millis() / 240u) % 4u);
+      capActive ? g_lastCutPhase
+                : (cut ? (uint8_t)((millis() / period) % 3u) : 0u);
+  const uint8_t recPulse =
+      capActive ? g_lastRecPulse : (uint8_t)((millis() / 240u) % 4u);
 
   tft.startWrite();
   bool busy = false;
@@ -3005,7 +3037,7 @@ bool uiThemeUpdateMain(Tft &tft, const ClusterSnapshot &snap, bool force) {
   g_lastNight = snap.nightActive;
   g_lastRecPulse = recPulse;
 
-  if (g_gearAnimTick > 0) {
+  if (!capActive && g_gearAnimTick > 0) {
     g_gearAnimTick--;
   }
 

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, SunMedium } from 'lucide-react'
+import { Camera, ChevronLeft, ChevronRight, Download, Radio, SunMedium } from 'lucide-react'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
+import { CapturedFrame } from '@/lib/serial'
 import {
   BoardStats,
   ClusterConfig,
@@ -35,6 +36,15 @@ interface ClusterCanvasProps {
   onChangePreview: (patch: Partial<PreviewState>) => void
   onRotateNext: () => void
   onRotatePrev: () => void
+  connected: boolean
+  mirrorLive: boolean
+  mirrorScale: 1 | 2
+  mirrorFrame: CapturedFrame | null
+  mirrorFps: number
+  mirrorErr: string | null
+  onMirrorLiveChange: (on: boolean) => void
+  onMirrorScaleChange: (s: 1 | 2) => void
+  onMirrorSnap: () => void
 }
 
 type DraggableLayerId = 'speed' | 'rpm' | 'gear' | 'widget' | 'hb'
@@ -91,8 +101,18 @@ export function ClusterCanvas({
   onChangePreview,
   onRotateNext,
   onRotatePrev,
+  connected,
+  mirrorLive,
+  mirrorScale,
+  mirrorFrame,
+  mirrorFps,
+  mirrorErr,
+  onMirrorLiveChange,
+  onMirrorScaleChange,
+  onMirrorSnap,
 }: ClusterCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const mirrorCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const boxesRef = useRef<Partial<Record<SelectionId, LayerBox>>>({})
   const [boxes, setBoxes] = useState<Partial<Record<SelectionId, LayerBox>>>({})
   const [cutBright, setCutBright] = useState(false)
@@ -513,11 +533,40 @@ export function ClusterCanvas({
     }
   }
 
+  /* Paint captured real RP2040 frame into the mirror canvas below preview */
+  useEffect(() => {
+    const mc = mirrorCanvasRef.current
+    if (!mc || !mirrorFrame) return
+    const ctx = mc.getContext('2d')
+    if (!ctx) return
+    const off = document.createElement('canvas')
+    off.width = mirrorFrame.width
+    off.height = mirrorFrame.height
+    const octx = off.getContext('2d')
+    if (!octx) return
+    const img = octx.createImageData(mirrorFrame.width, mirrorFrame.height)
+    img.data.set(mirrorFrame.rgba)
+    octx.putImageData(img, 0, 0)
+    ctx.clearRect(0, 0, UI_SIZE, UI_SIZE)
+    ctx.imageSmoothingEnabled = mirrorFrame.width !== UI_SIZE
+    ctx.drawImage(off, 0, 0, UI_SIZE, UI_SIZE)
+  }, [mirrorFrame])
+
+  const handleDownloadMirrorPng = () => {
+    const mc = mirrorCanvasRef.current
+    if (!mc || !mirrorFrame) return
+    const a = document.createElement('a')
+    a.href = mc.toDataURL('image/png')
+    a.download = `rp2040-screen-${mirrorFrame.width}x${mirrorFrame.height}.png`
+    a.click()
+  }
+
   const activeBox = mode === 'edit' && screen === 0 ? boxes[selected] : undefined
   const isTextSelected = selected === 'speed' || selected === 'rpm' || selected === 'gear' || selected === 'widget'
+  const showMirrorPanel = connected && (mirrorLive || mirrorFrame !== null)
 
   return (
-    <main className="studio-grid fixed inset-0 flex flex-col items-center justify-center overflow-hidden">
+    <main className="studio-grid fixed inset-0 flex flex-col items-center justify-center overflow-y-auto overflow-x-hidden py-14 pb-20">
       {/* Screen switcher + Rotation indicator */}
       <div className="mb-3 flex flex-wrap items-center justify-center gap-3 text-xs text-zinc-400 select-none z-10 mt-10">
         <div className="flex items-center rounded-lg bg-zinc-900/90 border border-[var(--border)] p-0.5">
@@ -557,6 +606,31 @@ export function ClusterCanvas({
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
+
+        {connected && (
+          <div className="flex items-center gap-1 rounded-lg bg-zinc-900/90 border border-[var(--border)] p-0.5">
+            <button
+              type="button"
+              onClick={() => onMirrorLiveChange(!mirrorLive)}
+              className={cn(
+                'flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer',
+                mirrorLive ? 'bg-emerald-500/25 text-emerald-300' : 'text-zinc-400 hover:text-white',
+              )}
+              title="Потоковое зеркало реального рендера RP2040 под превью"
+            >
+              <Radio className={cn('h-3 w-3', mirrorLive && 'animate-pulse')} />
+              Плата Live
+            </button>
+            <button
+              type="button"
+              onClick={onMirrorSnap}
+              className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-zinc-400 hover:text-white cursor-pointer"
+              title="Снять 1 кадр 360×360 с платы"
+            >
+              <Camera className="h-3 w-3" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Round GC9B72 Cluster Bezel Frame */}
@@ -691,6 +765,91 @@ export function ClusterCanvas({
           </div>
         </div>
       </div>
+
+      {/* Real-time RP2040 Display Mirror directly below Studio preview */}
+      {showMirrorPanel && (
+        <div className="mt-4 z-10 flex flex-col items-center gap-2 select-none">
+          <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-zinc-950/90 px-3 py-1.5 text-[11px]">
+            <span className="flex items-center gap-1.5 font-semibold text-zinc-200">
+              <span
+                className={cn(
+                  'h-2 w-2 rounded-full',
+                  mirrorLive ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500',
+                )}
+              />
+              Реальный экран RP2040
+            </span>
+            {mirrorFrame && (
+              <span className="font-mono text-[10px] text-zinc-400 tabular-nums">
+                {mirrorFrame.width}×{mirrorFrame.height} ·{' '}
+                {mirrorLive ? `${mirrorFps.toFixed(1)} FPS` : `${mirrorFrame.elapsedMs} мс`} ·{' '}
+                {(mirrorFrame.bytesRx / 1024).toFixed(1)} КБ
+              </span>
+            )}
+            <div className="flex items-center rounded bg-zinc-900 border border-[var(--border)] p-0.5">
+              <button
+                type="button"
+                onClick={() => onMirrorScaleChange(2)}
+                className={cn(
+                  'px-1.5 py-0.5 rounded text-[10px] font-mono cursor-pointer',
+                  mirrorScale === 2 ? 'bg-blue-500/25 text-blue-200' : 'text-zinc-400 hover:text-white',
+                )}
+              >
+                180p · быстро
+              </button>
+              <button
+                type="button"
+                onClick={() => onMirrorScaleChange(1)}
+                className={cn(
+                  'px-1.5 py-0.5 rounded text-[10px] font-mono cursor-pointer',
+                  mirrorScale === 1 ? 'bg-blue-500/25 text-blue-200' : 'text-zinc-400 hover:text-white',
+                )}
+              >
+                360p · 1:1
+              </button>
+            </div>
+            {mirrorFrame && (
+              <button
+                type="button"
+                onClick={handleDownloadMirrorPng}
+                className="flex items-center gap-1 rounded bg-zinc-800 hover:bg-zinc-700 px-1.5 py-0.5 text-[10px] text-zinc-200 cursor-pointer"
+                title="Скачать PNG с платы"
+              >
+                <Download className="h-3 w-3" /> PNG
+              </button>
+            )}
+          </div>
+
+          {mirrorErr && (
+            <div className="text-[10.5px] text-red-400 font-mono">{mirrorErr}</div>
+          )}
+
+          <div
+            className="relative rounded-full p-[10px]"
+            style={{
+              width: 260,
+              height: 260,
+              background: 'linear-gradient(145deg, #1f2430 0%, #0d0f14 60%, #171b24 100%)',
+              boxShadow:
+                '0 18px 44px rgba(0,0,0,0.65), 0 0 0 1px rgba(16,185,129,0.22) inset, 0 0 0 1px #090a0d',
+            }}
+          >
+            <div className="relative w-[240px] h-[240px] rounded-full overflow-hidden bg-black">
+              <canvas
+                ref={mirrorCanvasRef}
+                width={UI_SIZE}
+                height={UI_SIZE}
+                className="block w-[240px] h-[240px]"
+              />
+              {!mirrorFrame && (
+                <div className="absolute inset-0 flex items-center justify-center text-[11px] font-mono text-zinc-500">
+                  Захват кадра...
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Bottom Floating Simulation Dock */}
       <div className="studio-panel fixed bottom-3 left-1/2 -translate-x-1/2 z-20 rounded-xl px-3.5 py-2 flex flex-wrap items-center gap-4 max-w-[calc(100vw-2rem)]">

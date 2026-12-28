@@ -12,6 +12,7 @@
 #include "high_beam.h"
 #include "remote.h"
 #include "rpm.h"
+#include "screen_capture.h"
 #include "serial_ui.h"
 #include "speed.h"
 #include "stats.h"
@@ -236,7 +237,12 @@ void serialDispatchLine(char *line) {
   if (strcasecmp(line, "HELP") == 0) {
     Serial.println(
         F("HELP PING VER ST AUTO DEMO LIVE SET UI THEME TH DIAG STATS TRIP SVC "
-          "HOURS ODO SCREEN WIDGET NIGHT BRIGHT BTN LOG LOGO"));
+          "HOURS ODO SCREEN WIDGET NIGHT BRIGHT BTN LOG LOGO SCRSHOT"));
+  } else if (strcasecmp(line, "SCRSHOT") == 0) {
+    const int sc = (*args != 0) ? atoi(args) : 1;
+    if (!screenCaptureRequest((uint8_t)(sc == 2 ? 2 : 1))) {
+      Serial.println(F("SCR ERR"));
+    }
   } else if (strcasecmp(line, "PING") == 0) {
     Serial.println(F("PONG"));
   } else if (strcasecmp(line, "VER") == 0) {

@@ -349,6 +349,105 @@ export function parseLogDumpRow(line: string): BlackboxRow | null {
   }
 }
 
+export interface CapturedFrame {
+  width: number
+  height: number
+  rgba: Uint8ClampedArray
+  bytesRx: number
+  elapsedMs: number
+}
+
+/** Decode PackBits-style RGB565 RLE stream into RGBA8888 pixel buffer. */
+export function decodeScrBandRle(
+  bytes: Uint8Array,
+  outRgba: Uint8ClampedArray,
+  pixelOffset: number,
+  maxPixels: number,
+): number {
+  let pos = 0
+  let pxWritten = 0
+  const writePx = (rgb565: number) => {
+    if (pxWritten >= maxPixels) return
+    const o = (pixelOffset + pxWritten) * 4
+    const r = ((rgb565 >> 11) & 31)
+    const g = ((rgb565 >> 5) & 63)
+    const b = (rgb565 & 31)
+    outRgba[o] = (r << 3) | (r >> 2)
+    outRgba[o + 1] = (g << 2) | (g >> 4)
+    outRgba[o + 2] = (b << 3) | (b >> 2)
+    outRgba[o + 3] = 255
+    pxWritten++
+  }
+
+  while (pos < bytes.length && pxWritten < maxPixels) {
+    const hdr = bytes[pos++]
+    if (hdr & 0x80) {
+      const count = (hdr & 0x7f) + 1
+      if (pos + 1 >= bytes.length) break
+      const rgb565 = bytes[pos] | (bytes[pos + 1] << 8)
+      pos += 2
+      for (let k = 0; k < count; k++) writePx(rgb565)
+    } else {
+      const count = (hdr & 0x7f) + 1
+      for (let k = 0; k < count && pos + 1 < bytes.length; k++) {
+        const rgb565 = bytes[pos] | (bytes[pos + 1] << 8)
+        pos += 2
+        writePx(rgb565)
+      }
+    }
+  }
+  return pxWritten
+}
+
+function b64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64)
+  const out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+  return out
+}
+
+export function decodeScrLines(lines: string[], elapsedMs = 0): CapturedFrame | null {
+  let width = 0
+  let height = 0
+  let bandH = 40
+  let rgba: Uint8ClampedArray | null = null
+  let curBand = -1
+  let curB64 = ''
+  let bytesRx = 0
+
+  const flushBand = () => {
+    if (!rgba || curBand < 0 || !curB64) return
+    const raw = b64ToBytes(curB64)
+    bytesRx += raw.length
+    const y0 = curBand * bandH
+    const rows = Math.min(bandH, height - y0)
+    if (rows > 0) {
+      decodeScrBandRle(raw, rgba, y0 * width, rows * width)
+    }
+    curB64 = ''
+  }
+
+  for (const line of lines) {
+    if (line.startsWith('SCR BEGIN ')) {
+      const p = line.slice(10).trim().split(/\s+/)
+      width = Number(p[0] ?? 0)
+      height = Number(p[1] ?? 0)
+      bandH = Number(p[2] ?? 40)
+      if (width > 0 && height > 0 && width <= 400 && height <= 400) {
+        rgba = new Uint8ClampedArray(width * height * 4)
+      }
+    } else if (line.startsWith('SCRB ')) {
+      flushBand()
+      curBand = Number(line.slice(5).trim())
+    } else if (line.startsWith('SCRD ')) {
+      curB64 += line.slice(5).trim()
+    }
+  }
+  flushBand()
+  if (!rgba || width <= 0 || height <= 0) return null
+  return { width, height, rgba, bytesRx, elapsedMs }
+}
+
 type SerialPortLike = {
   open(opts: { baudRate: number }): Promise<void>
   close(): Promise<void>
@@ -479,12 +578,18 @@ export class EnduroSerial {
         if (done) break
         if (value) {
           const text = this.dec.decode(value)
-          this.cb.onLog(text)
           this.lineBuf += text
           const lines = this.lineBuf.split(/\r?\n/)
           this.lineBuf = lines.pop() ?? ''
+          let logChunk = ''
           for (const l of lines) {
+            if (!l.startsWith('SCRD ') && !l.startsWith('SCRB ')) {
+              logChunk += l + '\n'
+            }
             this.handleLine(l)
+          }
+          if (logChunk) {
+            this.cb.onLog(logChunk)
           }
         }
       }
@@ -496,11 +601,13 @@ export class EnduroSerial {
     }
   }
 
-  async send(text: string): Promise<void> {
+  async send(text: string, silent = false): Promise<void> {
     if (!this.writer) return
     const payload = text.endsWith('\n') ? text : text + '\n'
     await this.writer.write(this.enc.encode(payload))
-    this.cb.onLog(`> ${text.trim()}\n`)
+    if (!silent) {
+      this.cb.onLog(`> ${text.trim()}\n`)
+    }
   }
 
   private collectCommand(
@@ -508,6 +615,7 @@ export class EnduroSerial {
     match: (line: string) => boolean,
     end: (line: string) => boolean,
     timeoutMs = 3000,
+    silent = false,
   ): Promise<string[]> {
     return new Promise((resolve, reject) => {
       if (!this.writer) {
@@ -525,7 +633,7 @@ export class EnduroSerial {
         }
       }, timeoutMs)
       this.collector = { match, end, lines: [], resolve, reject, timer }
-      this.send(cmd).catch((err) => {
+      this.send(cmd, silent).catch((err) => {
         if (this.collector) {
           window.clearTimeout(this.collector.timer)
           this.collector = null
@@ -533,6 +641,28 @@ export class EnduroSerial {
         reject(err instanceof Error ? err : new Error(String(err)))
       })
     })
+  }
+
+  get isBusy(): boolean {
+    return this.collector !== null
+  }
+
+  async captureScreen(scale: 1 | 2 = 2): Promise<CapturedFrame> {
+    const t0 = performance.now()
+    const cmd = scale === 2 ? 'SCRSHOT 2' : 'SCRSHOT'
+    const lines = await this.collectCommand(
+      cmd,
+      (l) => l.startsWith('SCR BEGIN ') || l.startsWith('SCRB ') || l.startsWith('SCRD '),
+      (l) => l === 'SCR END' || l.startsWith('SCR ERR') || l === 'ERR',
+      4500,
+      true,
+    )
+    const elapsedMs = Math.round(performance.now() - t0)
+    const frame = decodeScrLines(lines, elapsedMs)
+    if (!frame) {
+      throw new Error('Плата не вернула кадр SCRSHOT (обнови прошивку)')
+    }
+    return frame
   }
 
   async pullConfig(): Promise<ClusterConfig> {

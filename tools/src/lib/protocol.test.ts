@@ -3,6 +3,7 @@ import {
   buildSetLine,
   buildThemeLines,
   buildUiLines,
+  decodeScrLines,
   parseDiagLine,
   parseLogDumpRow,
   parseLogStatusLine,
@@ -264,5 +265,28 @@ describe('Enduro v20 Serial Protocol, Themes & Sync', () => {
     expect(parsed.fmtSpd).toBe('${value_1} KM/H')
     expect(parsed.fmtGear).toBe('G${value_1}')
     expect(parsed.fmtWid).toBe('${hrs}H ${tripA}')
+  })
+
+  it('decodes RP2040 SCRSHOT PackBits RGB565 RLE bands cleanly', () => {
+    /* 4x2 image, bandH=2: 3 repeat white (0xFFFF) + 2 literal (red 0xF800, green 0x07E0) + 3 repeat black (0x0000) */
+    const raw = new Uint8Array([
+      0x80 | 2, 0xff, 0xff, /* 3x white */
+      0x01, 0x00, 0xf8, 0xe0, 0x07, /* 2 literal: red, green */
+      0x80 | 2, 0x00, 0x00, /* 3x black */
+    ])
+    const b64 = btoa(String.fromCharCode(...raw))
+    const frame = decodeScrLines(['SCR BEGIN 4 2 2', 'SCRB 0', `SCRD ${b64}`], 42)
+    expect(frame).not.toBeNull()
+    expect(frame?.width).toBe(4)
+    expect(frame?.height).toBe(2)
+    expect(frame?.elapsedMs).toBe(42)
+    /* Pixel 0: white */
+    expect(Array.from(frame!.rgba.slice(0, 4))).toEqual([255, 255, 255, 255])
+    /* Pixel 3: red (0xF800) */
+    expect(Array.from(frame!.rgba.slice(12, 16))).toEqual([255, 0, 0, 255])
+    /* Pixel 4: green (0x07E0) */
+    expect(Array.from(frame!.rgba.slice(16, 20))).toEqual([0, 255, 0, 255])
+    /* Pixel 7: black */
+    expect(Array.from(frame!.rgba.slice(28, 32))).toEqual([0, 0, 0, 255])
   })
 })

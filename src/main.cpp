@@ -26,6 +26,7 @@
 #include "pins.h"
 #include "remote.h"
 #include "rpm.h"
+#include "screen_capture.h"
 #include "serial_cmd.h"
 #include "serial_dispatch.h"
 #include "speed.h"
@@ -193,6 +194,7 @@ void loop() {
   rp2040.wdt_reset();
 #endif
   serialCmdPoll();
+  screenCapturePollCore0();
   remoteTick();
 
   const BtnEvent ev = buttonsPoll();
@@ -224,14 +226,14 @@ void loop() {
     publishSnapshot(speed, rpm, gear, hb);
   }
 
-  if (g_remote.diagStream && (now - lastDiagMs) >= 200) {
+  if (g_remote.diagStream && !screenCaptureBusy() && (now - lastDiagMs) >= 200) {
     lastDiagMs = now;
     if (Serial && Serial.availableForWrite() >= 64) {
       serialPrintDiagLine();
     }
   }
 
-  if ((now - lastLogMs) >= 500) {
+  if (!screenCaptureBusy() && (now - lastLogMs) >= 500) {
     lastLogMs = now;
     if (Serial && Serial.availableForWrite() >= 32) {
       logStatus(speed, rpm, gear, hb);
@@ -291,6 +293,11 @@ void loop1() {
   }
 
   const ClusterSnapshot snap = ipcRead();
+
+  if (screenCaptureTickCore1(tft, snap)) {
+    delayMicroseconds(100);
+    return;
+  }
 
   if (snap.logoPreviewGen != g_c1LogoGen) {
     g_c1LogoGen = snap.logoPreviewGen;
