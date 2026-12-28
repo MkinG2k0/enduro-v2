@@ -249,8 +249,8 @@ ThemeStyle uiThemeBaseStyle(uint8_t themeId) {
         C565(20, 20, 20),    /* surface */
         C565(30, 30, 30),    /* surfaceAlt */
         C565(44, 44, 44),    /* border */
-        C565(36, 36, 36),    /* ring */
-        C565(34, 34, 34),    /* track (unlit RPM & gear circles) */
+        C565(34, 34, 34),    /* ring (base color of unlit gear circles) */
+        C565(34, 34, 34),    /* track (unlit RPM ring dots) */
         C565(240, 240, 238), /* text (stark off-white Ndot speed & RPM) */
         C565(154, 154, 154), /* dim */
         C565(215, 25, 33),   /* accent (Nothing Red gear circles) */
@@ -3848,7 +3848,7 @@ static bool updateNothingOrbit(Tft &tft, const ClusterSnapshot &snap,
       polarPt(158.5f, deg, gx, gy);
       gx = (int16_t)(gx + tl.gearDx);
       gy = (int16_t)(gy + tl.gearDy);
-      uint16_t col = th.track;
+      uint16_t col = th.ring;
       if (i < gLit) {
         if (cut && g_ui.cutOffEn && cutPhase == 0) {
           col = th.text;
@@ -3857,6 +3857,8 @@ static bool updateNothingOrbit(Tft &tft, const ClusterSnapshot &snap,
         } else {
           col = th.accent;
         }
+      } else if (isN && i == 0) {
+        col = th.bg;
       }
       tft.fillCircle(gx, gy, orbR, col);
       /* Neutral (N): crisp subtle stark-white hollow ring on the 1st orb */

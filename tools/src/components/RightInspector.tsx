@@ -524,19 +524,46 @@ export function RightInspector({
                   />
                   <Separator />
                   <SectionTitle>Цвета и форма</SectionTitle>
-                  <SliderRow
-                    label="Скругление карточек"
-                    value={activeOverride.cardRadius}
-                    min={0}
-                    max={24}
-                    step={1}
-                    unit="пкс"
-                    onChange={setThemeRadius}
-                  />
-                  <ColorRow label="Передачи 1–6 (норма)" value={activeOverride.ok} onChange={(v) => setThemeColor('ok', v)} />
-                  <ColorRow label="Нейтраль (N / акцент)" value={activeOverride.accent} onChange={(v) => setThemeColor('accent', v)} />
-                  <ColorRow label="Отсечка / ошибка" value={activeOverride.err} onChange={(v) => setThemeColor('err', v)} />
-                  <ColorRow label="Фон карточки / пода" value={activeOverride.surface} onChange={(v) => setThemeColor('surface', v)} />
+                  {activeCustomId === 13 ? (
+                    <>
+                      <ColorRow
+                        label="Активные круги (1–6)"
+                        value={activeOverride.accent}
+                        onChange={(v) => setThemeColor('accent', v)}
+                      />
+                      <ColorRow
+                        label="Базовый цвет кругов (неакт.)"
+                        value={activeOverride.ring}
+                        onChange={(v) => setThemeColor('ring', v)}
+                      />
+                      <ColorRow
+                        label="Нейтраль (N) / кольцо"
+                        value={activeOverride.text}
+                        onChange={(v) => setThemeColor('text', v)}
+                      />
+                      <ColorRow
+                        label="Отсечка / красная зона"
+                        value={activeOverride.err}
+                        onChange={(v) => setThemeColor('err', v)}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <SliderRow
+                        label="Скругление карточек"
+                        value={activeOverride.cardRadius}
+                        min={0}
+                        max={24}
+                        step={1}
+                        unit="пкс"
+                        onChange={setThemeRadius}
+                      />
+                      <ColorRow label="Передачи 1–6 (норма)" value={activeOverride.ok} onChange={(v) => setThemeColor('ok', v)} />
+                      <ColorRow label="Нейтраль (N / акцент)" value={activeOverride.accent} onChange={(v) => setThemeColor('accent', v)} />
+                      <ColorRow label="Отсечка / ошибка" value={activeOverride.err} onChange={(v) => setThemeColor('err', v)} />
+                      <ColorRow label="Фон карточки / пода" value={activeOverride.surface} onChange={(v) => setThemeColor('surface', v)} />
+                    </>
+                  )}
                 </>
               ) : (
                 <>

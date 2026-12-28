@@ -411,7 +411,7 @@ export function getBaseThemeStyle(themeId: ThemeId): ThemeVisualStyle {
         surface: '#141414',
         surfaceAlt: '#1e1e1e',
         border: '#2c2c2c',
-        ring: '#242424',
+        ring: '#222222',
         track: '#222222',
         text: '#f0f0ee',
         dim: '#9a9a9a',
@@ -2779,11 +2779,13 @@ function renderNothingOrbit(
       const [bx, by] = polar(158.5, deg)
       const gx = bx + tl.gearDx
       const gy = by + tl.gearDy
-      let col = th.track
+      let col = th.ring
       if (i < gLit) {
         if (cut && c.cutOffEn && cutBright) col = th.text
         else if (anim.gearAnim > 0.15 && i === gLit - 1) col = lerpColor(th.accent, th.text, anim.gearAnim * 0.5)
         else col = th.accent
+      } else if (isN && i === 0) {
+        col = th.bg
       }
       ctx.save()
       ctx.fillStyle = col
