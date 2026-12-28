@@ -2285,6 +2285,8 @@ static void drawNdotBmpStr(Canvas &cv, int16_t x, int16_t y, const char *txt,
       continue;
     }
     const uint8_t *rows = findBmpGlyph(*p);
+    const int16_t adv = (*p == '.' || *p == ':' || *p == '!') ? (pitch * 4)
+                                                               : (pitch * 6);
     for (int r = 0; r < 7; r++) {
       const uint8_t bits = rows[r];
       for (int c = 0; c < 5; c++) {
@@ -2293,14 +2295,20 @@ static void drawNdotBmpStr(Canvas &cv, int16_t x, int16_t y, const char *txt,
         }
       }
     }
-    cx += pitch * 6;
+    cx += adv;
   }
 }
 
 static int16_t measureNdotBmpW(const char *txt, int16_t pitch, int16_t dotR) {
   int16_t w = 0;
   for (const char *p = txt; *p; p++) {
-    w += (*p == ' ') ? (pitch * 3) : (pitch * 6);
+    if (*p == ' ') {
+      w += pitch * 3;
+    } else if (*p == '.' || *p == ':' || *p == '!') {
+      w += pitch * 4;
+    } else {
+      w += pitch * 6;
+    }
   }
   return (w > 0) ? (w - pitch * 2 + dotR * 2) : 0;
 }
@@ -2799,27 +2807,36 @@ static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
     g_lastRpmW = litCnt;
   }
 
-  /* Upper RPM numeric (centered, no red dot; supports custom text template) */
+  /* Upper RPM numeric in Nothing Ndot dot-matrix glyphs (supports custom text template) */
   const int rpmShown = ((int)lroundf(rpmAnim) / 50) * 50;
   if (g_ui.showRpm && (force || rpmShown != g_lastRpmNum || cut != g_lastCut)) {
     const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
-    const uint16_t rw = (uint16_t)constrain((int)lroundf(196.0f * tl.rpmMul), 132, 276);
-    const uint16_t rh = (uint16_t)constrain((int)lroundf(26.0f * tl.rpmMul), 20, 42);
-    if (ensureThemeSpr(tft, g_smallSpr, rw, rh, sp->smallVlw)) {
+    const int16_t maxRPitch = (int16_t)constrain((int)lroundf(4.0f * tl.rpmMul), 2, 7);
+    const int16_t maxRDotR = (int16_t)constrain((int)lroundf(1.0f * tl.rpmMul), 1, 3);
+    const uint16_t rw = (uint16_t)constrain((int)lroundf(216.0f * tl.rpmMul), 132, 276);
+    const uint16_t rh = (uint16_t)constrain(6 * maxRPitch + maxRDotR * 2 + 6, 20, 52);
+    char rbuf[28];
+    buildRpmLabel("%d RPM", rpmShown, snap, rbuf, sizeof(rbuf));
+    int16_t rPitch = maxRPitch;
+    int16_t rDotR = maxRDotR;
+    while (rPitch > 2 && measureNdotBmpW(rbuf, rPitch, rDotR) > (int16_t)rw - 6) {
+      rPitch--;
+      rDotR = max<int16_t>(1, (int16_t)((rPitch * 35) / 100));
+    }
+    if (ensureThemeSpr(tft, g_smallSpr, rw, rh, nullptr)) {
       tft.waitDMA();
       const uint32_t kBlk = tft.color16to24(th.bg);
       const uint32_t kTxt =
-          tft.color16to24(cut ? th.err : uiColorLerp565(th.dim, th.text, 128));
+          tft.color16to24(cut ? th.err : uiColorLerp565(th.dim, th.text, 150));
       LGFX_Sprite &spr = g_smallSpr.spr;
       spr.fillSprite(kBlk);
-      char rbuf[28];
-      buildRpmLabel("%d RPM", rpmShown, snap, rbuf, sizeof(rbuf));
-      spr.setTextSize(0.86f * tl.rpmMul);
-      spr.setTextColor(kTxt, kBlk);
-      spr.setTextDatum(lgfx::middle_center);
-      spr.drawString(rbuf, (int32_t)(rw / 2), (int32_t)(rh / 2));
+      const int16_t tw = measureNdotBmpW(rbuf, rPitch, rDotR);
+      const int16_t thPx = 6 * rPitch + rDotR * 2;
+      const int16_t rx = max<int16_t>(2, ((int16_t)rw - tw) / 2);
+      const int16_t ry = max<int16_t>(2, ((int16_t)rh - thPx) / 2);
+      drawNdotBmpStr(spr, rx, ry, rbuf, rPitch, rDotR, kTxt);
       spr.pushSprite(&tft, clampPos(UI_CX - (int16_t)(rw / 2) + tl.rpmDx, rw),
-                     clampPos(105 - (int16_t)(rh / 2) + tl.rpmDy, rh));
+                     clampPos(102 - (int16_t)(rh / 2) + tl.rpmDy, rh));
     }
     g_lastRpmNum = rpmShown;
   }

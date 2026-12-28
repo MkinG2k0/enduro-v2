@@ -484,7 +484,7 @@ export function getThemeBoxes(themeId: ThemeId, config?: ClusterConfig): Partial
       return out
     case 7: /* Nothing Glyph */
       add(showArc, mk('rpmArc', 10, 10, 340, 168))
-      add(showRpm, mk('rpm', 92, 92, 176, 26, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
+      add(showRpm, mk('rpm', 72, 86, 216, 32, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
       add(showSpeed, mk('speed', 62, 120, 236, 94, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
       add(showGear, mk('gear', 96, 260, 72, 72, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
       add(showWidget, mk('widget', 186, 236, 142, 66, tl.widDx, tl.widDy, true, true, tl.widMul))
@@ -1587,7 +1587,9 @@ function drawPixelBmpStr(
 function measureNdotBmpW(txt: string, pitch: number, dotR: number): number {
   let w = 0
   for (const ch of txt.toUpperCase()) {
-    w += ch === ' ' ? pitch * 3 : pitch * 6
+    if (ch === ' ') w += pitch * 3
+    else if (ch === '.' || ch === ':' || ch === '!') w += pitch * 4
+    else w += pitch * 6
   }
   return w > 0 ? w - pitch * 2 + dotR * 2 : 0
 }
@@ -1609,6 +1611,7 @@ function drawNdotBmpStr(
       continue
     }
     const rows = BMP_FONT_5X7[ch] ?? BMP_FONT_5X7[' ']
+    const adv = ch === '.' || ch === ':' || ch === '!' ? pitch * 4 : pitch * 6
     for (let r = 0; r < 7; r++) {
       const bits = rows[r]
       for (let c = 0; c < 5; c++) {
@@ -1619,7 +1622,7 @@ function drawNdotBmpStr(
         }
       }
     }
-    cx += pitch * 6
+    cx += adv
   }
 }
 
@@ -1855,19 +1858,26 @@ function renderNothingGlyph(
     }
   }
 
-  /* Upper RPM numeric (centered, no red dot; supports custom text template) */
+  /* Upper RPM numeric in Nothing Ndot dot-matrix glyphs (supports custom text template) */
   const tl7 = getThemeLayout(7, c)
   const wBase7 = formatThemeWidget(c.widgetMode, stats, th)
   const rpmShown7 = Math.round(anim.rpm / 50) * 50
   const spdInt7 = Math.round(clamp(anim.spd, 0, 999))
   if (c.showRpm) {
-    ctx.save()
-    ctx.font = `600 ${Math.round(19 * tl7.rpmMul)}px ${ff}`
-    ctx.fillStyle = cut ? th.err : lerpColor(th.dim, th.text, 0.5)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(fmtRpmText(c, rpmShown7, `${rpmShown7} RPM`, spdInt7, p.prevGear, stats, wBase7.text), UI_CX + tl7.rpmDx, 105 + tl7.rpmDy)
-    ctx.restore()
+    const rTxt = fmtRpmText(c, rpmShown7, `${rpmShown7} RPM`, spdInt7, p.prevGear, stats, wBase7.text)
+    const maxRw = clamp(Math.round(216 * tl7.rpmMul), 132, 276)
+    let rPitch = clamp(Math.round(4 * tl7.rpmMul), 2, 7)
+    let rDotR = clamp(Math.round(1 * tl7.rpmMul), 1, 3)
+    while (rPitch > 2 && measureNdotBmpW(rTxt, rPitch, rDotR) > maxRw - 6) {
+      rPitch--
+      rDotR = Math.max(1, Math.floor((rPitch * 35) / 100))
+    }
+    const rwPx = measureNdotBmpW(rTxt, rPitch, rDotR)
+    const rhPx = 6 * rPitch + rDotR * 2
+    const rx = Math.round(UI_CX - rwPx / 2) + tl7.rpmDx
+    const ry = Math.round(102 - rhPx / 2) + tl7.rpmDy
+    const rCol = cut ? th.err : lerpColor(th.dim, th.text, 0.59)
+    drawNdotBmpStr(ctx, rx, ry, rTxt, rPitch, rDotR === 1 ? 1.25 : rDotR, rCol)
   }
 
   /* Center MASSIVE Ndot circular-dot-matrix Speed (wide 236px box fits 3 digits at full size) */
