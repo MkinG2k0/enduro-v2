@@ -434,7 +434,7 @@ export function getThemeBoxes(themeId: ThemeId, config?: ClusterConfig): Partial
     case 7: /* Nothing Glyph */
       add(showArc, mk('rpmArc', 10, 10, 340, 168))
       add(showRpm, mk('rpm', 92, 92, 176, 26, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
-      add(showSpeed, mk('speed', 66, 120, 230, 94, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
+      add(showSpeed, mk('speed', 80, 120, 200, 94, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
       add(showGear, mk('gear', 96, 260, 72, 72, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
       add(showWidget, mk('widget', 186, 236, 142, 66, tl.widDx, tl.widDy, true, true, tl.widMul))
       add(showHb, mk('hb', 198, 304, 34, 24, tl.hbDx, tl.hbDy, true, false))
@@ -1777,27 +1777,19 @@ function renderNothingGlyph(
     ctx.restore()
   }
 
-  /* Center MASSIVE Ndot circular-dot-matrix Speed + KM/H */
+  /* Center MASSIVE Ndot circular-dot-matrix Speed */
   if (c.showSpeed) {
     const spdInt = Math.round(clamp(anim.spd, 0, 999))
     const spdStr = String(spdInt)
     const basePitch = spdInt >= 100 ? 10 : 13
     const baseDotR = spdInt >= 100 ? 4 : 5
-    const pitch = clamp(Math.round(basePitch * tl7.spdMul), 6, 20)
-    const dotR = clamp(Math.round(baseDotR * tl7.spdMul), 2, 8)
+    const pitch = clamp(Math.round(basePitch * tl7.spdMul), 6, 17)
+    const dotR = clamp(Math.round(baseDotR * tl7.spdMul), 2, 7)
     const sw = measureNdotBmpW(spdStr, pitch, dotR)
     const sh = 6 * pitch + dotR * 2
-    const sx = Math.round(154 - sw / 2) + tl7.spdDx
+    const sx = Math.round(UI_CX - sw / 2) + tl7.spdDx
     const sy = Math.round(167 - sh / 2) + tl7.spdDy
     drawNdotBmpStr(ctx, sx, sy, spdStr, pitch, dotR, th.text)
-
-    ctx.save()
-    ctx.font = `500 ${Math.round(16 * tl7.spdMul)}px ${ff}`
-    ctx.fillStyle = th.dim
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'middle'
-    ctx.fillText('KM/H', sx + sw + Math.max(6, Math.round(8 * tl7.spdMul)), sy + sh - Math.round(10 * tl7.spdMul))
-    ctx.restore()
   }
 
   /* Full-width dotted hairline separator */

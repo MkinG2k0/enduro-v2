@@ -2552,22 +2552,8 @@ static void drawNothingCurvedCard(Tft &tft, int x0, int y0, int x1, int y1,
 
 static void drawNothingChrome(Tft &tft) {
   const ThemeStyle th = uiThemeStyle(THEME_NOTHING_GLYPH);
-  const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
   tft.fillScreen(th.bg);
   uiThemeDrawBezelDecor(tft, THEME_NOTHING_GLYPH);
-
-  /* KM/H clean label next to giant Ndot speed */
-  if (g_ui.showSpeed) {
-    const uint16_t swBox = (uint16_t)constrain((int)lroundf(176.0f * tl.spdMul), 96, 226);
-    const int16_t kmhX = clampPos(154 + (int16_t)(swBox / 2) + 2 + tl.spdDx, 54);
-    const int16_t kmhY = clampPos(200 + tl.spdDy - 8, 16) + 8;
-    tft.loadFont(getUiSmoothSmallFont());
-    tft.setTextSize(0.76f * tl.spdMul);
-    tft.setTextColor((uint16_t)th.dim, (uint16_t)th.bg);
-    tft.setTextDatum(lgfx::middle_left);
-    tft.drawString("KM/H", kmhX, kmhY);
-    tft.unloadFont();
-  }
 
   /* Full-width dotted hairline separator */
   for (int x = 36; x <= 324; x += 8) {
@@ -2719,7 +2705,7 @@ static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
     const ThemeLayout tl = themeLayout(THEME_NOTHING_GLYPH);
     const int16_t maxPitch = (int16_t)constrain((int)lroundf(13.0f * tl.spdMul), 6, 17);
     const int16_t maxDotR = (int16_t)constrain((int)lroundf(5.0f * tl.spdMul), 2, 7);
-    const uint16_t swBox = (uint16_t)constrain((int)lroundf(176.0f * tl.spdMul), 96, 226);
+    const uint16_t swBox = (uint16_t)constrain((int)lroundf(200.0f * tl.spdMul), 104, 248);
     const uint16_t shBox = (uint16_t)constrain(6 * maxPitch + maxDotR * 2 + 8, 52, 122);
     int16_t pitch = (spdInt >= 100)
                         ? (int16_t)constrain((int)lroundf(10.0f * tl.spdMul), 6, 17)
@@ -2748,7 +2734,7 @@ static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
       const int16_t sx = max<int16_t>(2, ((int16_t)swBox - sw) / 2);
       const int16_t sy = max<int16_t>(2, ((int16_t)shBox - sh) / 2);
       drawNdotBmpStr(spr, sx, sy, sbuf, pitch, dotR, kWht);
-      spr.pushSprite(&tft, clampPos(154 - (int16_t)(swBox / 2) + tl.spdDx, swBox),
+      spr.pushSprite(&tft, clampPos(UI_CX - (int16_t)(swBox / 2) + tl.spdDx, swBox),
                      clampPos(167 - (int16_t)(shBox / 2) + tl.spdDy, shBox));
     }
     g_lastSpdNum = spdInt;
