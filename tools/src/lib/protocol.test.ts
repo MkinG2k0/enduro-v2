@@ -52,9 +52,9 @@ describe('Enduro v20 Serial Protocol, Themes & Sync', () => {
     expect(diffConfigKeys(custom, parsed)).toEqual([])
   })
 
-  it('defines all 14 themes (including Nothing OS 3.0 pack #8..#13) with valid palette styles and hitboxes', () => {
-    expect(THEME_OPTIONS.map((t) => t.id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13])
-    for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as const) {
+  it('defines all 15 themes (including Nothing OS 3.0 pack #8..#14) with valid palette styles and hitboxes', () => {
+    expect(THEME_OPTIONS.map((t) => t.id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+    for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const) {
       const st = getThemeStyle(id)
       expect(st.bg).toBe(id === 11 ? '#f2f2f0' : '#000000')
       expect(st.accent.startsWith('#')).toBe(true)
@@ -63,7 +63,7 @@ describe('Enduro v20 Serial Protocol, Themes & Sync', () => {
       expect(boxes.speed?.draggable).toBe(true)
       expect(boxes.speed?.resizable).toBe(true)
       expect(boxes.gear?.draggable).toBe(true)
-      if (id !== 13) expect(boxes.widget?.draggable).toBe(true)
+      if (id !== 13 && id !== 14) expect(boxes.widget?.draggable).toBe(true)
       expect(boxes.hb?.draggable).toBe(true)
     }
     expect(getThemeStyle(6).cardRadius).toBe(0)

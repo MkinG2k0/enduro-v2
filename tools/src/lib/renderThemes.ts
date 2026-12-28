@@ -405,7 +405,6 @@ export function getBaseThemeStyle(themeId: ThemeId): ThemeVisualStyle {
         solidHeaderBar: false,
       }
     case 13: /* Nothing Orbit */
-    default:
       return {
         bg: '#000000',
         surface: '#141414',
@@ -418,6 +417,28 @@ export function getBaseThemeStyle(themeId: ThemeId): ThemeVisualStyle {
         accent: '#d71921',
         ok: '#f0f0ee',
         warn: '#f0f0ee',
+        err: '#d71921',
+        hb: '#d71921',
+        cardRadius: 16,
+        bezelTicks: false,
+        splitBars: false,
+        headerPill: true,
+        solidHeaderBar: false,
+      }
+    case 14: /* Nothing Dual */
+    default:
+      return {
+        bg: '#000000',
+        surface: '#141414',
+        surfaceAlt: '#1e1e1e',
+        border: '#1e1e1e',
+        ring: '#242424',
+        track: '#222222',
+        text: '#f0f0ee',
+        dim: '#9a9a9a',
+        accent: '#d71921',
+        ok: '#f0f0ee',
+        warn: '#d8d8d4',
         err: '#d71921',
         hb: '#d71921',
         cardRadius: 16,
@@ -655,6 +676,14 @@ export function getThemeBoxes(themeId: ThemeId, config?: ClusterConfig): Partial
       add(showSpeed, mk('speed', 62, 137, 236, 94, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
       add(showGear, mk('gear', 16, 212, 132, 132, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
       add(showHb, mk('hb', 168, 254, 24, 24, tl.hbDx, tl.hbDy, true, false))
+      return out
+    case 14: /* Nothing Dual (340° 2-row RPM + 340° Speed dots + 6 lower-half gear orbs) */
+      add(showArc, mk('rpmArc', 10, 10, 340, 340))
+      add(showSpdArc, mk('spdArc', 36, 36, 288, 288))
+      add(showRpm, mk('rpm', 86, 88, 188, 32, tl.rpmDx, tl.rpmDy, true, true, tl.rpmMul))
+      add(showSpeed, mk('speed', 77, 124, 206, 80, tl.spdDx, tl.spdDy, true, true, tl.spdMul))
+      add(showGear, mk('gear', 60, 212, 240, 98, tl.gearDx, tl.gearDy, true, true, tl.gearMul))
+      add(showHb, mk('hb', 170, 224, 20, 20, tl.hbDx, tl.hbDy, true, false))
       return out
     default:
       return {}
@@ -2820,6 +2849,139 @@ function renderNothingOrbit(
   }
 }
 
+function renderNothingDual(
+  ctx: CanvasRenderingContext2D,
+  c: ClusterConfig,
+  p: PreviewState,
+  stats: BoardStats,
+  anim: ThemeAnimState,
+  cutBright: boolean,
+) {
+  const th = getThemeStyle(14, c)
+  const tl = getThemeLayout(14, c)
+  const rpmMax = Math.max(100, c.rpmMax)
+  const rpmFrac = clamp(anim.rpm / rpmMax, 0, 1)
+  const redFrac = clamp(c.rpmRed / rpmMax, 0.62, 0.86)
+  const redThresh = c.cutOffEn && c.rpmCutOff > 0 ? c.rpmCutOff : c.rpmRed
+  const cut = redThresh > 0 && anim.rpm >= redThresh
+  const spdMax = Math.max(20, c.spdMax)
+  const spdFrac = clamp(anim.spd / spdMax, 0, 1)
+  const wBase = formatThemeWidget(c.widgetMode, stats, th)
+  const rpmShown = Math.round(anim.rpm / 50) * 50
+  const spdInt = Math.round(clamp(anim.spd, 0, 999))
+
+  /* 1) Full 340° 2-row outer RPM dot ring (54 cols) */
+  if (c.showArc) {
+    const cols = 54
+    const redCol = Math.round(redFrac * cols)
+    const litCnt = Math.round(rpmFrac * cols)
+    const rows = [154, 165]
+    for (let i = 0; i < cols; i++) {
+      const deg = 260 - (i / (cols - 1)) * 340
+      let col = th.track
+      if (i < litCnt) {
+        if (i >= redCol) col = cut && c.cutOffEn && cutBright ? th.text : th.err
+        else col = th.ok
+      }
+      ctx.fillStyle = col
+      for (const r of rows) {
+        const [px, py] = polar(r, deg)
+        ctx.beginPath()
+        ctx.arc(px, py, 4.1, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+  }
+
+  /* 2) Full 340° inner Speed dot ring (50 cols at r=139) */
+  if (c.showSpdArc) {
+    const cols = 50
+    const litCnt = Math.round(spdFrac * cols)
+    for (let i = 0; i < cols; i++) {
+      const deg = 260 - (i / (cols - 1)) * 340
+      const [px, py] = polar(139, deg)
+      ctx.fillStyle = i < litCnt ? th.warn : th.border
+      ctx.beginPath()
+      ctx.arc(px, py, 3.1, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  /* 3) Upper-center Ndot RPM readout */
+  if (c.showRpm) {
+    const rTxt = fmtRpmText(c, rpmShown, `${rpmShown} RPM`, spdInt, p.prevGear, stats, wBase.text)
+    const maxRw = clamp(Math.round(188 * tl.rpmMul), 116, 240)
+    let rPitch = clamp(Math.round(3 * tl.rpmMul), 2, 6)
+    const rDotR = clamp(Math.round(1 * tl.rpmMul), 1, 2)
+    while (rPitch > 2 && measureNdotBmpW(rTxt, rPitch, rDotR) > maxRw - 6) rPitch--
+    const rCol = cut ? th.err : lerpColor(th.dim, th.text, 0.69)
+    drawNdotCenteredBox(ctx, UI_CX + tl.rpmDx, 104 + tl.rpmDy, maxRw, 6 * rPitch + rDotR * 2 + 6, rTxt, rPitch, rDotR, rCol)
+  }
+
+  /* 4) Center bold Ndot Speed */
+  if (c.showSpeed) {
+    const spdStr = fmtSpdText(c, spdInt, rpmShown, p.prevGear, stats, wBase.text)
+    const maxSwBox = clamp(Math.round(206 * tl.spdMul), 108, 248)
+    let pitch = clamp(Math.round(11 * tl.spdMul), 5, 15)
+    let dotR = clamp(Math.round(4 * tl.spdMul), 2, 6)
+    while (pitch > 4 && measureNdotBmpW(spdStr, pitch, dotR) > maxSwBox - 6) {
+      pitch--
+      dotR = Math.max(2, Math.floor((pitch * 38) / 100))
+    }
+    drawNdotCenteredBox(ctx, UI_CX + tl.spdDx, 164 + tl.spdDy, maxSwBox, 6 * pitch + dotR * 2 + 8, spdStr, pitch, dotR, th.text)
+  }
+
+  /* 5) Lower half of inner circle (-155° -> -25°, r=115): 6 bold progressive gear circles */
+  if (c.showGear) {
+    const orbR = clamp(Math.round(13 * tl.gearMul), 8, 18)
+    const gLit = p.prevGear > 0 && p.prevGear <= 6 ? p.prevGear : 0
+    const isN = p.prevGear === 0
+    for (let i = 0; i < 6; i++) {
+      const deg = -155 + (i / 5) * 130
+      const [bx, by] = polar(115, deg)
+      const gx = bx + tl.gearDx
+      const gy = by + tl.gearDy
+      let col = th.ring
+      if (i < gLit) {
+        if (cut && c.cutOffEn && cutBright) col = th.text
+        else if (anim.gearAnim > 0.15 && i === gLit - 1) col = lerpColor(th.accent, th.text, anim.gearAnim * 0.5)
+        else col = th.accent
+      } else if (isN && i === 0) {
+        col = th.bg
+      }
+      ctx.save()
+      ctx.fillStyle = col
+      ctx.beginPath()
+      ctx.arc(gx, gy, orbR, 0, Math.PI * 2)
+      ctx.fill()
+      if (isN && i === 0) {
+        ctx.strokeStyle = th.text
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.arc(gx, gy, orbR - 0.5, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.fillStyle = th.text
+        ctx.beginPath()
+        ctx.arc(gx, gy, Math.max(2, orbR / 3), 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.restore()
+    }
+  }
+
+  /* 6) Subtle minimal HB dot below speed */
+  if (c.showHb) {
+    const hbx = UI_CX + tl.hbDx
+    const hby = 234 + tl.hbDy
+    ctx.save()
+    ctx.fillStyle = p.prevHb ? th.hb : th.track
+    ctx.beginPath()
+    ctx.arc(hbx, hby, p.prevHb ? 6 : 4, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+}
+
 export function renderThemedMain(
   ctx: CanvasRenderingContext2D,
   c: ClusterConfig,
@@ -2867,6 +3029,9 @@ export function renderThemedMain(
       break
     case 13:
       renderNothingOrbit(ctx, c, p, stats, anim, cutBright)
+      break
+    case 14:
+      renderNothingDual(ctx, c, p, stats, anim, cutBright)
       break
     default:
       break

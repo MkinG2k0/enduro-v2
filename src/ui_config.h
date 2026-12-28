@@ -51,7 +51,8 @@ enum ThemeId : uint8_t {
   THEME_NOTHING_DAYLIGHT = 11,
   THEME_NOTHING_MATRIX = 12,
   THEME_NOTHING_ORBIT = 13,
-  THEME_COUNT = 14,
+  THEME_NOTHING_DUAL = 14,
+  THEME_COUNT = 15,
 };
 
 /* ---- v21: per-theme custom palette & card radius (themes 1..7) ---- */

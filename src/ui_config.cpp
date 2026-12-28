@@ -52,10 +52,12 @@ static constexpr uint8_t kEepromVerV21 = 21;
 static constexpr uint8_t kEepromVerV22 = 22;
 static constexpr uint8_t kEepromVerV23 = 23;
 static constexpr uint8_t kEepromVerV24 = 24;
-static constexpr uint8_t kEepromVer = 25; /* v25: 14 themes (+ #13 Nothing Orbit) */
+static constexpr uint8_t kEepromVerV25 = 25;
+static constexpr uint8_t kEepromVer = 26; /* v26: 15 themes (+ #14 Nothing Dual) */
 static constexpr size_t kEepromBytes = 1024;
 static constexpr size_t kLegacyThemeSlots = 7; /* themes 1..7 in v21..v23 */
 static constexpr size_t kV24ThemeSlots = 12;   /* themes 1..12 in v24 */
+static constexpr size_t kV25ThemeSlots = 13;   /* themes 1..13 in v25 */
 
 struct EepromUiHdr {
   uint16_t magic;
@@ -335,12 +337,16 @@ bool uiCfgLoad() {
     return true;
   }
 
-  /* Seamless v21 / v22 / v23 / v24 → v25 migration (themeCustom expanded to 13 slots) */
-  if (hdr.ver == kEepromVerV24 || hdr.ver == kEepromVerV23 ||
-      hdr.ver == kEepromVerV22 || hdr.ver == kEepromVerV21) {
+  /* Seamless v21 / v22 / v23 / v24 / v25 → v26 migration (themeCustom expanded to 14 slots) */
+  if (hdr.ver == kEepromVerV25 || hdr.ver == kEepromVerV24 ||
+      hdr.ver == kEepromVerV23 || hdr.ver == kEepromVerV22 ||
+      hdr.ver == kEepromVerV21) {
     static constexpr size_t kPreTheme = offsetof(UiCfg, themeCustom);
-    const size_t srcThemeSlots =
-        (hdr.ver == kEepromVerV24) ? kV24ThemeSlots : kLegacyThemeSlots;
+    const size_t srcThemeSlots = (hdr.ver == kEepromVerV25)
+                                     ? kV25ThemeSlots
+                                     : (hdr.ver == kEepromVerV24)
+                                           ? kV24ThemeSlots
+                                           : kLegacyThemeSlots;
     const size_t srcThemesBytes = srcThemeSlots * sizeof(ThemeOverride);
     static constexpr size_t kFmtOff = offsetof(UiCfg, fmtRpm);
     static constexpr size_t kLblOff = offsetof(UiCfg, showGearLbl);

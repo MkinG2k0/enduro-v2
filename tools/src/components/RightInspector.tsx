@@ -463,7 +463,8 @@ export function RightInspector({
                   config.themeId === 9 ||
                   config.themeId === 10 ||
                   config.themeId === 11 ||
-                  config.themeId === 13
+                  config.themeId === 13 ||
+                  config.themeId === 14
                     ? '${value_1} RPM'
                     : '${value_1}'),
                   String(Math.floor(Math.max(0, preview.prevRpm) / 50) * 50),
@@ -524,7 +525,7 @@ export function RightInspector({
                   />
                   <Separator />
                   <SectionTitle>Цвета и форма</SectionTitle>
-                  {activeCustomId === 13 ? (
+                  {activeCustomId === 13 || activeCustomId === 14 ? (
                     <>
                       <ColorRow
                         label="Активные круги (1–6)"
@@ -857,8 +858,17 @@ export function RightInspector({
                   <Separator />
                   <SectionTitle>Шкала и цвета</SectionTitle>
                   <SliderRow label="Макс. км/ч" value={config.spdMax} min={40} max={320} step={10} onChange={(v) => onChange({ spdMax: v })} />
-                  <ColorRow label="Акцент дуги скорости" value={activeOverride.accent} onChange={(v) => setThemeColor('accent', v)} />
-                  <ColorRow label="Пустой трек" value={activeOverride.track} onChange={(v) => setThemeColor('track', v)} />
+                  {activeCustomId === 14 ? (
+                    <>
+                      <ColorRow label="Активные точки скорости" value={activeOverride.warn} onChange={(v) => setThemeColor('warn', v)} />
+                      <ColorRow label="Неактивные точки скорости" value={activeOverride.border} onChange={(v) => setThemeColor('border', v)} />
+                    </>
+                  ) : (
+                    <>
+                      <ColorRow label="Акцент дуги скорости" value={activeOverride.accent} onChange={(v) => setThemeColor('accent', v)} />
+                      <ColorRow label="Пустой трек" value={activeOverride.track} onChange={(v) => setThemeColor('track', v)} />
+                    </>
+                  )}
                 </>
               ) : (
                 <>

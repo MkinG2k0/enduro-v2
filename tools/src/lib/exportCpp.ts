@@ -13,7 +13,7 @@ function cStrLit(s: string | undefined, maxLen = 19): string {
 export function exportCppDefaults(c: ClusterConfig): string {
   const now = new Date().toISOString()
   const b = (v: boolean) => (v ? 'true' : 'false')
-  return `/* Paste into src/ui_config.cpp kUiDefaults (v25) — ${now} */
+  return `/* Paste into src/ui_config.cpp kUiDefaults (v26) — ${now} */
 static const UiCfg kUiDefaults = {
     ${c.rpmMax}, ${c.rpmWarn}, ${c.rpmRed}, ${c.rpmDiv}, ${c.rOut}, ${c.thick},
     ${fLit(c.start)}, ${fLit(c.sweep)}, ${fLit(c.gap)}, ${fLit(c.step)},
@@ -44,7 +44,7 @@ static const UiCfg kUiDefaults = {
     ${c.logHz} /* logHz */,
     /* v20: visual theme & smooth animations */
     ${c.themeId} /* themeId */, ${b(c.smoothAnim)} /* smoothAnim */,
-    /* v21..v25: per-theme custom overrides (themes 1..13) */
+    /* v21..v26: per-theme custom overrides (themes 1..14) */
     {
 ${CUSTOM_THEME_IDS
   .map((id) => {
