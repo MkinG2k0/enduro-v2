@@ -35,9 +35,9 @@ void backlightBegin() {
   analogWriteRange(255);
 #endif
   g_nightActive = g_ui.nightMode;
-  const uint8_t pct = g_nightActive ? g_ui.brightNight : g_ui.brightDay;
-  g_currentLevel = (float)pct;
-  analogWrite(PIN_TFT_BLK, pctToPwm(pct));
+  /* Start dark (0%) so Core 1 finishes TFT init/first frame before smooth fade-in. */
+  g_currentLevel = 0.0f;
+  analogWrite(PIN_TFT_BLK, 0);
   g_lastTickMs = millis();
   g_blReady = true;
 }
@@ -79,10 +79,12 @@ void backlightTick(bool highBeamOn) {
   g_nightActive = g_ui.nightMode || (g_ui.nightAutoHb && highBeamOn);
   const uint8_t targetPct = g_nightActive ? g_ui.brightNight : g_ui.brightDay;
   const float diff = (float)targetPct - g_currentLevel;
-  if (diff > 2.5f) {
-    g_currentLevel += 2.5f;
-  } else if (diff < -2.5f) {
-    g_currentLevel -= 2.5f;
+  /* Slightly faster smooth fade-in on boot, gentle fade for day/night switching */
+  const float step = (g_currentLevel < 10.0f && diff > 0.0f) ? 6.0f : 4.5f;
+  if (diff > step) {
+    g_currentLevel += step;
+  } else if (diff < -step) {
+    g_currentLevel -= step;
   } else {
     g_currentLevel = (float)targetPct;
   }

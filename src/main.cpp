@@ -44,6 +44,7 @@ mutex_t g_ipcMutex;
 #endif
 ClusterSnapshot g_ipcSnap = {};
 volatile bool g_core0Ready = false;
+volatile bool g_core1DisplayOn = false;
 volatile uint32_t g_core1HeartbeatMs = 0;
 
 /* Core 1 display instance */
@@ -207,7 +208,9 @@ void loop() {
   statsTick(speed, rpm, simulated);
 
   const StatsView st = statsGetView();
-  backlightTick(hb);
+  if (g_core1DisplayOn) {
+    backlightTick(hb);
+  }
   blackboxTick(speed, rpm, gear, hb, st.svcDue, backlightIsNightActive(),
                st.tripAMeters, st.engineSec, simulated);
 
@@ -260,10 +263,23 @@ void setup1() {
   const ClusterSnapshot initSnap = ipcRead();
   g_c1UiGen = initSnap.uiCfgGen;
   g_c1LogoGen = initSnap.logoPreviewGen;
-  uiBootAnim(tft, initSnap.stats.svcDue);
+
+  /* Render clean zeroed dashboard while backlight is still 0%, then trigger
+   * smooth fade-in on Core 0 and run automotive gauge-staging sweep. */
+  ClusterSnapshot zeroSnap = initSnap;
+  zeroSnap.screen = SCREEN_MAIN;
+  zeroSnap.rpm = 0;
+  zeroSnap.speed = 0;
+  zeroSnap.gear = 0;
+  zeroSnap.hb = false;
+  zeroSnap.recActive = false;
+  uiUpdateSnapshot(zeroSnap, true);
+  g_core1DisplayOn = true;
+
+  uiBootAnim(tft, initSnap);
 
   g_c1TftReady = true;
-  uiUpdateSnapshot(ipcRead(), true);
+  uiUpdateSnapshot(ipcRead(), false);
   g_c1LastUiMs = millis();
 }
 

@@ -222,6 +222,7 @@ struct ThemeSpr {
 static ThemeSpr g_spdSpr = {};
 static ThemeSpr g_gearSpr = {};
 static ThemeSpr g_smallSpr = {};
+static ThemeSpr g_widSpr = {};
 
 static void freeThemeSpr(ThemeSpr &ts) {
   if (ts.font != nullptr) {
@@ -291,6 +292,7 @@ void uiThemesReset() {
   freeThemeSpr(g_spdSpr);
   freeThemeSpr(g_gearSpr);
   freeThemeSpr(g_smallSpr);
+  freeThemeSpr(g_widSpr);
   g_animInit = false;
   g_lastRpmW = -1;
   g_lastSpdW = -1;
@@ -308,7 +310,7 @@ void uiThemesReset() {
   g_lastWidCol = 0;
 }
 
-/* ==================== Shared Polar & Gradient Arc Primitives ==================== */
+/* ==================== Shared Polar & DMA Scanline Gradient Arc ==================== */
 static void polarPt(float r, float mathDeg, int16_t &x, int16_t &y) {
   const float rad = mathDeg * kDegToRad;
   x = (int16_t)(UI_CX + (int16_t)lroundf(cosf(rad) * r));
@@ -331,134 +333,621 @@ struct GradArcCfg {
   bool whiteTipDot;
 };
 
-static uint16_t gradArcStepCol(const GradArcCfg &g, uint16_t idx, bool cut,
-                               uint8_t cutPhase) {
-  if (cut) {
-    /* Smooth 3-step red <-> bright flash */
-    const uint8_t bright = (cutPhase == 0) ? 255 : (cutPhase == 1 ? 140 : 0);
-    return uiColorLerp565(g.c3, C565(255, 255, 255), bright);
-  }
-  const float t = (g.steps <= 1) ? 1.0f : ((float)idx / (float)(g.steps - 1));
-  return sampleGrad4(g.c0, g.c1, g.c2, g.c3, t);
+/* Ping-pong 16-bit DMA scanline buffers (2 x 360 x 2 B = 1440 B) */
+static lgfx::swap565_t g_arcLineBuf[2][UI_SIZE];
+
+/* Cached 256-entry gradient LUT (avoids recomputing 256 float lerps per frame). */
+static lgfx::swap565_t g_gradLut[256];
+static uint16_t g_lutC0 = 0;
+static uint16_t g_lutC1 = 0;
+static uint16_t g_lutC2 = 0;
+static uint16_t g_lutC3 = 0;
+static bool g_lutCut = false;
+static uint8_t g_lutCutPhase = 255;
+static bool g_lutValid = false;
+
+static inline lgfx::swap565_t toSwap565(uint16_t c) {
+  return lgfx::swap565_t((uint16_t)((c >> 8) | (c << 8)));
 }
 
-static void paintGradWedge(Tft &tft, const GradArcCfg &g, uint16_t idx,
-                           uint16_t col) {
-  const float step = g.sweepDeg / (float)g.steps;
-  if (!g.ccw) {
-    const float a0 = g.startDeg - (float)idx * step;
-    const float a1 = a0 - step;
-    arcFillSpanAt(tft, g.rOut, g.rIn, a0, a1, col);
+/* First-octant atan(i/256) mapped to 0..8192 (where 65536 = 360 deg). */
+static const uint16_t kAtanOctant[257] = {
+    0,    41,   81,   122,  163,  204,  244,  285,  326,  367,  407,  448,
+    489,  529,  570,  610,  651,  692,  732,  773,  813,  854,  894,  935,
+    975,  1015, 1056, 1096, 1136, 1177, 1217, 1257, 1297, 1337, 1377, 1417,
+    1457, 1497, 1537, 1577, 1617, 1656, 1696, 1736, 1775, 1815, 1854, 1894,
+    1933, 1973, 2012, 2051, 2090, 2129, 2168, 2207, 2246, 2285, 2324, 2363,
+    2401, 2440, 2478, 2517, 2555, 2594, 2632, 2670, 2708, 2746, 2784, 2822,
+    2860, 2897, 2935, 2973, 3010, 3047, 3085, 3122, 3159, 3196, 3233, 3270,
+    3307, 3344, 3380, 3417, 3453, 3490, 3526, 3562, 3599, 3635, 3670, 3706,
+    3742, 3778, 3813, 3849, 3884, 3920, 3955, 3990, 4025, 4060, 4095, 4129,
+    4164, 4199, 4233, 4267, 4302, 4336, 4370, 4404, 4438, 4471, 4505, 4539,
+    4572, 4605, 4639, 4672, 4705, 4738, 4771, 4803, 4836, 4869, 4901, 4933,
+    4966, 4998, 5030, 5062, 5094, 5125, 5157, 5188, 5220, 5251, 5282, 5313,
+    5344, 5375, 5406, 5437, 5467, 5498, 5528, 5559, 5589, 5619, 5649, 5679,
+    5708, 5738, 5768, 5797, 5826, 5856, 5885, 5914, 5943, 5972, 6000, 6029,
+    6058, 6086, 6114, 6142, 6171, 6199, 6227, 6254, 6282, 6310, 6337, 6365,
+    6392, 6419, 6446, 6473, 6500, 6527, 6554, 6580, 6607, 6633, 6660, 6686,
+    6712, 6738, 6764, 6790, 6815, 6841, 6867, 6892, 6917, 6943, 6968, 6993,
+    7018, 7043, 7068, 7092, 7117, 7141, 7166, 7190, 7214, 7238, 7262, 7286,
+    7310, 7334, 7358, 7381, 7405, 7428, 7451, 7475, 7498, 7521, 7544, 7566,
+    7589, 7612, 7635, 7657, 7679, 7702, 7724, 7746, 7768, 7790, 7812, 7834,
+    7856, 7877, 7899, 7920, 7942, 7963, 7984, 8005, 8026, 8047, 8068, 8089,
+    8110, 8131, 8151, 8172, 8192};
+
+static inline uint16_t fastAtan2U16(int32_t dyScreen, int32_t dx) {
+  const int32_t y = -dyScreen;
+  if (dx == 0 && y == 0) {
+    return 0;
+  }
+  const int32_t ax = (dx >= 0) ? dx : -dx;
+  const int32_t ay = (y >= 0) ? y : -y;
+  uint16_t a;
+  if (ax >= ay) {
+    a = kAtanOctant[(ay << 8) / ax];
   } else {
-    const float a0 = g.startDeg + (float)idx * step;
-    const float a1 = a0 + step;
-    arcFillSpanAt(tft, g.rOut, g.rIn, a1, a0, col);
+    a = (uint16_t)(16384u - kAtanOctant[(ax << 8) / ay]);
+  }
+  if (dx >= 0) {
+    return (y >= 0) ? a : (uint16_t)(65536u - a);
+  }
+  return (y >= 0) ? (uint16_t)(32768u - a) : (uint16_t)(32768u + a);
+}
+
+static inline float normDeg360F(float deg) {
+  float d = fmodf(deg, 360.0f);
+  if (d < 0.0f) {
+    d += 360.0f;
+  }
+  if (d >= 360.0f) {
+    d = 0.0f;
+  }
+  return d;
+}
+
+static inline uint16_t degToU16(float deg) {
+  return (uint16_t)((uint32_t)lroundf(normDeg360F(deg) * (65536.0f / 360.0f)) &
+                    0xFFFFu);
+}
+
+static inline int32_t arcFloorDiv(int32_t a, int32_t b) {
+  return (a >= 0) ? (a / b) : -(((-a) + b - 1) / b);
+}
+
+static inline int32_t arcCeilDiv(int32_t a, int32_t b) {
+  return (a >= 0) ? ((a + b - 1) / b) : -((-a) / b);
+}
+
+static int32_t arcIsqrt32(int32_t n) {
+  if (n <= 0) {
+    return 0;
+  }
+  uint32_t x = (uint32_t)n;
+  uint32_t res = 0;
+  uint32_t bit = 1u << 30;
+  while (bit > x) {
+    bit >>= 2;
+  }
+  while (bit != 0) {
+    if (x >= res + bit) {
+      x -= res + bit;
+      res = (res >> 1) + bit;
+    } else {
+      res >>= 1;
+    }
+    bit >>= 2;
+  }
+  return (int32_t)res;
+}
+
+static bool arcSpanHasAngle(float degStart, float degEnd, float target) {
+  float d = fmodf(target - degEnd, 360.0f);
+  if (d < 0.0f) {
+    d += 360.0f;
+  }
+  return d <= (degStart - degEnd);
+}
+
+struct GradArcCtx {
+  int32_t rOut;
+  int32_t rIn;
+  int32_t rOut2;
+  int32_t rIn2;
+  uint16_t startA16;
+  uint16_t sweepA16;
+  uint16_t fillA16;
+  bool ccw;
+  bool roundCaps;
+  bool whiteTipDot;
+  bool active;
+  bool checkStartCap;
+  bool checkEndCap;
+  bool checkTipCap;
+  int32_t sCapX16;
+  int32_t sCapY16;
+  int32_t eCapX16;
+  int32_t eCapY16;
+  int32_t tCapX16;
+  int32_t tCapY16;
+  int32_t capR16;
+  int32_t capR2_256;
+  int32_t dotR2_256;
+  lgfx::swap565_t trackSw;
+  lgfx::swap565_t tipSw;
+  lgfx::swap565_t startSw;
+  lgfx::swap565_t whiteSw;
+  lgfx::swap565_t bgSw;
+  const lgfx::swap565_t *gradSw;
+  uint8_t bufIdx;
+};
+
+static inline lgfx::swap565_t evalArcPixel(const GradArcCtx &ctx, int32_t dy,
+                                           int32_t dx, bool rowNearS,
+                                           bool rowNearE, bool rowNearT,
+                                           int32_t eyS2, int32_t eyE2,
+                                           int32_t eyT2, bool &inTrackOut) {
+  const int32_t r2 = dx * dx + dy * dy;
+  if (r2 >= ctx.rOut2 || r2 < ctx.rIn2) {
+    inTrackOut = false;
+    return ctx.bgSw;
+  }
+  const uint16_t ang16 = fastAtan2U16(dy, dx);
+  const uint16_t u = ctx.ccw ? (uint16_t)(ang16 - ctx.startA16)
+                             : (uint16_t)(ctx.startA16 - ang16);
+  const bool inBody = (u <= ctx.sweepA16);
+  bool inStartCap = false;
+  bool inEndCap = false;
+  if (rowNearS) {
+    const int32_t ex = (dx << 4) - ctx.sCapX16;
+    if (ex >= -ctx.capR16 && ex <= ctx.capR16 &&
+        (ex * ex + eyS2) <= ctx.capR2_256) {
+      inStartCap = true;
+    }
+  }
+  if (rowNearE) {
+    const int32_t ex = (dx << 4) - ctx.eCapX16;
+    if (ex >= -ctx.capR16 && ex <= ctx.capR16 &&
+        (ex * ex + eyE2) <= ctx.capR2_256) {
+      inEndCap = true;
+    }
+  }
+
+  /* Unified track mask: active fill & tip cap can NEVER exceed the track rim. */
+  if (!inBody && !inStartCap && !inEndCap) {
+    inTrackOut = false;
+    return ctx.bgSw;
+  }
+
+  inTrackOut = true;
+  if (!ctx.active) {
+    return ctx.trackSw;
+  }
+  bool inDot = false;
+  bool inTip = false;
+  if (rowNearT) {
+    const int32_t ex = (dx << 4) - ctx.tCapX16;
+    if (ex >= -ctx.capR16 && ex <= ctx.capR16) {
+      const int32_t td2 = ex * ex + eyT2;
+      if (ctx.whiteTipDot && td2 <= ctx.dotR2_256) {
+        inDot = true;
+      } else if (ctx.roundCaps && td2 <= ctx.capR2_256) {
+        inTip = true;
+      }
+    }
+  }
+  if (inDot) {
+    return ctx.whiteSw;
+  }
+  if (inBody && u <= ctx.fillA16) {
+    const uint32_t lutIdx =
+        (ctx.sweepA16 > 0) ? (((uint32_t)u * 255u) / (uint32_t)ctx.sweepA16)
+                           : 255u;
+    return ctx.gradSw[lutIdx];
+  }
+  if (inTip) {
+    return ctx.tipSw;
+  }
+  if (inStartCap) {
+    return ctx.startSw;
+  }
+  return ctx.trackSw;
+}
+
+static inline void flushArcRun(Tft &tft, int32_t py, int32_t dy,
+                               int32_t runStart, int32_t runLen,
+                               GradArcCtx &ctx, bool rowNearS, bool rowNearE,
+                               bool rowNearT, int32_t eyS2, int32_t eyE2,
+                               int32_t eyT2) {
+  if (runLen <= 0) {
+    return;
+  }
+  lgfx::swap565_t *buf = g_arcLineBuf[ctx.bufIdx];
+  /* Never emit <4px (esp. 1x1/2x1) windows on GC9B72; evaluate exact neighbor
+   * pixels so padding never overwrites track pixels or leaves stray dots. */
+  static constexpr int32_t kMinDmaRun = 4;
+  if (runLen < kMinDmaRun) {
+    bool dummy = false;
+    while (runLen < kMinDmaRun && (runStart + runLen) < UI_SIZE) {
+      const int32_t nx = runStart + runLen;
+      buf[runLen++] = evalArcPixel(ctx, dy, nx - UI_CX, rowNearS, rowNearE,
+                                   rowNearT, eyS2, eyE2, eyT2, dummy);
+    }
+    if (runLen < kMinDmaRun) {
+      const int32_t shift = kMinDmaRun - runLen;
+      for (int32_t i = runLen - 1; i >= 0; i--) {
+        buf[i + shift] = buf[i];
+      }
+      runStart -= shift;
+      for (int32_t i = 0; i < shift; i++) {
+        buf[i] = evalArcPixel(ctx, dy, (runStart + i) - UI_CX, rowNearS,
+                              rowNearE, rowNearT, eyS2, eyE2, eyT2, dummy);
+      }
+      runLen = kMinDmaRun;
+    }
+  }
+  /* Zero-copy 16-bit DMA scanline transfer; next row builds in alternate slot. */
+  tft.pushImageDMA(runStart, py, runLen, 1, buf);
+  ctx.bufIdx ^= 1u;
+}
+
+static void renderGradSpan(Tft &tft, GradArcCtx &ctx, int32_t py, int32_t dy,
+                           int32_t dx0, int32_t dx1) {
+  int32_t x0 = UI_CX + dx0;
+  int32_t x1 = UI_CX + dx1;
+  if (x0 < 0) {
+    x0 = 0;
+  }
+  if (x1 >= UI_SIZE) {
+    x1 = UI_SIZE - 1;
+  }
+  if (x0 > x1) {
+    return;
+  }
+
+  const int32_t dy16 = dy << 4;
+  const int32_t eyS = dy16 - ctx.sCapY16;
+  const int32_t eyE = dy16 - ctx.eCapY16;
+  const int32_t eyT = dy16 - ctx.tCapY16;
+  const bool rowNearS =
+      ctx.checkStartCap && (eyS >= -ctx.capR16 && eyS <= ctx.capR16);
+  const bool rowNearE =
+      ctx.checkEndCap && (eyE >= -ctx.capR16 && eyE <= ctx.capR16);
+  const bool rowNearT =
+      ctx.checkTipCap && (eyT >= -ctx.capR16 && eyT <= ctx.capR16);
+  const int32_t eyS2 = rowNearS ? (eyS * eyS) : 0;
+  const int32_t eyE2 = rowNearE ? (eyE * eyE) : 0;
+  const int32_t eyT2 = rowNearT ? (eyT * eyT) : 0;
+
+  lgfx::swap565_t *buf = g_arcLineBuf[ctx.bufIdx];
+  int32_t runStart = x0;
+  int32_t runLen = 0;
+
+  for (int32_t x = x0; x <= x1; x++) {
+    bool inTrack = false;
+    const lgfx::swap565_t pix =
+        evalArcPixel(ctx, dy, x - UI_CX, rowNearS, rowNearE, rowNearT, eyS2,
+                     eyE2, eyT2, inTrack);
+    if (!inTrack) {
+      if (runLen > 0) {
+        flushArcRun(tft, py, dy, runStart, runLen, ctx, rowNearS, rowNearE,
+                    rowNearT, eyS2, eyE2, eyT2);
+        buf = g_arcLineBuf[ctx.bufIdx];
+        runLen = 0;
+      }
+      continue;
+    }
+
+    if (runLen == 0) {
+      runStart = x;
+    }
+    buf[runLen++] = pix;
+  }
+
+  if (runLen > 0) {
+    flushArcRun(tft, py, dy, runStart, runLen, ctx, rowNearS, rowNearE,
+                rowNearT, eyS2, eyE2, eyT2);
   }
 }
 
-static void drawArcCapAt(Tft &tft, const GradArcCfg &g, float deg,
-                         uint16_t col, int radiusOverride = -1) {
-  const float rMid = 0.5f * (float)(g.rOut + g.rIn);
-  const int capR =
-      (radiusOverride > 0) ? radiusOverride : ((g.rOut - g.rIn) / 2);
-  int16_t x, y;
-  polarPt(rMid, deg, x, y);
-  tft.fillCircle(x, y, capR, col);
+static void renderGradConvexSector(Tft &tft, GradArcCtx &ctx, float degStart,
+                                   float degEnd) {
+  static constexpr float kRayScale = 16384.0f;
+  const float r0 = normDeg360F(degStart) * kDegToRad;
+  const float r1 = normDeg360F(degEnd) * kDegToRad;
+  const int32_t ux0 = (int32_t)lroundf(cosf(r0) * kRayScale);
+  const int32_t uy0 = (int32_t)lroundf(-sinf(r0) * kRayScale);
+  const int32_t ux1 = (int32_t)lroundf(cosf(r1) * kRayScale);
+  const int32_t uy1 = (int32_t)lroundf(-sinf(r1) * kRayScale);
+
+  const float s0 = -sinf(r0);
+  const float s1 = -sinf(r1);
+  const float fOut = (float)ctx.rOut;
+  const float fIn = (float)ctx.rIn;
+
+  float fyMin = s0 * fOut;
+  float fyMax = fyMin;
+  const float ys[3] = {s0 * fIn, s1 * fOut, s1 * fIn};
+  for (uint8_t i = 0; i < 3; i++) {
+    if (ys[i] < fyMin) {
+      fyMin = ys[i];
+    }
+    if (ys[i] > fyMax) {
+      fyMax = ys[i];
+    }
+  }
+  if (arcSpanHasAngle(degStart, degEnd, 90.0f) && -fOut < fyMin) {
+    fyMin = -fOut;
+  }
+  if (arcSpanHasAngle(degStart, degEnd, 270.0f) && fOut > fyMax) {
+    fyMax = fOut;
+  }
+
+  int32_t yMin = (int32_t)floorf(fyMin) - 1;
+  int32_t yMax = (int32_t)ceilf(fyMax) + 1;
+  if (yMin < -ctx.rOut) {
+    yMin = -ctx.rOut;
+  }
+  if (yMax > ctx.rOut) {
+    yMax = ctx.rOut;
+  }
+  if (UI_CY + yMin < 0) {
+    yMin = -UI_CY;
+  }
+  if (UI_CY + yMax >= UI_SIZE) {
+    yMax = (UI_SIZE - 1) - UI_CY;
+  }
+
+  for (int32_t dy = yMin; dy <= yMax; dy++) {
+    const int32_t y2 = dy * dy;
+    const int32_t co = ctx.rOut2 - y2;
+    if (co <= 0) {
+      continue;
+    }
+    const int32_t xOut = arcIsqrt32(co - 1);
+    int32_t xLo = -xOut;
+    int32_t xHi = xOut;
+
+    const int32_t rhs0 = ux0 * dy;
+    if (uy0 > 0) {
+      const int32_t lim = arcFloorDiv(rhs0, uy0);
+      if (lim < xHi) {
+        xHi = lim;
+      }
+    } else if (uy0 < 0) {
+      const int32_t lim = arcCeilDiv(-rhs0, -uy0);
+      if (lim > xLo) {
+        xLo = lim;
+      }
+    } else if (rhs0 < 0) {
+      continue;
+    }
+
+    const int32_t rhs1 = ux1 * dy;
+    if (uy1 > 0) {
+      const int32_t lim = arcFloorDiv(rhs1, uy1) + 1;
+      if (lim > xLo) {
+        xLo = lim;
+      }
+    } else if (uy1 < 0) {
+      const int32_t lim = arcCeilDiv(-rhs1, -uy1) - 1;
+      if (lim < xHi) {
+        xHi = lim;
+      }
+    } else if (rhs1 >= 0) {
+      continue;
+    }
+
+    if (xLo > xHi) {
+      continue;
+    }
+
+    /* Pad horizontal bounds by 4 px inside [-xOut, xOut] so angled sector cuts
+     * never produce tiny 1..3 px corner runs along the inner/outer rim. */
+    xLo = (xLo - 4 < -xOut) ? -xOut : (xLo - 4);
+    xHi = (xHi + 4 > xOut) ? xOut : (xHi + 4);
+
+    const int32_t py = UI_CY + dy;
+    const int32_t ci = ctx.rIn2 - y2;
+    if (ci <= 0) {
+      renderGradSpan(tft, ctx, py, dy, xLo, xHi);
+    } else {
+      const int32_t xIn = arcIsqrt32(ci - 1) + 1;
+      const int32_t l1 = (-xIn < xHi) ? -xIn : xHi;
+      if (xLo <= l1) {
+        renderGradSpan(tft, ctx, py, dy, xLo, l1);
+      }
+      const int32_t r0 = (xIn > xLo) ? xIn : xLo;
+      if (r0 <= xHi) {
+        renderGradSpan(tft, ctx, py, dy, r0, xHi);
+      }
+    }
+  }
 }
 
-static float gradArcAngleAt(const GradArcCfg &g, uint16_t filled) {
-  const float step = g.sweepDeg / (float)g.steps;
-  return g.ccw ? (g.startDeg + (float)filled * step)
-               : (g.startDeg - (float)filled * step);
-}
-
-static void drawGradArcFull(Tft &tft, const GradArcCfg &g, uint16_t filled,
-                            bool cut, uint8_t cutPhase) {
+static void drawGradArcRange(Tft &tft, const GradArcCfg &g, int prevFilled,
+                             uint16_t filled, bool cut, uint8_t cutPhase,
+                             bool forceAll) {
+  if (g.steps == 0 || g.rOut <= g.rIn || g.rOut <= 0 || g.sweepDeg <= 0.0f) {
+    return;
+  }
   if (filled > g.steps) {
     filled = g.steps;
   }
-  if (g.roundCaps) {
-    const float endDeg = gradArcAngleAt(g, g.steps);
-    drawArcCapAt(tft, g, g.startDeg,
-                 filled > 0 ? gradArcStepCol(g, 0, cut, cutPhase) : g.trackCol);
-    drawArcCapAt(tft, g, endDeg,
-                 filled >= g.steps
-                     ? gradArcStepCol(g, g.steps - 1, cut, cutPhase)
-                     : g.trackCol);
+  if (!forceAll && prevFilled >= 0 && (uint16_t)prevFilled == filled) {
+    return;
   }
-  for (uint16_t i = 0; i < g.steps; i++) {
-    const uint16_t col =
-        (i < filled) ? gradArcStepCol(g, i, cut, cutPhase) : g.trackCol;
-    paintGradWedge(tft, g, i, col);
-  }
-  if (filled > 0) {
-    const float tipDeg = gradArcAngleAt(g, filled);
-    if (g.roundCaps) {
-      drawArcCapAt(tft, g, tipDeg,
-                   gradArcStepCol(g, filled - 1, cut, cutPhase));
+
+  const float rMid = 0.5f * (float)(g.rOut + g.rIn);
+  /* Exact cap radius inscribed in [rIn - 0.5, rOut + 0.5]: zero rim overshoot. */
+  const float capR = 0.5f * (float)(g.rOut - g.rIn) + 0.45f;
+  const float rawDotR = (float)max(3, (g.rOut - g.rIn) / 3) + 0.35f;
+  const float dotR = fminf(rawDotR, fmaxf(1.5f, capR - 0.75f));
+  const float ratio = fminf(0.95f, (capR + 1.5f) / fmaxf(1.0f, rMid));
+  const float capPadDeg =
+      g.roundCaps ? (asinf(ratio) * (180.0f / 3.14159265f) + 1.5f) : 1.0f;
+
+  const float fillDeg = g.sweepDeg * ((float)filled / (float)g.steps);
+  float uMin;
+  float uMax;
+  if (forceAll || prevFilled < 0) {
+    uMin = g.roundCaps ? -capPadDeg : -0.5f;
+    uMax = g.roundCaps ? (g.sweepDeg + capPadDeg) : (g.sweepDeg + 0.5f);
+  } else {
+    const uint16_t oldF = (uint16_t)prevFilled;
+    const float oldDeg = g.sweepDeg * ((float)oldF / (float)g.steps);
+    uMin = fminf(oldDeg, fillDeg) - capPadDeg;
+    uMax = fmaxf(oldDeg, fillDeg) + capPadDeg;
+    if (g.roundCaps && (oldF == 0 || filled == 0)) {
+      uMin = -capPadDeg;
     }
-    if (g.whiteTipDot) {
-      const int dotR = max(3, (g.rOut - g.rIn) / 3);
-      drawArcCapAt(tft, g, tipDeg, C565(255, 255, 255), dotR);
+    const float loLim = g.roundCaps ? -capPadDeg : -0.5f;
+    const float hiLim =
+        g.roundCaps ? (g.sweepDeg + capPadDeg) : (g.sweepDeg + 0.5f);
+    if (uMin < loLim) {
+      uMin = loLim;
+    }
+    if (uMax > hiLim) {
+      uMax = hiLim;
     }
   }
+
+  GradArcCtx ctx = {};
+  ctx.rOut = g.rOut;
+  ctx.rIn = (g.rIn > 0) ? g.rIn : 0;
+  ctx.rOut2 = ctx.rOut * (ctx.rOut + 1);
+  ctx.rIn2 = (ctx.rIn > 0) ? (ctx.rIn * (ctx.rIn - 1)) : 0;
+  ctx.startA16 = degToU16(g.startDeg);
+  const uint32_t swU32 = (uint32_t)lroundf(g.sweepDeg * (65536.0f / 360.0f));
+  ctx.sweepA16 = (swU32 >= 65535u) ? 65535u : (uint16_t)swU32;
+  ctx.fillA16 =
+      (filled >= g.steps)
+          ? ctx.sweepA16
+          : (uint16_t)(((uint32_t)ctx.sweepA16 * (uint32_t)filled) / g.steps);
+  ctx.ccw = g.ccw;
+  ctx.roundCaps = g.roundCaps;
+  ctx.whiteTipDot = g.whiteTipDot;
+  ctx.active = (filled > 0);
+  ctx.checkStartCap = g.roundCaps && (uMin <= capPadDeg);
+  ctx.checkEndCap = g.roundCaps && (uMax >= g.sweepDeg - capPadDeg);
+  ctx.checkTipCap = ctx.active && (g.roundCaps || g.whiteTipDot) &&
+                    (fillDeg >= uMin - capPadDeg) &&
+                    (fillDeg <= uMax + capPadDeg);
+
+  const float endDeg = g.ccw ? (g.startDeg + g.sweepDeg)
+                             : (g.startDeg - g.sweepDeg);
+  const float tipDeg = g.ccw ? (g.startDeg + fillDeg) : (g.startDeg - fillDeg);
+  const float sRad = g.startDeg * kDegToRad;
+  const float eRad = endDeg * kDegToRad;
+  const float tRad = tipDeg * kDegToRad;
+  ctx.sCapX16 = (int32_t)lroundf(cosf(sRad) * rMid * 16.0f);
+  ctx.sCapY16 = (int32_t)lroundf(-sinf(sRad) * rMid * 16.0f);
+  ctx.eCapX16 = (int32_t)lroundf(cosf(eRad) * rMid * 16.0f);
+  ctx.eCapY16 = (int32_t)lroundf(-sinf(eRad) * rMid * 16.0f);
+  ctx.tCapX16 = (int32_t)lroundf(cosf(tRad) * rMid * 16.0f);
+  ctx.tCapY16 = (int32_t)lroundf(-sinf(tRad) * rMid * 16.0f);
+  ctx.capR16 = (int32_t)ceilf(capR * 16.0f);
+  ctx.capR2_256 = (int32_t)lroundf(capR * capR * 256.0f);
+  ctx.dotR2_256 = (int32_t)lroundf(dotR * dotR * 256.0f);
+
+  ctx.trackSw = toSwap565(g.trackCol);
+  ctx.whiteSw = toSwap565(C565(255, 255, 255));
+  ctx.bgSw = toSwap565(0x0000);
+  if (!g_lutValid || g_lutCut != cut || (cut && g_lutCutPhase != cutPhase) ||
+      (!cut && (g_lutC0 != g.c0 || g_lutC1 != g.c1 || g_lutC2 != g.c2 ||
+                g_lutC3 != g.c3))) {
+    if (cut) {
+      const uint8_t bright = (cutPhase == 0) ? 255 : (cutPhase == 1 ? 140 : 0);
+      const lgfx::swap565_t cutSw =
+          toSwap565(uiColorLerp565(g.c3, C565(255, 255, 255), bright));
+      for (int i = 0; i < 256; i++) {
+        g_gradLut[i] = cutSw;
+      }
+    } else {
+      for (int i = 0; i < 256; i++) {
+        g_gradLut[i] =
+            toSwap565(sampleGrad4(g.c0, g.c1, g.c2, g.c3, (float)i / 255.0f));
+      }
+    }
+    g_lutC0 = g.c0;
+    g_lutC1 = g.c1;
+    g_lutC2 = g.c2;
+    g_lutC3 = g.c3;
+    g_lutCut = cut;
+    g_lutCutPhase = cutPhase;
+    g_lutValid = true;
+  }
+  ctx.gradSw = g_gradLut;
+  ctx.startSw = g_gradLut[0];
+  const uint32_t tipIdx =
+      (filled >= g.steps) ? 255u : (((uint32_t)filled * 255u) / g.steps);
+  ctx.tipSw = g_gradLut[tipIdx];
+  ctx.bufIdx = 0;
+
+  /* Convert dirty [uMin, uMax] to CW sector [secStart, secEnd]. */
+  float secStart;
+  float secEnd;
+  if (!g.ccw) {
+    secStart = g.startDeg - uMin;
+    secEnd = g.startDeg - uMax;
+  } else {
+    secStart = g.startDeg + uMax;
+    secEnd = g.startDeg + uMin;
+  }
+
+  float secSweep = secStart - secEnd;
+  if (secSweep <= 0.0f) {
+    return;
+  }
+  if (secSweep > 359.5f) {
+    secSweep = 359.5f;
+    secEnd = secStart - secSweep;
+  }
+
+  if (secSweep <= 115.0f) {
+    renderGradConvexSector(tft, ctx, secStart, secEnd);
+  } else if (secSweep <= 230.0f) {
+    const float mid = secStart - secSweep * 0.5f;
+    renderGradConvexSector(tft, ctx, secStart, mid);
+    renderGradConvexSector(tft, ctx, mid, secEnd);
+  } else {
+    const float a1 = secStart - secSweep / 3.0f;
+    const float a2 = secStart - (secSweep * 2.0f) / 3.0f;
+    renderGradConvexSector(tft, ctx, secStart, a1);
+    renderGradConvexSector(tft, ctx, a1, a2);
+    renderGradConvexSector(tft, ctx, a2, secEnd);
+  }
+  tft.waitDMA();
 }
 
 static void drawGradArcDelta(Tft &tft, const GradArcCfg &g, int prevFilled,
                              uint16_t filled, bool cut, uint8_t cutPhase,
                              bool forceAll) {
-  if (filled > g.steps) {
-    filled = g.steps;
-  }
-  if (forceAll || prevFilled < 0) {
-    drawGradArcFull(tft, g, filled, cut, cutPhase);
-    return;
-  }
-  const uint16_t oldF = (uint16_t)prevFilled;
-  if (oldF == filled) {
-    return;
-  }
+  drawGradArcRange(tft, g, prevFilled, filled, cut, cutPhase, forceAll);
+}
 
-  /* Repaint a small window around old tip to cleanly erase previous cap/dot */
-  const int clearLo = max(0, (int)oldF - 3);
-  const int clearHi = min((int)g.steps, (int)oldF + 3);
-  const int lo = min(clearLo, (int)min(oldF, filled));
-  const int hi = max(clearHi, (int)max(oldF, filled));
-
-  if (oldF == 0 || filled == 0) {
-    if (g.roundCaps) {
-      drawArcCapAt(tft, g, g.startDeg,
-                   filled > 0 ? gradArcStepCol(g, 0, cut, cutPhase)
-                              : g.trackCol);
+/* Atomic 92x4 rounded speed micro-bar (1 DMA transfer, zero flicker). */
+static void drawHaloSpeedBar(Tft &tft, int barFill, uint16_t fillCol,
+                             uint16_t trackCol, uint16_t bgCol) {
+  static constexpr int kW = 92;
+  static constexpr int kH = 4;
+  static lgfx::swap565_t barBuf[kW * kH];
+  const lgfx::swap565_t fSw = toSwap565(fillCol);
+  const lgfx::swap565_t tSw = toSwap565(trackCol);
+  const lgfx::swap565_t bSw = toSwap565(bgCol);
+  const int clamped = (barFill < 0) ? 0 : ((barFill > kW) ? kW : barFill);
+  for (int y = 0; y < kH; y++) {
+    const bool edgeRow = (y == 0 || y == kH - 1);
+    lgfx::swap565_t *row = barBuf + y * kW;
+    for (int x = 0; x < kW; x++) {
+      if (edgeRow && (x == 0 || x == kW - 1)) {
+        row[x] = bSw;
+      } else {
+        row[x] = (x < clamped) ? fSw : tSw;
+      }
     }
   }
-  if (oldF == g.steps || filled == g.steps) {
-    if (g.roundCaps) {
-      drawArcCapAt(tft, g, gradArcAngleAt(g, g.steps),
-                   filled >= g.steps
-                       ? gradArcStepCol(g, g.steps - 1, cut, cutPhase)
-                       : g.trackCol);
-    }
-  }
-
-  for (int i = lo; i < hi; i++) {
-    const uint16_t col =
-        (i < (int)filled) ? gradArcStepCol(g, (uint16_t)i, cut, cutPhase)
-                          : g.trackCol;
-    paintGradWedge(tft, g, (uint16_t)i, col);
-  }
-
-  if (filled > 0) {
-    const float tipDeg = gradArcAngleAt(g, filled);
-    if (g.roundCaps) {
-      drawArcCapAt(tft, g, tipDeg,
-                   gradArcStepCol(g, filled - 1, cut, cutPhase));
-    }
-    if (g.whiteTipDot) {
-      const int dotR = max(3, (g.rOut - g.rIn) / 3);
-      drawArcCapAt(tft, g, tipDeg, C565(255, 255, 255), dotR);
-    }
-  }
+  tft.pushImageDMA(UI_CX - 46, 224, kW, kH, barBuf);
+  tft.waitDMA();
 }
 
 /* ==================== Shared Atomic Sprite Text Helper ==================== */
@@ -626,10 +1115,7 @@ static bool updateHalo(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
     g_lastSpdNum = spdInt;
   }
   if (force || barFill != g_lastSpdW) {
-    tft.fillRoundRect(UI_CX - 46, 224, 92, 4, 2, C565(27, 32, 42));
-    if (barFill >= 4) {
-      tft.fillRoundRect(UI_CX - 46, 224, barFill, 4, 2, th.accent);
-    }
+    drawHaloSpeedBar(tft, barFill, th.accent, C565(27, 32, 42), th.bg);
     g_lastSpdW = barFill;
   }
 
@@ -677,7 +1163,7 @@ static bool updateHalo(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
     uiThemeFormatWidget(g_ui.widgetMode, snap.stats, th, wbuf, sizeof(wbuf),
                         nullptr, 0, wcol);
     if (force || wcol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
-      paintSprText(tft, g_smallSpr, UI_CX - 64, 310, 128, 24, sp->smallVlw,
+      paintSprText(tft, g_widSpr, UI_CX - 64, 310, 128, 24, sp->smallVlw,
                    0.72f, wbuf, wcol, th.bg);
       strncpy(g_lastWid, wbuf, sizeof(g_lastWid) - 1);
       g_lastWidCol = wcol;
@@ -842,7 +1328,7 @@ static bool updateTactical(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
     uiThemeFormatWidget(g_ui.widgetMode, snap.stats, th, wbuf, sizeof(wbuf),
                         wlbl, sizeof(wlbl), wcol);
     if (force || wcol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
-      paintSprText(tft, g_smallSpr, 190, 246, 104, 24, sp->smallVlw, 0.80f,
+      paintSprText(tft, g_widSpr, 190, 246, 104, 24, sp->smallVlw, 0.80f,
                    wbuf, wcol, th.bg, lgfx::middle_left, 2);
       tft.fillRect(190, 272, 92, 12, th.bg);
       drawTinyLabel(tft, 192, 278, wlbl, C565(108, 117, 137), th.bg,
@@ -999,7 +1485,7 @@ static bool updatePods(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
     uiThemeFormatWidget(g_ui.widgetMode, snap.stats, th, wbuf, sizeof(wbuf),
                         nullptr, 0, wcol);
     if (force || wcol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
-      paintSprText(tft, g_smallSpr, 106, 263, 96, 24, sp->smallVlw, 0.72f, wbuf,
+      paintSprText(tft, g_widSpr, 106, 263, 96, 24, sp->smallVlw, 0.72f, wbuf,
                    wcol, th.surface);
       strncpy(g_lastWid, wbuf, sizeof(g_lastWid) - 1);
       g_lastWidCol = wcol;
@@ -1174,7 +1660,7 @@ static bool updateRally(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
     uiThemeFormatWidget(g_ui.widgetMode, snap.stats, th, wbuf, sizeof(wbuf),
                         wlbl, sizeof(wlbl), wcol);
     if (force || wcol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
-      paintSprText(tft, g_smallSpr, 80, 270, 98, 24, sp->smallVlw, 0.80f, wbuf,
+      paintSprText(tft, g_widSpr, 80, 270, 98, 24, sp->smallVlw, 0.80f, wbuf,
                    wcol, th.bg, lgfx::middle_left, 2);
       tft.fillRect(80, 296, 86, 12, th.bg);
       drawTinyLabel(tft, 82, 302, wlbl, th.dim, th.bg, lgfx::middle_left);
@@ -1300,7 +1786,7 @@ static bool updateNeon(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
     uiThemeFormatWidget(g_ui.widgetMode, snap.stats, th, wbuf, sizeof(wbuf),
                         nullptr, 0, wcol);
     if (force || wcol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
-      paintSprText(tft, g_smallSpr, 170, 236, 114, 24, sp->smallVlw, 0.78f,
+      paintSprText(tft, g_widSpr, 170, 236, 114, 24, sp->smallVlw, 0.78f,
                    wbuf, wcol, th.bg, lgfx::middle_left, 2);
       strncpy(g_lastWid, wbuf, sizeof(g_lastWid) - 1);
       g_lastWidCol = wcol;

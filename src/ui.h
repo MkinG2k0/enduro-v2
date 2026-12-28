@@ -8,7 +8,7 @@
 
 void uiBegin(Tft &tft);
 void uiReload();
-void uiBootAnim(Tft &tft, bool serviceDue);
+void uiBootAnim(Tft &tft, const ClusterSnapshot &initSnap);
 void uiDrawBootLogoOnly(Tft &tft);
 void uiDrawChrome();
 /** Render active screen from Core 0 snapshot. Returns true if arc still catching up. */

@@ -18,7 +18,8 @@ public:
       auto cfg = _bus.config();
       cfg.spi_host = 1; /* SPI1 */
       cfg.spi_mode = 0;
-      cfg.freq_write = 24000000;
+      /* RP2040 @ 133 MHz: fapb=66.5 MHz, div=0 -> 66.5 MHz max HW SPI1. */
+      cfg.freq_write = 66500000;
       cfg.freq_read = 20000000;
       cfg.pin_sclk = PIN_TFT_SCK;
       cfg.pin_mosi = PIN_TFT_MOSI;
