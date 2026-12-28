@@ -43,7 +43,9 @@ enum ThemeId : uint8_t {
   THEME_PIXEL_PODS = 3,
   THEME_RALLY_HORIZON = 4,
   THEME_NEON_SPLIT = 5,
-  THEME_COUNT = 6,
+  THEME_PIXEL_RETRO = 6,
+  THEME_NOTHING_GLYPH = 7,
+  THEME_COUNT = 8,
 };
 
 struct UiCfg {
@@ -135,7 +137,7 @@ struct UiCfg {
   bool logAuto;         /* auto-start blackbox telemetry logger on ride */
   uint8_t logHz;        /* 1..5 Hz blackbox sample rate */
   /* ---- v20: visual themes & smooth animations ---- */
-  uint8_t themeId;      /* 0..5 (ThemeId) */
+  uint8_t themeId;      /* 0..7 (ThemeId) */
   bool smoothAnim;      /* EMA arc smoothing + gear shift pop animations */
 };
 

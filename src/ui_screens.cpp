@@ -64,7 +64,8 @@ static void drawHeader(Tft &tft, const ThemeStyle &th, const char *title,
 
   if (themed) {
     uiThemeDrawBezelDecor(tft, UI_THEME_ID);
-    if (!th.bezelTicks && !th.splitBars) {
+    if (!th.bezelTicks && !th.splitBars && UI_THEME_ID != THEME_PIXEL_RETRO &&
+        UI_THEME_ID != THEME_NOTHING_GLYPH) {
       tft.drawCircle(UI_CX, UI_CY, UI_RING_R, th.ring);
       arcFillSpanAt(tft, 174, 170, 128.0f, 52.0f, accent);
     }
@@ -80,10 +81,15 @@ static void drawHeader(Tft &tft, const ThemeStyle &th, const char *title,
       tft.unloadFont();
       tft.drawFastHLine(62, 65, 236, th.border);
     } else if (th.headerPill) {
-      /* Dark/tinted rounded capsule header */
+      /* Dark/tinted capsule or sharp pixel header */
       const uint8_t r = (th.cardRadius > 14) ? 14 : th.cardRadius;
-      tft.fillRoundRect(116, 28, 128, 30, r, th.surface);
-      tft.drawRoundRect(116, 28, 128, 30, r, th.border);
+      if (r == 0) {
+        tft.fillRect(116, 28, 128, 30, th.surface);
+        tft.drawRect(116, 28, 128, 30, th.border);
+      } else {
+        tft.fillRoundRect(116, 28, 128, 30, r, th.surface);
+        tft.drawRoundRect(116, 28, 128, 30, r, th.border);
+      }
       tft.loadFont(getUiSmoothSmallFont());
       tft.setTextSize(0.95f);
       tft.setTextColor((uint16_t)accent, (uint16_t)th.surface);
@@ -115,9 +121,15 @@ static void drawRowBackdrop(Tft &tft, const ThemeStyle &th, int y,
   const uint16_t rowBg = themed ? th.surface : th.bg;
   if (themed) {
     const uint8_t r = (th.cardRadius > 12) ? 12 : th.cardRadius;
-    tft.fillRoundRect(52, y - 13, 256, 26, r, th.surface);
-    if (UI_THEME_ID == THEME_TACTICAL_PILL || UI_THEME_ID == THEME_NEON_SPLIT) {
-      tft.drawRoundRect(52, y - 13, 256, 26, r, th.border);
+    if (r == 0) {
+      tft.fillRect(52, y - 13, 256, 26, th.surface);
+      tft.drawRect(52, y - 13, 256, 26, th.border);
+    } else {
+      tft.fillRoundRect(52, y - 13, 256, 26, r, th.surface);
+      if (UI_THEME_ID == THEME_TACTICAL_PILL || UI_THEME_ID == THEME_NEON_SPLIT ||
+          UI_THEME_ID == THEME_NOTHING_GLYPH) {
+        tft.drawRoundRect(52, y - 13, 256, 26, r, th.border);
+      }
     }
   }
   tft.loadFont(getUiSmoothSmallFont());
@@ -304,7 +316,9 @@ void uiScreenDiagDraw(Tft &tft, const ClusterSnapshot &s, bool force) {
     const int pillGap = 4;
     const int startX = UI_CX - (7 * pillW + 6 * pillGap) / 2;
     const int pillY = 171;
-    const uint8_t pillR = (th.cardRadius > 14) ? 14 : ((th.cardRadius < 5) ? 5 : th.cardRadius);
+    const uint8_t pillR =
+        (th.cardRadius == 0) ? 0
+                             : ((th.cardRadius > 14) ? 14 : ((th.cardRadius < 5) ? 5 : th.cardRadius));
     const bool themed = (UI_THEME_ID != THEME_CLASSIC);
 
     tft.loadFont(getUiSmoothSmallFont());

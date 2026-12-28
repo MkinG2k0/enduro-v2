@@ -23,7 +23,7 @@ export type StudioMode = 'edit' | 'live' | 'demo'
 
 export type PreviewScreen = 0 | 1 | 2 /* 0=MAIN, 1=TRIP, 2=DIAG */
 
-export type ThemeId = 0 | 1 | 2 | 3 | 4 | 5
+export type ThemeId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7
 
 export interface ThemeMeta {
   id: ThemeId
@@ -75,6 +75,20 @@ export const THEME_OPTIONS: ThemeMeta[] = [
     short: 'Неон-дуги',
     desc: 'Две широкие градиентные дуги циан/фиолет и неоновое кольцо передачи',
     swatches: ['#22d3ee', '#c084fc', '#f43f5e'],
+  },
+  {
+    id: 6,
+    name: 'Pixel 8-Bit',
+    short: '8-бит без дуг',
+    desc: 'Честный квадратный пиксель-арт, прямая шкала RPM и крупная передача',
+    swatches: ['#22ff66', '#ffe600', '#2563eb'],
+  },
+  {
+    id: 7,
+    name: 'Nothing Glyph',
+    short: 'Nothing · Ndot',
+    desc: 'Точечная матрица Ndot, 3-рядная LED-дуга RPM и контурные карточки Nothing',
+    swatches: ['#ffffff', '#d71921', '#141414'],
   },
 ]
 
@@ -427,6 +441,8 @@ export const BUILTIN_PROFILES: Record<string, ClusterConfig> = {
   'Тема · Pixel Pods': { ...DEFAULTS, themeId: 3, smoothAnim: true },
   'Тема · Rally Horizon': { ...DEFAULTS, themeId: 4, smoothAnim: true },
   'Тема · Neon Split': { ...DEFAULTS, themeId: 5, smoothAnim: true },
+  'Тема · Pixel 8-Bit': { ...DEFAULTS, themeId: 6, smoothAnim: true },
+  'Тема · Nothing Glyph': { ...DEFAULTS, themeId: 7, smoothAnim: true },
   'Classic · дефолт': { ...DEFAULTS, themeId: 0 },
   'Classic · отсечка': {
     ...DEFAULTS,

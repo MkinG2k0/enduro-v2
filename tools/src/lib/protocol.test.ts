@@ -50,14 +50,16 @@ describe('Enduro v20 Serial Protocol, Themes & Sync', () => {
     expect(diffConfigKeys(custom, parsed)).toEqual([])
   })
 
-  it('defines all 6 themes with valid palette styles', () => {
-    expect(THEME_OPTIONS.map((t) => t.id)).toEqual([0, 1, 2, 3, 4, 5])
-    for (const id of [1, 2, 3, 4, 5] as const) {
+  it('defines all 8 themes with valid palette styles', () => {
+    expect(THEME_OPTIONS.map((t) => t.id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+    for (const id of [1, 2, 3, 4, 5, 6, 7] as const) {
       const st = getThemeStyle(id)
       expect(st.bg).toBe('#000000')
       expect(st.accent.startsWith('#')).toBe(true)
       expect(st.surface.startsWith('#')).toBe(true)
     }
+    expect(getThemeStyle(6).cardRadius).toBe(0)
+    expect(getThemeStyle(7).accent).toBe('#d71921')
   })
 
   it('detects exact diff count between local and board config', () => {

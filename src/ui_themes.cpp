@@ -130,6 +130,38 @@ ThemeStyle uiThemeStyle(uint8_t themeId) {
         C565(244, 63, 94),   /* err */
         C565(96, 165, 250),  /* hb */
         10, false, true, true, false};
+  case THEME_PIXEL_RETRO:
+    return ThemeStyle{
+        C565(0, 0, 0),       /* bg */
+        C565(13, 31, 21),    /* surface */
+        C565(19, 44, 29),    /* surfaceAlt */
+        C565(34, 255, 102),  /* border */
+        C565(22, 58, 36),    /* ring */
+        C565(19, 38, 26),    /* track */
+        C565(255, 255, 255), /* text */
+        C565(112, 176, 136), /* dim */
+        C565(0, 229, 255),   /* accent */
+        C565(34, 255, 102),  /* ok */
+        C565(255, 230, 0),   /* warn */
+        C565(255, 42, 59),   /* err */
+        C565(37, 99, 235),   /* hb */
+        0, false, false, true, false};
+  case THEME_NOTHING_GLYPH:
+    return ThemeStyle{
+        C565(0, 0, 0),       /* bg */
+        C565(20, 20, 20),    /* surface */
+        C565(30, 30, 30),    /* surfaceAlt */
+        C565(56, 56, 56),    /* border */
+        C565(42, 42, 42),    /* ring */
+        C565(34, 34, 34),    /* track */
+        C565(255, 255, 255), /* text */
+        C565(154, 154, 154), /* dim */
+        C565(215, 25, 33),   /* accent (Nothing Red) */
+        C565(255, 255, 255), /* ok */
+        C565(255, 255, 255), /* warn */
+        C565(215, 25, 33),   /* err */
+        C565(59, 130, 246),  /* hb */
+        12, false, false, true, false};
   case THEME_CLASSIC:
   default:
     return ThemeStyle{
@@ -1024,6 +1056,21 @@ void uiThemeDrawBezelDecor(Tft &tft, uint8_t themeId) {
       polarPt(160.0f, kBars[i], x1, y1);
       tft.drawWideLine(x0, y0, x1, y1, 3.6f, C565(226, 232, 240));
     }
+  } else if (themeId == THEME_NOTHING_GLYPH) {
+    for (int i = 0; i < 60; i++) {
+      const float deg = 90.0f - (float)i * 6.0f;
+      int16_t dx, dy;
+      polarPt(173.0f, deg, dx, dy);
+      const bool maj = (i % 5) == 0;
+      tft.fillCircle(dx, dy, maj ? 2 : 1,
+                     maj ? C565(96, 96, 96) : C565(42, 42, 42));
+    }
+  } else if (themeId == THEME_PIXEL_RETRO) {
+    /* Crisp square pixel markers along top & bottom chords */
+    for (int x = 112; x <= 248; x += 8) {
+      tft.fillRect(x, 18, 4, 4, C565(22, 80, 44));
+      tft.fillRect(x, 338, 4, 4, C565(22, 80, 44));
+    }
   }
 }
 
@@ -1803,6 +1850,651 @@ static bool updateNeon(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
   return g_gearAnimTick > 0 || cut;
 }
 
+/* ==================== Shared 5x7 Pixel & Ndot Matrix Font ==================== */
+struct BmpGlyph5x7 {
+  char ch;
+  uint8_t rows[7]; /* 5-bit rows, MSB = left pixel (bit 4) */
+};
+
+static const BmpGlyph5x7 kBmpFont5x7[] = {
+    {'0', {0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}},
+    {'1', {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}},
+    {'2', {0x0E, 0x11, 0x01, 0x06, 0x08, 0x10, 0x1F}},
+    {'3', {0x0E, 0x11, 0x01, 0x06, 0x01, 0x11, 0x0E}},
+    {'4', {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}},
+    {'5', {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E}},
+    {'6', {0x0E, 0x10, 0x1E, 0x11, 0x11, 0x11, 0x0E}},
+    {'7', {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}},
+    {'8', {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}},
+    {'9', {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x11, 0x0E}},
+    {'A', {0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11}},
+    {'B', {0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E}},
+    {'C', {0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E}},
+    {'D', {0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1E}},
+    {'E', {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F}},
+    {'F', {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10}},
+    {'G', {0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F}},
+    {'H', {0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11}},
+    {'I', {0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E}},
+    {'K', {0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11}},
+    {'L', {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F}},
+    {'M', {0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11}},
+    {'N', {0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11}},
+    {'O', {0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}},
+    {'P', {0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10}},
+    {'R', {0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11}},
+    {'S', {0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E}},
+    {'T', {0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04}},
+    {'U', {0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}},
+    {'V', {0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04}},
+    {'W', {0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11}},
+    {'X', {0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11}},
+    {'Y', {0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04}},
+    {'.', {0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C}},
+    {':', {0x00, 0x0C, 0x0C, 0x00, 0x0C, 0x0C, 0x00}},
+    {'/', {0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x10}},
+    {'-', {0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00}},
+    {'!', {0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04}},
+    {' ', {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
+};
+
+static const uint8_t *findBmpGlyph(char ch) {
+  if (ch >= 'a' && ch <= 'z') {
+    ch = (char)(ch - 'a' + 'A');
+  }
+  for (size_t i = 0; i < sizeof(kBmpFont5x7) / sizeof(kBmpFont5x7[0]); i++) {
+    if (kBmpFont5x7[i].ch == ch) {
+      return kBmpFont5x7[i].rows;
+    }
+  }
+  return kBmpFont5x7[sizeof(kBmpFont5x7) / sizeof(kBmpFont5x7[0]) - 1].rows;
+}
+
+template <typename Canvas>
+static void drawPixelBmpStr(Canvas &cv, int16_t x, int16_t y, const char *txt,
+                            int16_t scale, uint32_t col,
+                            bool shadow = false, uint32_t shadowCol = 0) {
+  int16_t cx = x;
+  for (const char *p = txt; *p; p++) {
+    if (*p == ' ') {
+      cx += scale * 3;
+      continue;
+    }
+    const uint8_t *rows = findBmpGlyph(*p);
+    const int16_t adv = (*p == '.' || *p == ':' || *p == '!') ? (scale * 4)
+                                                               : (scale * 6);
+    if (shadow) {
+      const int16_t sh = max<int16_t>(2, scale / 3);
+      for (int r = 0; r < 7; r++) {
+        const uint8_t bits = rows[r];
+        for (int c = 0; c < 5; c++) {
+          if (bits & (0x10u >> c)) {
+            cv.fillRect(cx + c * scale + sh, y + r * scale + sh, scale, scale,
+                        shadowCol);
+          }
+        }
+      }
+    }
+    for (int r = 0; r < 7; r++) {
+      const uint8_t bits = rows[r];
+      for (int c = 0; c < 5; c++) {
+        if (bits & (0x10u >> c)) {
+          cv.fillRect(cx + c * scale, y + r * scale, scale, scale, col);
+        }
+      }
+    }
+    cx += adv;
+  }
+}
+
+static int16_t measurePixelBmpW(const char *txt, int16_t scale) {
+  int16_t w = 0;
+  for (const char *p = txt; *p; p++) {
+    if (*p == ' ') {
+      w += scale * 3;
+    } else if (*p == '.' || *p == ':' || *p == '!') {
+      w += scale * 4;
+    } else {
+      w += scale * 6;
+    }
+  }
+  return (w > scale) ? (w - scale) : w;
+}
+
+template <typename Canvas>
+static void drawNdotBmpStr(Canvas &cv, int16_t x, int16_t y, const char *txt,
+                           int16_t pitch, int16_t dotR, uint32_t col) {
+  int16_t cx = x;
+  for (const char *p = txt; *p; p++) {
+    if (*p == ' ') {
+      cx += pitch * 3;
+      continue;
+    }
+    const uint8_t *rows = findBmpGlyph(*p);
+    for (int r = 0; r < 7; r++) {
+      const uint8_t bits = rows[r];
+      for (int c = 0; c < 5; c++) {
+        if (bits & (0x10u >> c)) {
+          cv.fillCircle(cx + c * pitch + dotR, y + r * pitch + dotR, dotR, col);
+        }
+      }
+    }
+    cx += pitch * 6;
+  }
+}
+
+static int16_t measureNdotBmpW(const char *txt, int16_t pitch, int16_t dotR) {
+  int16_t w = 0;
+  for (const char *p = txt; *p; p++) {
+    w += (*p == ' ') ? (pitch * 3) : (pitch * 6);
+  }
+  return (w > 0) ? (w - pitch * 2 + dotR * 2) : 0;
+}
+
+template <typename Canvas>
+static void fillSteppedBox(Canvas &cv, int16_t x, int16_t y, int16_t w,
+                           int16_t h, int16_t step, uint32_t col) {
+  cv.fillRect(x + step, y, w - step * 2, h, col);
+  cv.fillRect(x, y + step, w, h - step * 2, col);
+}
+
+/* ==================== THEME 6: PIXEL 8-BIT (NO ARCS) ==================== */
+static void drawPixelRetroChrome(Tft &tft) {
+  const ThemeStyle th = uiThemeStyle(THEME_PIXEL_RETRO);
+  tft.fillScreen(th.bg);
+
+  /* KM/H crisp 8-bit label under speed */
+  drawPixelBmpStr(tft, 132, 222, "KM/H", 3, (uint32_t)th.ok);
+
+  /* Horizontal square-pixel divider */
+  for (int x = 58; x <= 298; x += 8) {
+    tft.fillRect(x, 254, 4, 4, th.ok);
+  }
+}
+
+static void drawPixelRpmSegment(Tft &tft, int idx, int warnIdx, int redIdx,
+                                bool lit, bool cut, uint8_t cutPhase) {
+  static constexpr int kSegW = 15;
+  static constexpr int kSegH = 30;
+  static constexpr int kGap = 4;
+  static constexpr int kX0 = 49;
+  static constexpr int kY0 = 82;
+  uint16_t col = C565(19, 38, 26); /* dark retro emerald unlit */
+  if (lit) {
+    if (idx >= redIdx) {
+      col = (cut && g_ui.cutOffEn && cutPhase == 0) ? C565(255, 255, 255)
+                                                    : C565(255, 42, 59);
+    } else if (idx >= warnIdx) {
+      col = C565(255, 230, 0); /* yellow */
+    } else {
+      col = C565(34, 255, 102); /* arcade green */
+    }
+  }
+  tft.fillRect(kX0 + idx * (kSegW + kGap), kY0, kSegW, kSegH, col);
+}
+
+static void drawPixelGearBox(Tft &tft, int gear, bool cut, uint8_t cutPhase,
+                             uint8_t animTick) {
+  const bool isN = (gear == 0);
+  uint16_t baseCol =
+      isN ? C565(0, 229, 255) : (cut ? C565(255, 42, 59) : C565(34, 255, 102));
+  if (cut && cutPhase == 0) {
+    baseCol = C565(255, 255, 255);
+  } else if (animTick > 0) {
+    baseCol = uiColorLerp565(baseCol, C565(255, 255, 255),
+                             (uint8_t)(animTick * 24u));
+  }
+  if (!ensureThemeSpr(tft, g_gearSpr, 96, 116, nullptr)) {
+    return;
+  }
+  tft.waitDMA();
+  const uint32_t kBlk = tft.color16to24(0x0000);
+  const uint32_t kFill = tft.color16to24(baseCol);
+
+  LGFX_Sprite &spr = g_gearSpr.spr;
+  spr.fillSprite(kBlk);
+  fillSteppedBox(spr, 0, 0, 96, 116, 6, kFill);
+
+  char gbuf[2];
+  formatGearStr(gear, gbuf);
+  const int16_t gw = measurePixelBmpW(gbuf, 10);
+  drawPixelBmpStr(spr, (96 - gw) / 2, 14, gbuf, 10, kBlk);
+
+  const char *glbl = isN ? "NEUT" : "GEAR";
+  const int16_t lw = measurePixelBmpW(glbl, 2);
+  drawPixelBmpStr(spr, (96 - lw) / 2, 94, glbl, 2, kBlk);
+
+  spr.pushSprite(&tft, 216, 126);
+}
+
+static void drawPixelHeadlightBadge(Tft &tft, bool hbOn) {
+  const uint16_t bgCol = hbOn ? C565(37, 99, 235) : C565(17, 30, 22);
+  const uint16_t fgCol = hbOn ? C565(255, 255, 255) : C565(52, 86, 66);
+  const int16_t bx = 216;
+  const int16_t by = 270;
+  tft.fillRect(bx, by, 62, 42, 0x0000);
+  fillSteppedBox(tft, bx, by, 62, 42, 4, (uint32_t)bgCol);
+
+  /* Crisp 8-bit square-pixel headlight icon (step = 3px) */
+  const int16_t ox = bx + 11;
+  const int16_t oy = by + 9;
+  /* 4 horizontal pixel rays */
+  tft.fillRect(ox, oy + 2, 10, 3, fgCol);
+  tft.fillRect(ox, oy + 8, 10, 3, fgCol);
+  tft.fillRect(ox, oy + 14, 10, 3, fgCol);
+  tft.fillRect(ox, oy + 20, 10, 3, fgCol);
+  /* Pixelated D-shaped lamp housing (outline) */
+  tft.fillRect(ox + 14, oy + 2, 3, 21, fgCol);
+  tft.fillRect(ox + 17, oy, 11, 3, fgCol);
+  tft.fillRect(ox + 17, oy + 22, 11, 3, fgCol);
+  tft.fillRect(ox + 28, oy + 3, 3, 4, fgCol);
+  tft.fillRect(ox + 28, oy + 18, 3, 4, fgCol);
+  tft.fillRect(ox + 31, oy + 7, 3, 11, fgCol);
+}
+
+static bool updatePixelRetro(Tft &tft, const ClusterSnapshot &snap,
+                             float rpmAnim, float spdAnim, bool cut,
+                             uint8_t cutPhase, uint8_t recPulse, bool force) {
+  const ThemeStyle th = uiThemeStyle(THEME_PIXEL_RETRO);
+
+  /* Top 14-segment horizontal square-pixel RPM bar (NO ARCS) */
+  static constexpr int kSegs = 14;
+  const float rpmMaxF = (float)max(100, g_ui.rpmMax);
+  const float rpmFrac = constrain(rpmAnim / rpmMaxF, 0.0f, 1.0f);
+  const int warnIdx =
+      (int)lroundf(constrain((float)g_ui.rpmWarn / rpmMaxF, 0.48f, 0.72f) *
+                   (float)kSegs);
+  const int redIdx =
+      max(warnIdx + 2,
+          (int)lroundf(constrain((float)g_ui.rpmRed / rpmMaxF, 0.65f, 0.86f) *
+                       (float)kSegs));
+  const int litCnt = (int)lroundf(rpmFrac * (float)kSegs);
+  const bool cutChanged =
+      (cut != g_lastCut) || (cut && g_ui.cutOffEn && cutPhase != g_lastCutPhase);
+
+  if (force || g_lastRpmW < 0 || cutChanged) {
+    for (int i = 0; i < kSegs; i++) {
+      drawPixelRpmSegment(tft, i, warnIdx, redIdx, i < litCnt, cut, cutPhase);
+    }
+  } else if (litCnt != g_lastRpmW) {
+    const int lo = min(litCnt, g_lastRpmW);
+    const int hi = max(litCnt, g_lastRpmW);
+    for (int i = lo; i < hi; i++) {
+      drawPixelRpmSegment(tft, i, warnIdx, redIdx, i < litCnt, cut, cutPhase);
+    }
+  }
+  g_lastRpmW = litCnt;
+
+  /* Top numeric RPM + stepped-pixel REC dot */
+  const int rpmShown = ((int)lroundf(rpmAnim) / 50) * 50;
+  if (force || rpmShown != g_lastRpmNum || cut != g_lastCut ||
+      snap.recActive != g_lastRec ||
+      (snap.recActive && recPulse != g_lastRecPulse)) {
+    if (ensureThemeSpr(tft, g_smallSpr, 220, 32, nullptr)) {
+      tft.waitDMA();
+      const uint32_t kBlk = tft.color16to24(0x0000);
+      const uint32_t kNum =
+          tft.color16to24(cut ? C565(255, 42, 59) : C565(255, 255, 255));
+      const uint32_t kLbl = tft.color16to24(C565(220, 240, 228));
+      LGFX_Sprite &spr = g_smallSpr.spr;
+      spr.fillSprite(kBlk);
+
+      char rbuf[12];
+      snprintf(rbuf, sizeof(rbuf), "%d", rpmShown);
+      const int16_t numW = measurePixelBmpW(rbuf, 4);
+      const int16_t lblW = measurePixelBmpW("RPM", 3);
+      const int16_t totalW = numW + 10 + lblW + 10 + 12;
+      const int16_t x0 = (220 - totalW) / 2;
+
+      drawPixelBmpStr(spr, x0, 2, rbuf, 4, kNum);
+      drawPixelBmpStr(spr, x0 + numW + 10, 9, "RPM", 3, kLbl);
+
+      const uint16_t recCol =
+          snap.recActive
+              ? ((recPulse < 2) ? C565(255, 42, 59) : C565(130, 24, 34))
+              : C565(38, 22, 24);
+      fillSteppedBox(spr, x0 + numW + 10 + lblW + 10, 12, 12, 12, 3,
+                     tft.color16to24(recCol));
+      spr.pushSprite(&tft, 70, 40);
+    }
+    g_lastRpmNum = rpmShown;
+  }
+
+  /* Center-left giant 8-bit Speed */
+  const int spdInt = (int)lroundf(constrain(spdAnim, 0.0f, 999.0f));
+  if (force || spdInt != g_lastSpdNum) {
+    if (ensureThemeSpr(tft, g_spdSpr, 168, 92, nullptr)) {
+      tft.waitDMA();
+      const uint32_t kBlk = tft.color16to24(0x0000);
+      const uint32_t kWht = tft.color16to24(C565(255, 255, 255));
+      const uint32_t kShd = tft.color16to24(C565(14, 59, 32));
+      LGFX_Sprite &spr = g_spdSpr.spr;
+      spr.fillSprite(kBlk);
+
+      char sbuf[8];
+      snprintf(sbuf, sizeof(sbuf), "%d", spdInt);
+      const int16_t sc = (spdInt >= 100) ? 9 : 12;
+      const int16_t sw = measurePixelBmpW(sbuf, sc);
+      const int16_t sh = 7 * sc;
+      const int16_t sx = max<int16_t>(2, 162 - sw);
+      const int16_t sy = (92 - sh) / 2;
+      drawPixelBmpStr(spr, sx, sy, sbuf, sc, kWht, true, kShd);
+      spr.pushSprite(&tft, 38, 126);
+    }
+    g_lastSpdNum = spdInt;
+  }
+
+  /* Center-right giant stepped-corner Gear block */
+  if (force || snap.gear != g_lastGear || g_gearAnimTick > 0 || cutChanged) {
+    drawPixelGearBox(tft, snap.gear, cut, cutPhase, g_gearAnimTick);
+  }
+
+  /* Bottom-left 8-bit Widget */
+  if (g_ui.showWidget) {
+    char wbuf[24];
+    uint16_t wcol = th.text;
+    uiThemeFormatWidget(g_ui.widgetMode, snap.stats, th, wbuf, sizeof(wbuf),
+                        nullptr, 0, wcol);
+    if (force || wcol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
+      if (ensureThemeSpr(tft, g_widSpr, 144, 34, nullptr)) {
+        tft.waitDMA();
+        const uint32_t kBlk = tft.color16to24(0x0000);
+        const uint32_t kCol = tft.color16to24(wcol);
+        LGFX_Sprite &spr = g_widSpr.spr;
+        spr.fillSprite(kBlk);
+        const int16_t sc = (strlen(wbuf) <= 7) ? 3 : 2;
+        const int16_t ww = measurePixelBmpW(wbuf, sc);
+        const int16_t wh = 7 * sc;
+        const int16_t wx = max<int16_t>(2, 140 - ww);
+        drawPixelBmpStr(spr, wx, (34 - wh) / 2, wbuf, sc, kCol);
+        spr.pushSprite(&tft, 64, 274);
+      }
+      strncpy(g_lastWid, wbuf, sizeof(g_lastWid) - 1);
+      g_lastWidCol = wcol;
+    }
+  }
+
+  /* Bottom-right sharp pixel High-Beam badge */
+  if (force || snap.hb != g_lastHb) {
+    drawPixelHeadlightBadge(tft, snap.hb);
+  }
+
+  return g_gearAnimTick > 0 || cut;
+}
+
+/* ==================== THEME 7: NOTHING GLYPH XL ==================== */
+static float sdfRoundRect(float px, float py, float x0, float y0, float x1,
+                          float y1, float r) {
+  const float cx = 0.5f * (x0 + x1);
+  const float cy = 0.5f * (y0 + y1);
+  const float hx = 0.5f * (x1 - x0) - r;
+  const float hy = 0.5f * (y1 - y0) - r;
+  const float qx = fabsf(px - cx) - hx;
+  const float qy = fabsf(py - cy) - hy;
+  const float ox = (qx > 0.0f) ? qx : 0.0f;
+  const float oy = (qy > 0.0f) ? qy : 0.0f;
+  const float inside = fminf(fmaxf(qx, qy), 0.0f);
+  return sqrtf(ox * ox + oy * oy) + inside - r;
+}
+
+/* Draws one circle-conforming Nothing OS lower card using exact SDF scanlines. */
+static void drawNothingCurvedCard(Tft &tft, int x0, int y0, int x1, int y1,
+                                  float cornerR, float outerClipR,
+                                  uint16_t fillCol, uint16_t borderCol,
+                                  uint16_t bgCol) {
+  const int w = x1 - x0 + 1;
+  if (w <= 0 || w > UI_SIZE) {
+    return;
+  }
+  const lgfx::swap565_t fSw = toSwap565(fillCol);
+  const lgfx::swap565_t bSw = toSwap565(borderCol);
+  const lgfx::swap565_t bgSw = toSwap565(bgCol);
+  uint8_t bufIdx = 0;
+
+  for (int y = y0; y <= y1; y++) {
+    lgfx::swap565_t *row = g_arcLineBuf[bufIdx];
+    const float dy = (float)y - (float)UI_CY;
+    for (int i = 0; i < w; i++) {
+      const int x = x0 + i;
+      const float dx = (float)x - (float)UI_CX;
+      const float dCirc = sqrtf(dx * dx + dy * dy) - outerClipR;
+      const float dBox = sdfRoundRect((float)x, (float)y, (float)x0, (float)y0,
+                                      (float)x1, (float)y1, cornerR);
+      const float d = fmaxf(dCirc, dBox);
+      if (d <= -1.6f) {
+        row[i] = fSw;
+      } else if (d <= 0.3f) {
+        row[i] = bSw;
+      } else {
+        row[i] = bgSw;
+      }
+    }
+    tft.pushImageDMA(x0, y, w, 1, row);
+    bufIdx ^= 1u;
+  }
+  tft.waitDMA();
+}
+
+static void drawNothingChrome(Tft &tft) {
+  const ThemeStyle th = uiThemeStyle(THEME_NOTHING_GLYPH);
+  tft.fillScreen(th.bg);
+
+  /* KM/H clean label next to giant Ndot speed */
+  tft.loadFont(getUiSmoothSmallFont());
+  tft.setTextSize(0.76f);
+  tft.setTextColor((uint16_t)th.dim, (uint16_t)th.bg);
+  tft.setTextDatum(lgfx::middle_left);
+  tft.drawString("KM/H", 244, 200);
+  tft.unloadFont();
+
+  /* Full-width dotted hairline separator */
+  for (int x = 36; x <= 324; x += 8) {
+    tft.fillCircle(x, 224, 1, C565(64, 64, 64));
+  }
+
+  /* Two circle-conforming Nothing OS bottom cards */
+  drawNothingCurvedCard(tft, 32, 236, 174, 348, 14.0f, 168.0f, th.surface,
+                        th.border, th.bg);
+  drawNothingCurvedCard(tft, 186, 236, 328, 348, 14.0f, 168.0f, th.surface,
+                        th.border, th.bg);
+
+  /* Static GEAR label inside left card */
+  tft.loadFont(getUiSmoothSmallFont());
+  tft.setTextSize(0.66f);
+  tft.setTextColor((uint16_t)th.dim, (uint16_t)th.surface);
+  tft.setTextDatum(lgfx::middle_left);
+  tft.drawString("GEAR", 70, 254);
+  tft.unloadFont();
+}
+
+static void drawNothingGlyphCol(Tft &tft, int colIdx, int totalCols, int redCol,
+                                bool lit, bool cut, uint8_t cutPhase) {
+  const float deg =
+      190.0f - ((float)colIdx / (float)(totalCols - 1)) * 200.0f;
+  uint16_t col = C565(34, 34, 34); /* dark charcoal unlit */
+  if (lit) {
+    if (colIdx >= redCol) {
+      col = (cut && g_ui.cutOffEn && cutPhase == 0) ? C565(255, 255, 255)
+                                                    : C565(215, 25, 33);
+    } else {
+      col = C565(255, 255, 255);
+    }
+  }
+  static constexpr float kRows[3] = {145.0f, 156.0f, 167.0f};
+  for (uint8_t r = 0; r < 3; r++) {
+    int16_t px, py;
+    polarPt(kRows[r], deg, px, py);
+    tft.fillCircle(px, py, 4, col);
+  }
+}
+
+static void drawNothingGearNdot(Tft &tft, int gear, bool cut, uint8_t cutPhase,
+                                uint8_t animTick) {
+  const ThemeStyle th = uiThemeStyle(THEME_NOTHING_GLYPH);
+  const bool isN = (gear == 0);
+
+  /* Accent dot at top-right of left card */
+  const uint16_t dotCol =
+      isN ? C565(255, 255, 255)
+          : (cut && cutPhase == 0 ? C565(255, 255, 255) : C565(215, 25, 33));
+  tft.fillCircle(156, 254, 5, dotCol);
+
+  uint16_t glyphCol = C565(255, 255, 255);
+  if (cut && cutPhase != 0) {
+    glyphCol = C565(215, 25, 33);
+  } else if (animTick > 0) {
+    glyphCol = uiColorLerp565(C565(255, 255, 255), C565(215, 25, 33),
+                              (uint8_t)(animTick * 24u));
+  }
+
+  if (!ensureThemeSpr(tft, g_gearSpr, 48, 60, nullptr)) {
+    return;
+  }
+  tft.waitDMA();
+  const uint32_t kSurf = tft.color16to24(th.surface);
+  const uint32_t kCol = tft.color16to24(glyphCol);
+  LGFX_Sprite &spr = g_gearSpr.spr;
+  spr.fillSprite(kSurf);
+
+  char gbuf[2];
+  formatGearStr(gear, gbuf);
+  const int16_t gw = measureNdotBmpW(gbuf, 8, 3);
+  drawNdotBmpStr(spr, (48 - gw) / 2, 3, gbuf, 8, 3, kCol);
+  spr.pushSprite(&tft, 108, 268);
+}
+
+static bool updateNothing(Tft &tft, const ClusterSnapshot &snap, float rpmAnim,
+                          float spdAnim, bool cut, uint8_t cutPhase,
+                          uint8_t recPulse, bool force) {
+  const ThemeStyle th = uiThemeStyle(THEME_NOTHING_GLYPH);
+  const SmoothFontPair *sp = themeSmoothFonts();
+
+  /* Top 3-row Glyph LED dot-matrix RPM arch */
+  static constexpr int kCols = 36;
+  const float rpmMaxF = (float)max(100, g_ui.rpmMax);
+  const float rpmFrac = constrain(rpmAnim / rpmMaxF, 0.0f, 1.0f);
+  const float redFrac = constrain((float)g_ui.rpmRed / rpmMaxF, 0.65f, 0.88f);
+  const int redCol = (int)lroundf(redFrac * (float)kCols);
+  const int litCnt = (int)lroundf(rpmFrac * (float)kCols);
+  const bool cutChanged =
+      (cut != g_lastCut) || (cut && cutPhase != g_lastCutPhase);
+
+  if (force || g_lastRpmW < 0 || cutChanged) {
+    for (int i = 0; i < kCols; i++) {
+      drawNothingGlyphCol(tft, i, kCols, redCol, i < litCnt, cut, cutPhase);
+    }
+  } else if (litCnt != g_lastRpmW) {
+    const int lo = min(litCnt, g_lastRpmW);
+    const int hi = max(litCnt, g_lastRpmW);
+    for (int i = lo; i < hi; i++) {
+      drawNothingGlyphCol(tft, i, kCols, redCol, i < litCnt, cut, cutPhase);
+    }
+  }
+  g_lastRpmW = litCnt;
+
+  /* Upper RPM numeric + Nothing Red dot */
+  const int rpmShown = ((int)lroundf(rpmAnim) / 50) * 50;
+  if (force || rpmShown != g_lastRpmNum || cut != g_lastCut) {
+    if (ensureThemeSpr(tft, g_smallSpr, 176, 26, sp->smallVlw)) {
+      tft.waitDMA();
+      const uint32_t kBlk = tft.color16to24(0x0000);
+      const uint32_t kTxt =
+          tft.color16to24(cut ? C565(215, 25, 33) : C565(204, 204, 204));
+      const uint32_t kRed = tft.color16to24(C565(215, 25, 33));
+      LGFX_Sprite &spr = g_smallSpr.spr;
+      spr.fillSprite(kBlk);
+      char rbuf[16];
+      snprintf(rbuf, sizeof(rbuf), "%d RPM", rpmShown);
+      spr.setTextSize(0.86f);
+      spr.setTextColor(kTxt, kBlk);
+      spr.setTextDatum(lgfx::middle_center);
+      spr.drawString(rbuf, 78, 13);
+      spr.fillCircle(146, 13, 5, kRed);
+      spr.pushSprite(&tft, 92, 92);
+    }
+    g_lastRpmNum = rpmShown;
+  }
+
+  /* Center MASSIVE Ndot circular-dot-matrix Speed */
+  const int spdInt = (int)lroundf(constrain(spdAnim, 0.0f, 999.0f));
+  if (force || spdInt != g_lastSpdNum) {
+    if (ensureThemeSpr(tft, g_spdSpr, 176, 94, nullptr)) {
+      tft.waitDMA();
+      const uint32_t kBlk = tft.color16to24(0x0000);
+      const uint32_t kWht = tft.color16to24(C565(255, 255, 255));
+      LGFX_Sprite &spr = g_spdSpr.spr;
+      spr.fillSprite(kBlk);
+
+      char sbuf[8];
+      snprintf(sbuf, sizeof(sbuf), "%d", spdInt);
+      const int16_t pitch = (spdInt >= 100) ? 10 : 13;
+      const int16_t dotR = (spdInt >= 100) ? 4 : 5;
+      const int16_t sw = measureNdotBmpW(sbuf, pitch, dotR);
+      const int16_t sh = 6 * pitch + dotR * 2;
+      const int16_t sx = max<int16_t>(2, 170 - sw);
+      const int16_t sy = (94 - sh) / 2;
+      drawNdotBmpStr(spr, sx, sy, sbuf, pitch, dotR, kWht);
+      spr.pushSprite(&tft, 66, 120);
+    }
+    g_lastSpdNum = spdInt;
+  }
+
+  /* Bottom-left Gear card Ndot digit + red dot */
+  if (force || snap.gear != g_lastGear || g_gearAnimTick > 0 || cutChanged) {
+    drawNothingGearNdot(tft, snap.gear, cut, cutPhase, g_gearAnimTick);
+  }
+
+  /* Bottom-right Telemetry card: Widget + REC + HB */
+  if (g_ui.showWidget) {
+    char wbuf[24];
+    char wlbl[12];
+    uint16_t wcol = th.text;
+    uiThemeFormatWidget(g_ui.widgetMode, snap.stats, th, wbuf, sizeof(wbuf),
+                        wlbl, sizeof(wlbl), wcol);
+    const uint16_t valCol = (wcol == th.err) ? th.err : th.text;
+    if (force || valCol != g_lastWidCol || strcmp(wbuf, g_lastWid) != 0) {
+      const char *shortLbl =
+          (strcmp(wlbl, "MOTO HRS") == 0) ? "HOURS" : wlbl;
+      tft.fillRect(196, 244, 66, 18, th.surface);
+      tft.loadFont(getUiSmoothSmallFont());
+      tft.setTextSize(0.62f);
+      tft.setTextColor((uint16_t)th.dim, (uint16_t)th.surface);
+      tft.setTextDatum(lgfx::middle_left);
+      tft.drawString(shortLbl, 198, 254);
+      tft.unloadFont();
+
+      paintSprText(tft, g_widSpr, 196, 272, 102, 26, sp->smallVlw, 0.96f, wbuf,
+                   valCol, th.surface, lgfx::middle_left, 2);
+      strncpy(g_lastWid, wbuf, sizeof(g_lastWid) - 1);
+      g_lastWidCol = valCol;
+    }
+  }
+
+  /* REC indicator inside right card */
+  if (force || snap.recActive != g_lastRec ||
+      (snap.recActive && recPulse != g_lastRecPulse)) {
+    const uint16_t rDot =
+        snap.recActive
+            ? ((recPulse < 2) ? C565(215, 25, 33) : C565(120, 16, 20))
+            : C565(48, 48, 48);
+    const uint16_t rTxt =
+        snap.recActive ? C565(255, 255, 255) : C565(72, 72, 72);
+    tft.fillRect(262, 244, 46, 18, th.surface);
+    tft.fillCircle(268, 254, 4, rDot);
+    drawTinyLabel(tft, 277, 254, "REC", rTxt, th.surface, lgfx::middle_left);
+  }
+
+  /* HB icon inside right card */
+  if (force || snap.hb != g_lastHb) {
+    tft.fillRect(198, 304, 34, 24, th.surface);
+    uiDrawIconHighBeam(tft, 216, 316,
+                       snap.hb ? C565(59, 130, 246) : C565(48, 52, 60),
+                       th.surface);
+  }
+
+  return g_gearAnimTick > 0 || cut;
+}
+
 /* ==================== Public Entry Points ==================== */
 void uiThemeDrawChrome(Tft &tft, uint8_t themeId) {
   switch (themeId) {
@@ -1820,6 +2512,12 @@ void uiThemeDrawChrome(Tft &tft, uint8_t themeId) {
     break;
   case THEME_NEON_SPLIT:
     drawNeonChrome(tft);
+    break;
+  case THEME_PIXEL_RETRO:
+    drawPixelRetroChrome(tft);
+    break;
+  case THEME_NOTHING_GLYPH:
+    drawNothingChrome(tft);
     break;
   default:
     tft.fillScreen(COL_BG);
@@ -1880,6 +2578,14 @@ bool uiThemeUpdateMain(Tft &tft, const ClusterSnapshot &snap, bool force) {
   case THEME_NEON_SPLIT:
     busy = updateNeon(tft, snap, g_animRpm, g_animSpd, cut, cutPhase, recPulse,
                       force);
+    break;
+  case THEME_PIXEL_RETRO:
+    busy = updatePixelRetro(tft, snap, g_animRpm, g_animSpd, cut, cutPhase,
+                            recPulse, force);
+    break;
+  case THEME_NOTHING_GLYPH:
+    busy = updateNothing(tft, snap, g_animRpm, g_animSpd, cut, cutPhase,
+                         recPulse, force);
     break;
   default:
     break;

@@ -182,7 +182,6 @@ export function getThemeStyle(themeId: ThemeId): ThemeVisualStyle {
         solidHeaderBar: true,
       }
     case 5: /* Neon Split */
-    default:
       return {
         bg: '#000000',
         surface: '#121422',
@@ -200,6 +199,49 @@ export function getThemeStyle(themeId: ThemeId): ThemeVisualStyle {
         cardRadius: 10,
         bezelTicks: false,
         splitBars: true,
+        headerPill: true,
+        solidHeaderBar: false,
+      }
+    case 6: /* Pixel 8-Bit */
+      return {
+        bg: '#000000',
+        surface: '#0d1f15',
+        surfaceAlt: '#132c1d',
+        border: '#22ff66',
+        ring: '#163a24',
+        track: '#13261a',
+        text: '#ffffff',
+        dim: '#70b088',
+        accent: '#00e5ff',
+        ok: '#22ff66',
+        warn: '#ffe600',
+        err: '#ff2a3b',
+        hb: '#2563eb',
+        cardRadius: 0,
+        bezelTicks: false,
+        splitBars: false,
+        headerPill: true,
+        solidHeaderBar: false,
+      }
+    case 7: /* Nothing Glyph */
+    default:
+      return {
+        bg: '#000000',
+        surface: '#141414',
+        surfaceAlt: '#1e1e1e',
+        border: '#383838',
+        ring: '#2a2a2a',
+        track: '#222222',
+        text: '#ffffff',
+        dim: '#9a9a9a',
+        accent: '#d71921',
+        ok: '#ffffff',
+        warn: '#ffffff',
+        err: '#d71921',
+        hb: '#3b82f6',
+        cardRadius: 12,
+        bezelTicks: false,
+        splitBars: false,
         headerPill: true,
         solidHeaderBar: false,
       }
@@ -363,6 +405,26 @@ function drawBezelDecor(ctx: CanvasRenderingContext2D, themeId: ThemeId) {
       ctx.moveTo(x0, y0)
       ctx.lineTo(x1, y1)
       ctx.stroke()
+    }
+    ctx.restore()
+  } else if (themeId === 6) {
+    ctx.save()
+    ctx.fillStyle = '#16502c'
+    for (let x = 112; x <= 248; x += 8) {
+      ctx.fillRect(x, 18, 4, 4)
+      ctx.fillRect(x, 338, 4, 4)
+    }
+    ctx.restore()
+  } else if (themeId === 7) {
+    ctx.save()
+    for (let i = 0; i < 60; i++) {
+      const deg = 90 - i * 6
+      const [dx, dy] = polar(173, deg)
+      const maj = i % 5 === 0
+      ctx.fillStyle = maj ? '#606060' : '#2a2a2a'
+      ctx.beginPath()
+      ctx.arc(dx, dy, maj ? 2 : 1.1, 0, Math.PI * 2)
+      ctx.fill()
     }
     ctx.restore()
   }
@@ -1069,6 +1131,430 @@ function renderNeonSplit(
   ctx.restore()
 }
 
+/* ==================== SHARED 5x7 BITMAP & NDOT MATRIX FONT ==================== */
+
+const BMP_FONT_5X7: Record<string, number[]> = {
+  '0': [0x0e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e],
+  '1': [0x04, 0x0c, 0x04, 0x04, 0x04, 0x04, 0x0e],
+  '2': [0x0e, 0x11, 0x01, 0x06, 0x08, 0x10, 0x1f],
+  '3': [0x0e, 0x11, 0x01, 0x06, 0x01, 0x11, 0x0e],
+  '4': [0x02, 0x06, 0x0a, 0x12, 0x1f, 0x02, 0x02],
+  '5': [0x1f, 0x10, 0x1e, 0x01, 0x01, 0x11, 0x0e],
+  '6': [0x0e, 0x10, 0x1e, 0x11, 0x11, 0x11, 0x0e],
+  '7': [0x1f, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08],
+  '8': [0x0e, 0x11, 0x11, 0x0e, 0x11, 0x11, 0x0e],
+  '9': [0x0e, 0x11, 0x11, 0x0f, 0x01, 0x11, 0x0e],
+  A: [0x0e, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11],
+  B: [0x1e, 0x11, 0x11, 0x1e, 0x11, 0x11, 0x1e],
+  C: [0x0e, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0e],
+  D: [0x1e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1e],
+  E: [0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x1f],
+  F: [0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x10],
+  G: [0x0e, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0f],
+  H: [0x11, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11],
+  I: [0x0e, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0e],
+  K: [0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11],
+  L: [0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1f],
+  M: [0x11, 0x1b, 0x15, 0x15, 0x11, 0x11, 0x11],
+  N: [0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11],
+  O: [0x0e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e],
+  P: [0x1e, 0x11, 0x11, 0x1e, 0x10, 0x10, 0x10],
+  R: [0x1e, 0x11, 0x11, 0x1e, 0x14, 0x12, 0x11],
+  S: [0x0f, 0x10, 0x10, 0x0e, 0x01, 0x01, 0x1e],
+  T: [0x1f, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04],
+  U: [0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e],
+  V: [0x11, 0x11, 0x11, 0x11, 0x11, 0x0a, 0x04],
+  W: [0x11, 0x11, 0x11, 0x15, 0x15, 0x1b, 0x11],
+  X: [0x11, 0x11, 0x0a, 0x04, 0x0a, 0x11, 0x11],
+  Y: [0x11, 0x11, 0x0a, 0x04, 0x04, 0x04, 0x04],
+  '.': [0x00, 0x00, 0x00, 0x00, 0x00, 0x0c, 0x0c],
+  ':': [0x00, 0x0c, 0x0c, 0x00, 0x0c, 0x0c, 0x00],
+  '/': [0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x10],
+  '-': [0x00, 0x00, 0x00, 0x1f, 0x00, 0x00, 0x00],
+  '!': [0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04],
+  ' ': [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+}
+
+function measurePixelBmpW(txt: string, scale: number): number {
+  let w = 0
+  for (const ch of txt.toUpperCase()) {
+    if (ch === ' ') w += scale * 3
+    else if (ch === '.' || ch === ':' || ch === '!') w += scale * 4
+    else w += scale * 6
+  }
+  return w > scale ? w - scale : w
+}
+
+function drawPixelBmpStr(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  txt: string,
+  scale: number,
+  color: string,
+  shadowColor?: string,
+) {
+  let cx = Math.round(x)
+  const sy = Math.round(y)
+  for (const ch of txt.toUpperCase()) {
+    if (ch === ' ') {
+      cx += scale * 3
+      continue
+    }
+    const rows = BMP_FONT_5X7[ch] ?? BMP_FONT_5X7[' ']
+    const adv = ch === '.' || ch === ':' || ch === '!' ? scale * 4 : scale * 6
+    if (shadowColor) {
+      const sh = Math.max(2, Math.floor(scale / 3))
+      ctx.fillStyle = shadowColor
+      for (let r = 0; r < 7; r++) {
+        const bits = rows[r]
+        for (let c = 0; c < 5; c++) {
+          if (bits & (0x10 >> c)) {
+            ctx.fillRect(cx + c * scale + sh, sy + r * scale + sh, scale, scale)
+          }
+        }
+      }
+    }
+    ctx.fillStyle = color
+    for (let r = 0; r < 7; r++) {
+      const bits = rows[r]
+      for (let c = 0; c < 5; c++) {
+        if (bits & (0x10 >> c)) {
+          ctx.fillRect(cx + c * scale, sy + r * scale, scale, scale)
+        }
+      }
+    }
+    cx += adv
+  }
+}
+
+function measureNdotBmpW(txt: string, pitch: number, dotR: number): number {
+  let w = 0
+  for (const ch of txt.toUpperCase()) {
+    w += ch === ' ' ? pitch * 3 : pitch * 6
+  }
+  return w > 0 ? w - pitch * 2 + dotR * 2 : 0
+}
+
+function drawNdotBmpStr(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  txt: string,
+  pitch: number,
+  dotR: number,
+  color: string,
+) {
+  let cx = x
+  ctx.fillStyle = color
+  for (const ch of txt.toUpperCase()) {
+    if (ch === ' ') {
+      cx += pitch * 3
+      continue
+    }
+    const rows = BMP_FONT_5X7[ch] ?? BMP_FONT_5X7[' ']
+    for (let r = 0; r < 7; r++) {
+      const bits = rows[r]
+      for (let c = 0; c < 5; c++) {
+        if (bits & (0x10 >> c)) {
+          ctx.beginPath()
+          ctx.arc(cx + c * pitch + dotR, y + r * pitch + dotR, dotR, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+    }
+    cx += pitch * 6
+  }
+}
+
+function fillSteppedBox(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  step: number,
+  color: string,
+) {
+  ctx.fillStyle = color
+  ctx.fillRect(x + step, y, w - step * 2, h)
+  ctx.fillRect(x, y + step, w, h - step * 2)
+}
+
+function renderPixelRetro(
+  ctx: CanvasRenderingContext2D,
+  c: ClusterConfig,
+  p: PreviewState,
+  stats: BoardStats,
+  anim: ThemeAnimState,
+  cutBright: boolean,
+) {
+  const th = getThemeStyle(6)
+  const rpmFrac = clamp(anim.rpm / Math.max(100, c.rpmMax), 0, 1)
+  const redThresh = c.cutOffEn && c.rpmCutOff > 0 ? c.rpmCutOff : c.rpmRed
+  const cut = redThresh > 0 && anim.rpm >= redThresh
+
+  /* Top numeric RPM + stepped-pixel REC dot */
+  const rpmStr = String(Math.round(anim.rpm / 50) * 50)
+  const numW = measurePixelBmpW(rpmStr, 4)
+  const lblW = measurePixelBmpW('RPM', 3)
+  const totalW = numW + 10 + lblW + 10 + 12
+  const topX0 = Math.round(70 + (220 - totalW) / 2)
+  drawPixelBmpStr(ctx, topX0, 42, rpmStr, 4, cut ? th.err : th.text)
+  drawPixelBmpStr(ctx, topX0 + numW + 10, 49, 'RPM', 3, '#dcf0e4')
+
+  const recBlink = Math.sin(anim.timeSec * 4) >= 0
+  const recCol = c.logAuto ? (recBlink ? '#ff2a3b' : '#821822') : '#261618'
+  fillSteppedBox(ctx, topX0 + numW + 10 + lblW + 10, 52, 12, 12, 3, recCol)
+
+  /* Top 14-segment horizontal square-pixel RPM bar (NO ARCS) */
+  const segs = 14
+  const rpmMax = Math.max(100, c.rpmMax)
+  const warnIdx = Math.round(clamp(c.rpmWarn / rpmMax, 0.48, 0.72) * segs)
+  const redIdx = Math.max(warnIdx + 2, Math.round(clamp(c.rpmRed / rpmMax, 0.65, 0.86) * segs))
+  const litCnt = Math.round(rpmFrac * segs)
+  for (let i = 0; i < segs; i++) {
+    let col = '#13261a'
+    if (i < litCnt) {
+      if (i >= redIdx) col = cut && c.cutOffEn && cutBright ? '#ffffff' : '#ff2a3b'
+      else if (i >= warnIdx) col = '#ffe600'
+      else col = '#22ff66'
+    }
+    ctx.fillStyle = col
+    ctx.fillRect(49 + i * 19, 82, 15, 30)
+  }
+
+  /* Center-left giant 8-bit Speed + KM/H */
+  const spdInt = Math.round(clamp(anim.spd, 0, 999))
+  const spdStr = String(spdInt)
+  const spdScale = spdInt >= 100 ? 9 : 12
+  const sw = measurePixelBmpW(spdStr, spdScale)
+  const sh = 7 * spdScale
+  const sx = Math.max(40, 200 - sw)
+  const sy = Math.round(126 + (92 - sh) / 2)
+  drawPixelBmpStr(ctx, sx, sy, spdStr, spdScale, '#ffffff', '#0e3b20')
+  drawPixelBmpStr(ctx, 132, 222, 'KM/H', 3, '#22ff66')
+
+  /* Center-right giant stepped-corner Gear block */
+  const isN = p.prevGear === 0
+  let gearBg = isN ? '#00e5ff' : cut ? '#ff2a3b' : '#22ff66'
+  if (cut && cutBright) gearBg = '#ffffff'
+  else if (anim.gearAnim > 0.15) gearBg = lerpColor(gearBg, '#ffffff', anim.gearAnim * 0.55)
+  fillSteppedBox(ctx, 216, 126, 96, 116, 6, gearBg)
+
+  const gStr = gearText(p.prevGear)
+  const gw = measurePixelBmpW(gStr, 10)
+  drawPixelBmpStr(ctx, Math.round(216 + (96 - gw) / 2), 140, gStr, 10, '#000000')
+  const gLbl = isN ? 'NEUT' : 'GEAR'
+  const glw = measurePixelBmpW(gLbl, 2)
+  drawPixelBmpStr(ctx, Math.round(216 + (96 - glw) / 2), 220, gLbl, 2, '#000000')
+
+  /* Horizontal square-pixel divider */
+  ctx.fillStyle = '#22ff66'
+  for (let x = 58; x <= 298; x += 8) {
+    ctx.fillRect(x, 254, 4, 4)
+  }
+
+  /* Bottom-left 8-bit Widget */
+  if (c.showWidget) {
+    const w = formatThemeWidget(c.widgetMode, stats, th)
+    const wScale = w.text.length <= 7 ? 3 : 2
+    const ww = measurePixelBmpW(w.text, wScale)
+    const wh = 7 * wScale
+    const wx = Math.max(66, 204 - ww)
+    drawPixelBmpStr(ctx, wx, Math.round(274 + (34 - wh) / 2), w.text, wScale, w.color)
+  }
+
+  /* Bottom-right sharp pixel High-Beam badge */
+  const hbBg = p.prevHb ? '#2563eb' : '#111e16'
+  const hbFg = p.prevHb ? '#ffffff' : '#345642'
+  fillSteppedBox(ctx, 216, 270, 62, 42, 4, hbBg)
+  const ox = 227
+  const oy = 279
+  ctx.fillStyle = hbFg
+  ctx.fillRect(ox, oy + 2, 10, 3)
+  ctx.fillRect(ox, oy + 8, 10, 3)
+  ctx.fillRect(ox, oy + 14, 10, 3)
+  ctx.fillRect(ox, oy + 20, 10, 3)
+  ctx.fillRect(ox + 14, oy + 2, 3, 21)
+  ctx.fillRect(ox + 17, oy, 11, 3)
+  ctx.fillRect(ox + 17, oy + 22, 11, 3)
+  ctx.fillRect(ox + 28, oy + 3, 3, 4)
+  ctx.fillRect(ox + 28, oy + 18, 3, 4)
+  ctx.fillRect(ox + 31, oy + 7, 3, 11)
+}
+
+function drawNothingCurvedCardCanvas(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  r: number,
+  clipR: number,
+  fill: string,
+  stroke: string,
+) {
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(UI_CX, UI_CY, clipR, 0, Math.PI * 2)
+  ctx.clip()
+
+  ctx.fillStyle = fill
+  ctx.beginPath()
+  ctx.roundRect(x0, y0, x1 - x0, y1 - y0, r)
+  ctx.fill()
+
+  ctx.strokeStyle = stroke
+  ctx.lineWidth = 1.6
+  ctx.beginPath()
+  ctx.roundRect(x0 + 0.8, y0 + 0.8, x1 - x0 - 1.6, y1 - y0 - 1.6, r)
+  ctx.stroke()
+
+  /* Crisp outer circular border along the clipped arc inside card X span */
+  ctx.beginPath()
+  ctx.roundRect(x0, y0, x1 - x0, y1 - y0, r)
+  ctx.clip()
+  ctx.strokeStyle = stroke
+  ctx.lineWidth = 1.6
+  ctx.beginPath()
+  ctx.arc(UI_CX, UI_CY, clipR - 0.8, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.restore()
+}
+
+function renderNothingGlyph(
+  ctx: CanvasRenderingContext2D,
+  c: ClusterConfig,
+  p: PreviewState,
+  stats: BoardStats,
+  anim: ThemeAnimState,
+  cutBright: boolean,
+) {
+  const th = getThemeStyle(7)
+  const ff = themeFontFamily(c)
+  const rpmMax = Math.max(100, c.rpmMax)
+  const rpmFrac = clamp(anim.rpm / rpmMax, 0, 1)
+  const redFrac = clamp(c.rpmRed / rpmMax, 0.65, 0.88)
+  const redThresh = c.cutOffEn && c.rpmCutOff > 0 ? c.rpmCutOff : c.rpmRed
+  const cut = redThresh > 0 && anim.rpm >= redThresh
+
+  /* Top 3-row Glyph LED dot-matrix RPM arch */
+  const cols = 36
+  const redCol = Math.round(redFrac * cols)
+  const litCnt = Math.round(rpmFrac * cols)
+  const rows = [145, 156, 167]
+  for (let i = 0; i < cols; i++) {
+    const deg = 190 - (i / (cols - 1)) * 200
+    let col = '#222222'
+    if (i < litCnt) {
+      if (i >= redCol) col = cut && c.cutOffEn && cutBright ? '#ffffff' : '#d71921'
+      else col = '#ffffff'
+    }
+    ctx.fillStyle = col
+    for (const r of rows) {
+      const [px, py] = polar(r, deg)
+      ctx.beginPath()
+      ctx.arc(px, py, 4.1, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  /* Upper RPM numeric + Nothing Red dot */
+  ctx.save()
+  ctx.font = `600 19px ${ff}`
+  ctx.fillStyle = cut ? '#d71921' : '#cccccc'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(`${Math.round(anim.rpm / 50) * 50} RPM`, 170, 105)
+  ctx.fillStyle = '#d71921'
+  ctx.beginPath()
+  ctx.arc(238, 105, 5, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+
+  /* Center MASSIVE Ndot circular-dot-matrix Speed + KM/H */
+  const spdInt = Math.round(clamp(anim.spd, 0, 999))
+  const spdStr = String(spdInt)
+  const pitch = spdInt >= 100 ? 10 : 13
+  const dotR = spdInt >= 100 ? 4 : 5
+  const sw = measureNdotBmpW(spdStr, pitch, dotR)
+  const sh = 6 * pitch + dotR * 2
+  const sx = Math.max(68, 236 - sw)
+  const sy = 120 + (94 - sh) / 2
+  drawNdotBmpStr(ctx, sx, sy, spdStr, pitch, dotR, '#ffffff')
+
+  ctx.save()
+  ctx.font = `500 16px ${ff}`
+  ctx.fillStyle = th.dim
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('KM/H', 244, 200)
+  ctx.restore()
+
+  /* Full-width dotted hairline separator */
+  ctx.fillStyle = '#404040'
+  for (let x = 36; x <= 324; x += 8) {
+    ctx.beginPath()
+    ctx.arc(x, 224, 1.4, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  /* Two circle-conforming Nothing OS bottom cards */
+  drawNothingCurvedCardCanvas(ctx, 32, 236, 174, 348, 14, 168, th.surface, th.border)
+  drawNothingCurvedCardCanvas(ctx, 186, 236, 328, 348, 14, 168, th.surface, th.border)
+
+  /* Left Card: GEAR + accent dot + huge Ndot gear digit */
+  const isN = p.prevGear === 0
+  ctx.save()
+  ctx.font = `600 13px ${ff}`
+  ctx.fillStyle = th.dim
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('GEAR', 70, 254)
+  ctx.fillStyle = isN ? '#ffffff' : cut && cutBright ? '#ffffff' : '#d71921'
+  ctx.beginPath()
+  ctx.arc(156, 254, 5, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+
+  let gearCol = '#ffffff'
+  if (cut && !cutBright) gearCol = '#d71921'
+  else if (anim.gearAnim > 0.15) gearCol = lerpColor('#ffffff', '#d71921', anim.gearAnim * 0.65)
+  const gStr = gearText(p.prevGear)
+  const gw = measureNdotBmpW(gStr, 8, 3)
+  drawNdotBmpStr(ctx, 108 + (48 - gw) / 2, 271, gStr, 8, 3, gearCol)
+
+  /* Right Card: Widget label + REC + Widget value + HB icon */
+  ctx.save()
+  if (c.showWidget) {
+    const w = formatThemeWidget(c.widgetMode, stats, th)
+    ctx.font = `600 13px ${ff}`
+    ctx.fillStyle = th.dim
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(w.label === 'MOTO HRS' ? 'HOURS' : w.label, 198, 254)
+
+    ctx.font = `700 22px ${ff}`
+    ctx.fillStyle = w.color === th.err ? th.err : '#ffffff'
+    ctx.fillText(w.text, 198, 286)
+  }
+
+  const recBlink = Math.sin(anim.timeSec * 4) >= 0
+  ctx.fillStyle = c.logAuto ? (recBlink ? '#d71921' : '#781014') : '#303030'
+  ctx.beginPath()
+  ctx.arc(268, 254, 4.5, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.font = `700 11px ${ff}`
+  ctx.fillStyle = c.logAuto ? '#ffffff' : '#484848'
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('REC', 277, 254.5)
+
+  drawHeadlightIcon(ctx, 216, 316, 1.05, p.prevHb ? '#3b82f6' : '#30343c')
+  ctx.restore()
+}
+
 export function renderThemedMain(
   ctx: CanvasRenderingContext2D,
   c: ClusterConfig,
@@ -1093,6 +1579,12 @@ export function renderThemedMain(
     case 5:
       renderNeonSplit(ctx, c, p, stats, anim, cutBright)
       break
+    case 6:
+      renderPixelRetro(ctx, c, p, stats, anim, cutBright)
+      break
+    case 7:
+      renderNothingGlyph(ctx, c, p, stats, anim, cutBright)
+      break
     default:
       break
   }
@@ -1109,7 +1601,7 @@ function drawThemedSubHeader(
 ) {
   const ff = themeFontFamily(c)
   drawBezelDecor(ctx, c.themeId)
-  if (!th.bezelTicks && !th.splitBars) {
+  if (!th.bezelTicks && !th.splitBars && c.themeId !== 6 && c.themeId !== 7) {
     ctx.strokeStyle = th.ring
     ctx.lineWidth = 1.5
     ctx.beginPath()
@@ -1169,9 +1661,13 @@ function drawThemedRow(
   const r = Math.min(12, th.cardRadius)
   ctx.fillStyle = th.surface
   ctx.beginPath()
-  ctx.roundRect(52, y - 13, 256, 26, r)
+  if (r === 0) {
+    ctx.rect(52, y - 13, 256, 26)
+  } else {
+    ctx.roundRect(52, y - 13, 256, 26, r)
+  }
   ctx.fill()
-  if (c.themeId === 2 || c.themeId === 5) {
+  if (c.themeId === 2 || c.themeId === 5 || c.themeId === 6 || c.themeId === 7) {
     ctx.strokeStyle = th.border
     ctx.lineWidth = 1
     ctx.stroke()
@@ -1283,7 +1779,7 @@ export function renderThemedDiagScreen(
   const pillW = 32
   const gap = 4
   const startX = UI_CX - (7 * pillW + 6 * gap) / 2
-  const pillR = Math.min(13, Math.max(5, th.cardRadius))
+  const pillR = th.cardRadius === 0 ? 0 : Math.min(13, Math.max(5, th.cardRadius))
   labels.forEach((lbl, i) => {
     const active = ((gMask >> i) & 1) !== 0
     const px = startX + i * (pillW + gap)
